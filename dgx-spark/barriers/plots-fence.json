@@ -351,6 +351,41 @@
           }
         ]
       }
+    },
+    {
+      "version": 3,
+      "label": "cost by TPC position, for each GPC",
+      "mode": "grid",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT f.piece, f.cycles, t.gpc, t.tpc_pos\nFROM fence_placement f JOIN l2_topology t ON f.sm = t.smid\nUNION ALL\nSELECT 'L2 load', median, gpc, tpc_pos FROM l2_topology",
+        "plotType": "line",
+        "x": "tpc_pos",
+        "y": [
+          "cycles"
+        ],
+        "transformScript": "# One point per (quantity, GPC, TPC position): the mean of the TPC's two SMs.\ndf = df.groupby(['piece', 'gpc', 'tpc_pos'], as_index=False)['cycles'].mean()",
+        "layoutScript": "# Slide \"cost by TPC position, for each GPC\" as a plot: one panel per\n# quantity, the TPC positions on x (from the farthest to the closest TPC, i.e.\n# from the most expensive cluster.sync() to the cheapest), one line per GPC.\nimport matplotlib as mpl\n\nHOUSE = {\n    \"font.size\": 16, \"axes.titlesize\": 17, \"axes.labelsize\": 16,\n    \"xtick.labelsize\": 13, \"ytick.labelsize\": 13, \"legend.fontsize\": 13, \"figure.titlesize\": 18,\n    \"axes.spines.right\": False, \"axes.spines.top\": False,\n    \"lines.linewidth\": 2.2, \"lines.markersize\": 7,\n}\nPANELS = [(\"cluster.sync()\", \"cluster.sync()\"), (\"relaxed arrive + wait\", \"relaxed barrier\"),\n          (\"fence.acq_rel.gpu\", \"GPU fence\"), (\"L2 load\", \"L2 load\")]\nCOLORS = [\"#1f77b4\", \"#ff7f0e\", \"#2ca02c\", \"#d62728\", \"#9467bd\", \"#8c564b\", \"#e377c2\", \"#7f7f7f\"]\n\n\ndef customize_matplotlib(fig, ax, config):\n    mpl.rcdefaults()\n    mpl.rcParams.update(HOUSE)\n    fig.clear()\n    fig.set_layout_engine(\"constrained\")\n    fig.set_size_inches(20, 5.8)\n    axes = fig.subplots(1, len(PANELS))\n    # x order: positions from the most expensive cluster.sync() to the cheapest\n    sync = df[df[\"piece\"] == \"cluster.sync()\"].groupby(\"tpc_pos\")[\"cycles\"].mean()\n    order = list(sync.sort_values(ascending=False).index)\n    x = {p: i for i, p in enumerate(order)}\n    for axis, (piece, title) in zip(axes, PANELS):\n        part = df[df[\"piece\"] == piece]\n        # GPCs with exactly the same values share one line (they would hide each other)\n        same = {}\n        for g in sorted(part[\"gpc\"].unique()):\n            line = part[part[\"gpc\"] == g].sort_values(\"tpc_pos\", key=lambda s: s.map(x))\n            key = tuple(zip(line[\"tpc_pos\"], line[\"cycles\"].round(1)))\n            same.setdefault(key, []).append(g)\n        n_gpcs = part[\"gpc\"].nunique()\n        for key, gpcs in same.items():\n            label = f\"all {n_gpcs} GPCs\" if len(gpcs) == n_gpcs else \"GPC \" + \", \".join(map(str, gpcs))\n            color = \"black\" if len(gpcs) == n_gpcs else COLORS[gpcs[0] % len(COLORS)]\n            axis.plot([x[p] for p, _ in key], [c for _, c in key], marker=\"o\", color=color, label=label)\n        axis.legend(frameon=False, fontsize=12)\n        axis.set_xticks(range(len(order)))\n        axis.set_xticklabels([str(int(p)) for p in order])\n        axis.set_xlabel(\"TPC position\")\n        axis.set_title(title)\n        axis.grid(True, alpha=0.3)\n        lo, hi = part[\"cycles\"].min(), part[\"cycles\"].max()\n        pad = max(5, 0.15 * (hi - lo))\n        axis.set_ylim(lo - pad, hi + pad)\n    axes[0].set_ylabel(\"cycles\")\n    fig.suptitle(\"Cost by TPC position, for each GPC (farthest TPC on the left)\")\n"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT f.piece, f.cycles, t.gpc, t.tpc_pos\nFROM fence_placement f JOIN l2_topology t ON f.sm = t.smid\nUNION ALL\nSELECT 'L2 load', median, gpc, tpc_pos FROM l2_topology",
+            "plotType": "line",
+            "x": "tpc_pos",
+            "y": [
+              "cycles"
+            ],
+            "transformScript": "# One point per (quantity, GPC, TPC position): the mean of the TPC's two SMs.\ndf = df.groupby(['piece', 'gpc', 'tpc_pos'], as_index=False)['cycles'].mean()",
+            "layoutScript": "# Slide \"cost by TPC position, for each GPC\" as a plot: one panel per\n# quantity, the TPC positions on x (from the farthest to the closest TPC, i.e.\n# from the most expensive cluster.sync() to the cheapest), one line per GPC.\nimport matplotlib as mpl\n\nHOUSE = {\n    \"font.size\": 16, \"axes.titlesize\": 17, \"axes.labelsize\": 16,\n    \"xtick.labelsize\": 13, \"ytick.labelsize\": 13, \"legend.fontsize\": 13, \"figure.titlesize\": 18,\n    \"axes.spines.right\": False, \"axes.spines.top\": False,\n    \"lines.linewidth\": 2.2, \"lines.markersize\": 7,\n}\nPANELS = [(\"cluster.sync()\", \"cluster.sync()\"), (\"relaxed arrive + wait\", \"relaxed barrier\"),\n          (\"fence.acq_rel.gpu\", \"GPU fence\"), (\"L2 load\", \"L2 load\")]\nCOLORS = [\"#1f77b4\", \"#ff7f0e\", \"#2ca02c\", \"#d62728\", \"#9467bd\", \"#8c564b\", \"#e377c2\", \"#7f7f7f\"]\n\n\ndef customize_matplotlib(fig, ax, config):\n    mpl.rcdefaults()\n    mpl.rcParams.update(HOUSE)\n    fig.clear()\n    fig.set_layout_engine(\"constrained\")\n    fig.set_size_inches(20, 5.8)\n    axes = fig.subplots(1, len(PANELS))\n    # x order: positions from the most expensive cluster.sync() to the cheapest\n    sync = df[df[\"piece\"] == \"cluster.sync()\"].groupby(\"tpc_pos\")[\"cycles\"].mean()\n    order = list(sync.sort_values(ascending=False).index)\n    x = {p: i for i, p in enumerate(order)}\n    for axis, (piece, title) in zip(axes, PANELS):\n        part = df[df[\"piece\"] == piece]\n        # GPCs with exactly the same values share one line (they would hide each other)\n        same = {}\n        for g in sorted(part[\"gpc\"].unique()):\n            line = part[part[\"gpc\"] == g].sort_values(\"tpc_pos\", key=lambda s: s.map(x))\n            key = tuple(zip(line[\"tpc_pos\"], line[\"cycles\"].round(1)))\n            same.setdefault(key, []).append(g)\n        n_gpcs = part[\"gpc\"].nunique()\n        for key, gpcs in same.items():\n            label = f\"all {n_gpcs} GPCs\" if len(gpcs) == n_gpcs else \"GPC \" + \", \".join(map(str, gpcs))\n            color = \"black\" if len(gpcs) == n_gpcs else COLORS[gpcs[0] % len(COLORS)]\n            axis.plot([x[p] for p, _ in key], [c for _, c in key], marker=\"o\", color=color, label=label)\n        axis.legend(frameon=False, fontsize=12)\n        axis.set_xticks(range(len(order)))\n        axis.set_xticklabels([str(int(p)) for p in order])\n        axis.set_xlabel(\"TPC position\")\n        axis.set_title(title)\n        axis.grid(True, alpha=0.3)\n        lo, hi = part[\"cycles\"].min(), part[\"cycles\"].max()\n        pad = max(5, 0.15 * (hi - lo))\n        axis.set_ylim(lo - pad, hi + pad)\n    axes[0].set_ylabel(\"cycles\")\n    fig.suptitle(\"Cost by TPC position, for each GPC (farthest TPC on the left)\")\n"
+          }
+        ]
+      }
     }
   ],
   "style": {

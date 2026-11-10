@@ -19,13 +19,20 @@ prefix = os.path.splitext(os.path.basename(workspace))[0]
 db = sqlite3.connect(db_path)
 for t in ws["tabs"]:
     p = t["single"]
+    slug = re.sub(r"[^a-z0-9]+", "-", t["label"].lower()).strip("-")
     g = {"df": pd.read_sql(p["sql"], db).head(10000), "pd": pd}
+    if g["df"].empty:   # e.g. an experiment that failed on this machine
+        print(f"skipped {prefix}_{slug}: no data", file=sys.stderr)
+        continue
     exec(p["transformScript"], g)
     exec(p["layoutScript"], g)
     fig = plt.figure()
-    g["customize_matplotlib"](fig, fig.gca(), {})
-    slug = re.sub(r"[^a-z0-9]+", "-", t["label"].lower()).strip("-")
-    path = os.path.join(out_dir, f"{prefix}_{slug}.png")
-    fig.savefig(path, dpi=dpi)
+    try:
+        g["customize_matplotlib"](fig, fig.gca(), {})
+        fig.savefig(os.path.join(out_dir, f"{prefix}_{slug}.png"), dpi=dpi)
+    except Exception as e:   # one broken tab should not stop the others
+        print(f"skipped {prefix}_{slug}: {e}", file=sys.stderr)
+        plt.close(fig)
+        continue
     plt.close(fig)
-    print(path)
+    print(os.path.join(out_dir, f"{prefix}_{slug}.png"))

@@ -127,7 +127,7 @@
 \date{}
 \author[Fabio Missagia]{Student: Fabio Missagia \\ Supervisors: Flavio Vella, Thomas Pasquali, Jacopo Raffi}
 \institute{Department of Information Engineering and Computer Science, University of Trento}
-\titlegraphic{\includegraphics[height=1cm]{images/logo.png} \includegraphics[height=1cm]{images/hicrest.png}
+\titlegraphic{\includegraphics[height=1cm]{dgx-spark/images/logo.png} \includegraphics[height=1cm]{dgx-spark/images/hicrest.png}
 }
 
 \newcommand{\bigO}[1]{\ensuremath{\mathcal{O}(#1)}}
@@ -424,7 +424,7 @@
   \vspace{0.8em}
   \centering
   \begin{figure}
-    \includegraphics[width=0.7\linewidth]{images/chain_latency.png}
+    \includegraphics[width=0.7\linewidth]{dgx-spark/images/chain_latency.png}
   \end{figure}
 \end{frame}
 
@@ -434,7 +434,7 @@
   \vspace{0.2em}
 
   \centering
-  \includegraphics[width=0.9\linewidth]{images/dsmem-distance.png}
+  \includegraphics[width=0.9\linewidth]{dgx-spark/images/dsmem-distance.png}
 
   \raggedright
   \begin{itemize}\itemsep1pt
@@ -475,7 +475,7 @@
     \end{column}
     \begin{column}{0.5\textwidth}
       \centering
-      \includegraphics[height=0.7\textheight]{images/dsmem-matrix.png}
+      \includegraphics[height=0.7\textheight]{dgx-spark/images/dsmem-matrix.png}
     \end{column}
   \end{columns}
 \end{frame}
@@ -557,10 +557,10 @@
   \begin{columns}
     \begin{column}{0.7\textwidth}
       \centering
-      \includegraphics[width=0.49\linewidth]{images/stride-smem.png}\hfill
-      \includegraphics[width=0.49\linewidth]{images/stride-dsmem-c2-d1.png}\\[2pt]
-      \includegraphics[width=0.49\linewidth]{images/stride-l2.png}\hfill
-      \includegraphics[width=0.49\linewidth]{images/stride-dram.png}
+      \includegraphics[width=0.49\linewidth]{dgx-spark/images/stride-smem.png}\hfill
+      \includegraphics[width=0.49\linewidth]{dgx-spark/images/stride-dsmem-c2-d1.png}\\[2pt]
+      \includegraphics[width=0.49\linewidth]{dgx-spark/images/stride-l2.png}\hfill
+      \includegraphics[width=0.49\linewidth]{dgx-spark/images/stride-dram.png}
     \end{column}
     \begin{column}{0.4\textwidth}
       \begin{itemize}\itemsep2pt
@@ -706,13 +706,13 @@
     \begin{column}{0.5\linewidth}
       \centering
       \textbf{One cluster}\\[0.2em]
-      \includegraphics[width=\linewidth]{images/throughput-broadcast.png}\\[0.2em]
+      \includegraphics[width=\linewidth]{dgx-spark/images/throughput-broadcast.png}\\[0.2em]
       \scriptsize 1 cluster of $N$ blocks: only $N$ SMs busy.
     \end{column}
     \begin{column}{0.5\linewidth}
       \centering
       \textbf{Whole GPU}\\[0.2em]
-      \includegraphics[width=\linewidth]{images/throughput-broadcast-gpu.png}\\[0.2em]
+      \includegraphics[width=\linewidth]{dgx-spark/images/throughput-broadcast-gpu.png}\\[0.2em]
       \scriptsize $48/N$ clusters of $N$ blocks side by side: all 48 SMs busy.
     \end{column}
   \end{columns}
@@ -730,13 +730,13 @@
     \begin{column}{0.5\linewidth}
       \centering
       \textbf{One cluster}\\[0.2em]
-      \includegraphics[width=\linewidth]{images/throughput-ring.png}\\[0.2em]
+      \includegraphics[width=\linewidth]{dgx-spark/images/throughput-ring.png}\\[0.2em]
       \scriptsize 1 cluster of $N$ blocks: only $N$ SMs busy.
     \end{column}
     \begin{column}{0.5\linewidth}
       \centering
       \textbf{Whole GPU}\\[0.2em]
-      \includegraphics[width=\linewidth]{images/throughput-ring-gpu.png}\\[0.2em]
+      \includegraphics[width=\linewidth]{dgx-spark/images/throughput-ring-gpu.png}\\[0.2em]
       \scriptsize $48/N$ clusters of $N$ blocks side by side: all 48 SMs busy.
     \end{column}
   \end{columns}
@@ -1178,7 +1178,7 @@ $L__BB3_5:
 % ============================================================ barriers: naive results
 \begin{frame}{Naive: \texttt{\_\_syncthreads()}}
   \centering
-  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{images/barriers/plots-naive_syncthreads-one-block.png}
+  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-naive_syncthreads-one-block.png}
 
   \vspace{0.2em}
   {\footnotesize 6 cycles up to 256 threads, then 14 (512) and 49 (1024).}
@@ -1186,7 +1186,7 @@ $L__BB3_5:
 
 \begin{frame}{Naive: \texttt{cluster.sync()}}
   \centering
-  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{images/barriers/plots-naive_cluster-sync-one-cluster.png}
+  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-naive_cluster-sync-one-cluster.png}
 
   \vspace{0.2em}
   {\footnotesize $\sim$472 cycles up to 256 threads; the same with 2 and 12 blocks.}
@@ -1194,7 +1194,7 @@ $L__BB3_5:
 
 \begin{frame}{Naive: cluster barrier, relaxed arrive}
   \centering
-  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{images/barriers/plots-naive_cluster-barrier-with-a-relaxed-arrive-one-cluster.png}
+  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-naive_cluster-barrier-with-a-relaxed-arrive-one-cluster.png}
 
   \vspace{0.2em}
   {\footnotesize $\sim$190 cycles: less than half of \texttt{cluster.sync()}.}
@@ -1202,7 +1202,7 @@ $L__BB3_5:
 
 \begin{frame}{Naive: \texttt{grid.sync()}}
   \centering
-  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{images/barriers/plots-naive_grid-sync.png}
+  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-naive_grid-sync.png}
 
   \vspace{0.2em}
   {\footnotesize Median $\sim$133 cycles, \emph{less} than \texttt{cluster.sync()}, but whiskers up to $\sim$1300: suspicious.}
@@ -1246,7 +1246,7 @@ __global__ void barrier() {
 % ============================================================ barriers: shared results
 \begin{frame}{With shared load: \texttt{\_\_syncthreads()}}
   \centering
-  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{images/barriers/plots-shared_syncthreads-one-block.png}
+  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-shared_syncthreads-one-block.png}
 
   \vspace{0.2em}
   {\footnotesize 51 cycles at 32 threads: the load itself, the barrier is free.}
@@ -1254,7 +1254,7 @@ __global__ void barrier() {
 
 \begin{frame}{With shared load: \texttt{cluster.sync()}}
   \centering
-  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{images/barriers/plots-shared_cluster-sync-one-cluster.png}
+  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-shared_cluster-sync-one-cluster.png}
 
   \vspace{0.2em}
   {\footnotesize $\sim$517 cycles: naive value $+$ the load ($\sim$50). The naive number was right.}
@@ -1262,7 +1262,7 @@ __global__ void barrier() {
 
 \begin{frame}{With shared load: cluster barrier, relaxed arrive}
   \centering
-  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{images/barriers/plots-shared_cluster-barrier-with-a-relaxed-arrive-one-cluster.png}
+  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-shared_cluster-barrier-with-a-relaxed-arrive-one-cluster.png}
 
   \vspace{0.2em}
   {\footnotesize $\sim$235 cycles: again naive $+$ the load.}
@@ -1270,7 +1270,7 @@ __global__ void barrier() {
 
 \begin{frame}{With shared load: \texttt{grid.sync()}}
   \centering
-  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{images/barriers/plots-shared_grid-sync.png}
+  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-shared_grid-sync.png}
 
   \vspace{0.2em}
   {\footnotesize $\sim$1300 cycles for \emph{every} thread, not 133: the naive \texttt{grid.sync()} was wrong.}
@@ -1302,7 +1302,7 @@ __global__ void barrier() {
 
 \begin{frame}{Warp 0 only: \texttt{\_\_syncthreads()}}
   \centering
-  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{images/barriers/plots-warp0_syncthreads-one-block.png}
+  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-warp0_syncthreads-one-block.png}
 
   \vspace{0.2em}
   {\footnotesize 6 cycles up to 256 threads, 18 (512), 59 (1024): same picture as the naive one.}
@@ -1310,7 +1310,7 @@ __global__ void barrier() {
 
 \begin{frame}{Warp 0 only: \texttt{cluster.sync()}}
   \centering
-  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{images/barriers/plots-warp0_cluster-sync-one-cluster.png}
+  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-warp0_cluster-sync-one-cluster.png}
 
   \vspace{0.2em}
   {\footnotesize $\sim$471 cycles: identical to the naive median.}
@@ -1318,7 +1318,7 @@ __global__ void barrier() {
 
 \begin{frame}{Warp 0 only: cluster barrier, relaxed arrive}
   \centering
-  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{images/barriers/plots-warp0_cluster-barrier-with-a-relaxed-arrive-one-cluster.png}
+  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-warp0_cluster-barrier-with-a-relaxed-arrive-one-cluster.png}
 
 wwwwwccaaaaaa  \vspace{0.2em}
   {\footnotesize $\sim$190 cycles: identical to the naive median.}
@@ -1326,7 +1326,7 @@ wwwwwccaaaaaa  \vspace{0.2em}
 adwwd
 \begin{frame}{Warp 0 only: \texttt{grid.sync()}}
   \centering
-  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{images/barriers/plots-warp0_grid-sync.png}
+  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-warp0_grid-sync.png}
 
   \vspace{0.2em}
   {\footnotesize $\sim$1270--1350 cycles up to 256 threads: the real cost, without the $\sim$50 cycles of the shared load.}
@@ -1335,7 +1335,7 @@ adwwd
 % ============================================================ barriers: paper
 \begin{frame}{Comparison: \emph{Benchmarking Thread Block Clusters}}
   \centering
-  \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{images/barriers/plots_paper.png}
+  \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{dgx-spark/images/barriers/plots_paper.png}
 
   \raggedright
   \scriptsize
@@ -1383,7 +1383,7 @@ cluster.sync();
 
 \begin{frame}{Latency: \texttt{atomicAdd}}
   \centering
-  \includegraphics[width=0.96\linewidth,height=0.72\textheight,keepaspectratio]{images/atomics/plots_atomicadd-latency.png}
+  \includegraphics[width=0.96\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/atomics/plots_atomicadd-latency.png}
 
   \vspace{0.2em}
   {\footnotesize smem 38, DSMEM 199, global 339 cycles. DSMEM depends on the target TPC, like a plain load (187--218).}
@@ -1391,7 +1391,7 @@ cluster.sync();
 
 \begin{frame}{Latency: \texttt{atomicOr}}
   \centering
-  \includegraphics[width=0.96\linewidth,height=0.72\textheight,keepaspectratio]{images/atomics/plots_atomicor-latency.png}
+  \includegraphics[width=0.96\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/atomics/plots_atomicor-latency.png}
 
   \vspace{0.2em}
   {\footnotesize Identical to \texttt{atomicAdd}: 38 / 199 / 339 cycles.}
@@ -1399,7 +1399,7 @@ cluster.sync();
 
 \begin{frame}{Latency: \texttt{atomicCAS}}
   \centering
-  \includegraphics[width=0.96\linewidth,height=0.72\textheight,keepaspectratio]{images/atomics/plots_atomiccas-latency.png}
+  \includegraphics[width=0.96\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/atomics/plots_atomiccas-latency.png}
 
   \vspace{0.2em}
   {\footnotesize About 5 cycles more everywhere: 44 / 204 / 344 cycles.}
@@ -1433,7 +1433,7 @@ cluster.sync();
 
 \begin{frame}{Throughput: \texttt{atomicAdd}}
   \centering
-  \includegraphics[width=0.96\linewidth,height=0.66\textheight,keepaspectratio]{images/atomics/plots_atomicadd-throughput.png}
+  \includegraphics[width=0.96\linewidth,height=0.66\textheight,keepaspectratio]{dgx-spark/images/atomics/plots_atomicadd-throughput.png}
 
   \vspace{0.2em}
   {\footnotesize smem stays flat ($\sim$300\,G/s): the hardware merges a warp's adds on one word. Global 48\,G/s, DSMEM 1.2--2.5\,G/s at $x=1$.}
@@ -1441,7 +1441,7 @@ cluster.sync();
 
 \begin{frame}{Throughput: \texttt{atomicOr}}
   \centering
-  \includegraphics[width=0.96\linewidth,height=0.72\textheight,keepaspectratio]{images/atomics/plots_atomicor-throughput.png}
+  \includegraphics[width=0.96\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/atomics/plots_atomicor-throughput.png}
 
   \vspace{0.2em}
   {\footnotesize Same shape, $\sim$4$\times$ higher: smem 1150, global 200, DSMEM 5--10\,G/s at $x=1$.}
@@ -1449,7 +1449,7 @@ cluster.sync();
 
 \begin{frame}{Throughput: \texttt{atomicCAS}}
   \centering
-  \includegraphics[width=0.96\linewidth,height=0.66\textheight,keepaspectratio]{images/atomics/plots_atomiccas-throughput.png}
+  \includegraphics[width=0.96\linewidth,height=0.66\textheight,keepaspectratio]{dgx-spark/images/atomics/plots_atomiccas-throughput.png}
 
   \vspace{0.2em}
   {\footnotesize The slowest: smem 300, global 24, DSMEM 0.6--1.3\,G/s at $x=1$, and smem also drops with contention.}
@@ -1472,32 +1472,32 @@ cluster.sync();
 
 \begin{frame}{Point to point: 32 threads per block}
   \centering
-  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{images/throughput/plot-p2p_p2p-32-threads.png}
+  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{dgx-spark/images/throughput/plot-p2p_p2p-32-threads.png}
 \end{frame}
 
 \begin{frame}{Point to point: 64 threads per block}
   \centering
-  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{images/throughput/plot-p2p_p2p-64-threads.png}
+  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{dgx-spark/images/throughput/plot-p2p_p2p-64-threads.png}
 \end{frame}
 
 \begin{frame}{Point to point: 128 threads per block}
   \centering
-  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{images/throughput/plot-p2p_p2p-128-threads.png}
+  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{dgx-spark/images/throughput/plot-p2p_p2p-128-threads.png}
 \end{frame}
 
 \begin{frame}{Point to point: 256 threads per block}
   \centering
-  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{images/throughput/plot-p2p_p2p-256-threads.png}
+  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{dgx-spark/images/throughput/plot-p2p_p2p-256-threads.png}
 \end{frame}
 
 \begin{frame}{Point to point: 512 threads per block}
   \centering
-  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{images/throughput/plot-p2p_p2p-512-threads.png}
+  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{dgx-spark/images/throughput/plot-p2p_p2p-512-threads.png}
 \end{frame}
 
 \begin{frame}{Point to point: 1024 threads per block}
   \centering
-  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{images/throughput/plot-p2p_p2p-1024-threads.png}
+  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{dgx-spark/images/throughput/plot-p2p_p2p-1024-threads.png}
 \end{frame}
 
 \begin{frame}{Point to point: what we learn}
@@ -1513,7 +1513,7 @@ cluster.sync();
 
 \begin{frame}{Comparison: \emph{Benchmarking Thread Block Clusters}}
   \centering
-  \includegraphics[width=0.8\linewidth,height=0.6\textheight,keepaspectratio]{images/throughput/plot-paper.png}
+  \includegraphics[width=0.8\linewidth,height=0.6\textheight,keepaspectratio]{dgx-spark/images/throughput/plot-paper.png}
 
   \raggedright
   \scriptsize
@@ -1657,7 +1657,7 @@ __global__ void a2av(Params params) {
           at 2\,KiB gmem-tma takes 7.6\,k cycles, dsmem-pull 15\,k, push and bulk 28\,k.
   \end{itemize}
   \centering
-  \includegraphics[width=\linewidth,height=0.5\textheight,keepaspectratio]{images/throughput/a2av-unimodalflat.png}
+  \includegraphics[width=\linewidth,height=0.5\textheight,keepaspectratio]{dgx-spark/images/throughput/a2av-unimodalflat.png}
 \end{frame}
 
 \begin{frame}{\textsc{unimodalflat}: per block}
@@ -1667,7 +1667,7 @@ __global__ void a2av(Params params) {
 
   \vspace{0.3em}
   \centering
-  \includegraphics[width=\linewidth,height=0.44\textheight,keepaspectratio]{images/throughput/plots_a2av-per-block-unimodalflat.png}
+  \includegraphics[width=\linewidth,height=0.44\textheight,keepaspectratio]{dgx-spark/images/throughput/plots_a2av-per-block-unimodalflat.png}
 
   \raggedright
   \begin{itemize}\itemsep1pt
@@ -1687,12 +1687,12 @@ __global__ void a2av(Params params) {
     \item DSMEM is faster up to 128\,B, global memory from 256\,B (one step earlier than \textsc{unimodalflat}).
   \end{itemize}
   \centering
-  \includegraphics[width=\linewidth,height=0.5\textheight,keepaspectratio]{images/throughput/a2av-unimodalpeak.png}
+  \includegraphics[width=\linewidth,height=0.5\textheight,keepaspectratio]{dgx-spark/images/throughput/a2av-unimodalpeak.png}
 \end{frame}
 
 \begin{frame}{\textsc{unimodalpeak}: per block}
   \centering
-  \includegraphics[width=\linewidth,height=0.44\textheight,keepaspectratio]{images/throughput/plots_a2av-per-block-unimodalpeak.png}
+  \includegraphics[width=\linewidth,height=0.44\textheight,keepaspectratio]{dgx-spark/images/throughput/plots_a2av-per-block-unimodalpeak.png}
 
   \raggedright
   \footnotesize
@@ -1715,12 +1715,12 @@ __global__ void a2av(Params params) {
           $2.5\times$ slower (5.4\,k $\to$ 13.8\,k cycles), gmem-tma only $1.3\times$ (4.7\,k $\to$ 6.2\,k).
   \end{itemize}
   \centering
-  \includegraphics[width=\linewidth,height=0.5\textheight,keepaspectratio]{images/throughput/a2av-monotonedecay.png}
+  \includegraphics[width=\linewidth,height=0.5\textheight,keepaspectratio]{dgx-spark/images/throughput/a2av-monotonedecay.png}
 \end{frame}
 
 \begin{frame}{\textsc{monotonedecay}: per block}
   \centering
-  \includegraphics[width=\linewidth,height=0.44\textheight,keepaspectratio]{images/throughput/plots_a2av-per-block-monotonedecay.png}
+  \includegraphics[width=\linewidth,height=0.44\textheight,keepaspectratio]{dgx-spark/images/throughput/plots_a2av-per-block-monotonedecay.png}
 
   \raggedright
   \footnotesize
@@ -1744,12 +1744,12 @@ __global__ void a2av(Params params) {
           dsmem-pull 17\,k, push 25\,k, bulk 30\,k.
   \end{itemize}
   \centering
-  \includegraphics[width=\linewidth,height=0.5\textheight,keepaspectratio]{images/throughput/a2av-heavytail.png}
+  \includegraphics[width=\linewidth,height=0.5\textheight,keepaspectratio]{dgx-spark/images/throughput/a2av-heavytail.png}
 \end{frame}
 
 \begin{frame}{\textsc{heavytail}: per block}
   \centering
-  \includegraphics[width=\linewidth,height=0.44\textheight,keepaspectratio]{images/throughput/plots_a2av-per-block-heavytail.png}
+  \includegraphics[width=\linewidth,height=0.44\textheight,keepaspectratio]{dgx-spark/images/throughput/plots_a2av-per-block-heavytail.png}
 
   \raggedright
   \footnotesize
