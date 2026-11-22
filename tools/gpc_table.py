@@ -4,7 +4,7 @@
 # load from the l2_topology table, for every TPC position of every GPC. Every
 # number is the mean of the TPC's two SMs.
 #
-# GPCs and positions come from the measurement (topology.cuh), so it works for
+# GPCs and positions come from the measurement (common/topology.cuh), so it works for
 # any number of GPCs. If the barrier and fence columns are the same in every GPC,
 # as on GB10, it prints one compact table with one L2 column per GPC; otherwise
 # one row per (GPC, position). Rows go from the most expensive cluster.sync() to

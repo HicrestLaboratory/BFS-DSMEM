@@ -1,9 +1,10 @@
 // l1.cu — latency of global memory that is resident in the SM's L1 cache.
 //
-// The chase buffer is far smaller than L1 (default 32 KiB against an
-// effective ~88 KiB for a kernel that uses no shared memory — see
-// ../extra/l1_carveout.cu and the chain curve for where that number comes
-// from), so once it has been touched once, every load is an L1 hit.
+// The chase buffer is far smaller than L1 (default 32 KiB; on GB10 the
+// effective L1 is ~88 KiB for a kernel that uses no shared memory: see
+// ../extra/l1_carveout.cu, and the "Chain latency" plot, where the latency
+// jumps at that size), so once it has been touched once, every load is an L1
+// hit.
 //
 // The one thing that differs from l2.cu: L1 cannot be warmed from the host.
 // It is private to one SM and it is invalidated between kernel launches, so
@@ -16,20 +17,17 @@
 //
 // Check it yourself: the number must be flat across repetitions AND the
 // buffer must sit well below the L1 knee; a buffer above ~88 KiB measures L2
-// under the name "l1". `chain` sweeps that boundary explicitly.
+// under the name "l1". experiments.yaml sweeps --buffer-kib across that
+// boundary.
 //
 // Build: make l1
-// Run:   ./l1 [--buffer-kib N (default 32)]
-//             [--reps 101] [--steps 16384] [--seed 42] [--warmup 1]
+// Run:   build/l1 [--buffer-kib N (default 32)] [--stride B]
+//                 [--reps 101] [--steps 16384] [--seed 42] [--warmup 1]
 
-#include "../common.cuh"
-
-// A single thread chases; the block is one warp so nothing else competes.
-__global__ void gmem_chase(const unsigned* __restrict__ buf, unsigned start,
-                           int warmup, int steps, Result* out) {
-    if (threadIdx.x == 0 && blockIdx.x == 0)
-        warm_then_chase(buf, start, warmup, steps, out);
-}
+#include "../common/args.cuh"     // Args, parse_args()
+#include "../common/chase.cuh"    // gmem_chase(), make_pattern(), print_row(), print_summary()
+#include "../common/gpu.cuh"      // CUDA_CHECK
+#include "../common/output.cuh"   // print_header(), cycle_length()
 
 int main(int argc, char** argv) {
     Args a;
@@ -52,7 +50,7 @@ int main(int argc, char** argv) {
     }
     if (a.buffer_kib > 64)
         fprintf(stderr, "l1: warning: %zu KiB is close to or above the ~88 KiB effective L1; "
-                        "the result may be L2 latency. Use ./chain to see the knee.\n",
+                        "the result may be L2 latency.\n",
                 a.buffer_kib);
     print_header(argc, argv, a, n);
 

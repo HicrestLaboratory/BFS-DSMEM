@@ -3,6 +3,8 @@
 # Run from THIS directory (the job's working directory is where you launch):
 #     sbatchman launch -f experiments.yaml
 #     sbatchman launch -f experiments.yaml -t 'dsmem*'     # only the DSMEM jobs
+# and look at the results with
+#     sbatchman visualize --presets plots.json
 #
 # SbatchMan takes the cartesian product of the `variables` used by a command
 # and substitutes {name}. Tags become directory names under
@@ -27,7 +29,7 @@ jobs:
     tag: smem
     command: "../../build/smem --reps {reps} --steps {steps}"
 
-  # L1 at several working-set sizes: flat while it fits (~88 KiB), then L2.
+  # L1 at several working-set sizes: flat while it fits (~88 KiB on GB10), then L2.
   - config: local
     tag: l1_buffer_kib_{buffer_kib}
     category: l1
@@ -35,7 +37,7 @@ jobs:
         buffer_kib: [1, 2, 4, 8, 16, 32, 64, 80, 88, 96, 112, 128]
     command: "../../build/l1 --reps {reps} --steps {steps} --buffer-kib {buffer_kib}"
 
-  # L2 at several working-set sizes: almost flat while it fits (~24 MiB), then DRAM.
+  # L2 at several working-set sizes: almost flat while it fits (24 MiB on GB10), then DRAM.
   - config: local
     tag: l2_buffer_kib_{buffer_kib}
     variables:
@@ -49,7 +51,7 @@ jobs:
         buffer_kib: [28672, 32768, 49152, 65536, 98304, 131072, 262144, 524288, 1048576, 2097152]
     command: "../../build/dram --reps {reps} --steps {steps} --buffer-kib {buffer_kib}"
 
-  # All-to-all shared memory access for every cluster size.
+  # DSMEM: every rank reading every rank's shared memory, for every cluster size.
   - config: local
     tag: dsmem_cluster_size_{cluster_size}
     variables:
@@ -57,9 +59,9 @@ jobs:
         cluster_size: [2, 4, 8, 12]
     command: "../../build/dsmem --cluster-size {cluster_size} --reps {reps} --steps {steps}"
 
-  # Access pattern (--stride) at one representative configuration per
-  # placement. The distance sweep above stays random-only: the question here
-  # is "does a predictable address stream help", not distance x pattern.
+  # Access pattern (--stride) at one representative configuration per kind
+  # of memory. The sweeps above stay random-only: the question here is "does
+  # a predictable address stream help".
   - config: local
     variables:
         stride: [4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048]

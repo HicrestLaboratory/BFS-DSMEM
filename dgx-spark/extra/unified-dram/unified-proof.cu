@@ -1,5 +1,5 @@
-// unified.cu — is the DGX Spark's 128 GB the CPU's memory, the GPU's memory,
-// or one shared pool?
+// unified-proof.cu — is the DGX Spark's 128 GB the CPU's memory, the GPU's
+// memory, or one shared pool?
 //
 // Four independent tests, each sufficient on its own:
 //   1. The device property `integrated` (CUDA's own classification: an
@@ -13,15 +13,10 @@
 //      cudaMemcpy, no cudaHostRegister — and increments it in place. If the
 //      CPU then reads the new value, CPU and GPU are hardware-coherent.
 //
-// Build: nvcc -O3 -arch=sm_121 unified.cu -o unified
-// Run:   ./unified
+// Build: make unified-proof
+// Run:   build/unified-proof
 
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
-#include <cuda_runtime.h>
-
-#include "../../common.cuh"  // CUDA_CHECK
+#include "../../common/gpu.cuh"  // CUDA_CHECK
 
 // Reads and writes a plain host malloc() pointer directly.
 __global__ void touch_host_ptr(int* p, int* out) {

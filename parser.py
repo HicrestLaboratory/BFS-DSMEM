@@ -15,9 +15,10 @@ Every value is copied from the program's CSV output. A column a program does
 not write (e.g. buffer_kib for dsmem) is left empty.
 
 One machine per database: only the jobs of SbatchMan cluster $MACHINE are
-parsed (default dgx-spark), so GB10 and H100 rows are never mixed. On the H100:
+parsed (default dgx-spark), so GB10 and H200 rows are never mixed. For the
+H200 jobs (SbatchMan cluster "isarco"):
 
-    MACHINE=h100-pcie sbatchman visualize
+    MACHINE=isarco sbatchman visualize
 
 Table `latency` (dgx-spark/latency/: smem, l1, l2, dram, dsmem)
   tag            SbatchMan tag of the job, e.g. l1_buffer_kib_32.
@@ -32,8 +33,8 @@ Table `latency` (dgx-spark/latency/: smem, l1, l2, dram, dsmem)
   block_size, steps, seed, rep
   cycles, ns, cycles_per_load, ns_per_load, ghz
 
-Table `a2av` (dgx-spark/throughput/a2av.cu: an axccl all-to-all-v pattern
-replayed among the blocks of one cluster)
+Table `a2av` (dgx-spark/throughput/throughput.cu: an axccl all-to-all-v
+pattern replayed among the blocks of one cluster)
   tag            SbatchMan tag of the job.
   method         how the bytes move: dsmem-push, dsmem-pull, dsmem-bulk,
                  gmem-ldst, gmem-tma, or cluster-sync (no data: the floor).
@@ -228,5 +229,5 @@ def parse(job: sbm.Job):
   if benchmark in TABLES:
     table, columns = TABLES[benchmark]
     return {table: _rows(job, runs, columns)}
-  # Jobs of the other experiments (transfer, ...) have no table yet.
+  # A program without a table (e.g. throughput/cluster.cu).
   return None

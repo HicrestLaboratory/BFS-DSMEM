@@ -5,7 +5,7 @@
 # exchange" and "a2av: throughput" tabs of dgx-spark/throughput/plots.json.
 #
 # Run with the Python of sbatchman (it has pandas and matplotlib):
-#     $PY tools/save_a2av_distributions.py SbatchMan/data.sqlite dgx-spark/throughput/traces slides/images/throughput
+#     $PY tools/save_a2av_distributions.py SbatchMan/data.sqlite dgx-spark/throughput/traces slides/dgx-spark/images/throughput
 import csv, os, sqlite3, sys
 import matplotlib
 matplotlib.use("Agg")

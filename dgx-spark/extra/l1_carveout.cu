@@ -26,18 +26,12 @@
 // Each experiment uses its own kernel: per-kernel attributes persist, and
 // reusing one kernel across experiments would contaminate the results.
 //
-// Build: nvcc -O3 -arch=sm_121 l1_carveout.cu -o l1_carveout
-// Run:   ./l1_carveout             (about a minute)
+// Build: make l1_carveout
+// Run:   build/l1_carveout         (about a minute; the tables go to stdout)
 
-#include <cstdio>
-#include <cstdlib>
-#include <algorithm>
-#include <numeric>
-#include <random>
-#include <vector>
-#include <cuda_runtime.h>
-
-#include "../common.cuh"  // CUDA_CHECK
+#include "../common/chase.cuh"    // make_cycle()
+#include "../common/gpu.cuh"      // CUDA_CHECK
+#include "../common/output.cuh"   // median()
 
 // A: dynamic-SMEM chase. useSmem touches the allocation so it is real.
 __global__ void chaseA(const unsigned* b, int steps, long long* o, int useSmem) {
@@ -74,21 +68,17 @@ __global__ void chaseC(const unsigned* b, int steps, long long* o) {
     if (i == 0xFFFFFFFFu) *o = 0;
 }
 
-// One random cycle over n words (Sattolo's algorithm: a single cycle visiting
-// every element once, so there are no short cycles to get stuck in).
+// A buffer of `kib` KiB on the GPU holding one random cycle (make_cycle() in
+// ../common/chase.cuh: a single cycle visiting every element once, so there are no
+// short cycles to get stuck in).
 static unsigned* make_buf(size_t kib, std::mt19937& rng) {
     size_t n = kib * 1024 / sizeof(unsigned);
     std::vector<unsigned> h(n);
-    std::iota(h.begin(), h.end(), 0u);
-    for (size_t i = n - 1; i > 0; i--)
-        std::swap(h[i], h[std::uniform_int_distribution<size_t>(0, i - 1)(rng)]);
-    unsigned* d; CUDA_CHECK(cudaMalloc(&d, n * 4));
-    CUDA_CHECK(cudaMemcpy(d, h.data(), n * 4, cudaMemcpyHostToDevice));
+    make_cycle(h, rng);
+    unsigned* d;
+    CUDA_CHECK(cudaMalloc(&d, n * sizeof(unsigned)));
+    CUDA_CHECK(cudaMemcpy(d, h.data(), n * sizeof(unsigned), cudaMemcpyHostToDevice));
     return d;
-}
-
-static double median(std::vector<double>& v) {
-    std::sort(v.begin(), v.end()); return v[v.size() / 2];
 }
 
 int main() {

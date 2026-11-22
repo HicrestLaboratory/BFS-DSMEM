@@ -3,6 +3,9 @@
 #
 # Run from THIS directory (the job's working directory is where you launch):
 #     sbatchman launch -f experiments.yaml
+# and look at the results with
+#     sbatchman visualize --presets plots-naive.json    # or plots-warp0, plots-shared,
+#                                                       # plots-l2, plots-gmem, plots-fence
 #
 # SbatchMan takes the cartesian product of the `variables` used by a command
 # and substitutes {name}. Tags become directory names under

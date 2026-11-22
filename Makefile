@@ -3,16 +3,16 @@
 #
 #   make                build everything
 #   make l2             build one program        -> build/l2
-#   make latency        build one directory      (latency, throughput, extra, unified-dram, dgx-spark, bfs)
+#   make latency        build one directory      (latency, throughput, atomics, barriers, extra,
+#                                                 unified-dram, dgx-spark, bfs)
 #   make list           show every program and its source
 #   make clean          rm -rf build/
 #
 #   make ARCH=sm_90     another GPU;  make EXTRA=-lineinfo   extra nvcc flags
 #
-# On H100 build with `make ARCH=sm_90`.
+# On H100 / H200 build with `make ARCH=sm_90`.
 # sm_121 is mandatory on GB10: the default nvcc target silently lacks thread
-# block cluster support. cuda_micro_bench/ is a third-party clone with its
-# own multi-file build and is not handled here.
+# block cluster support.
 
 NVCC      ?= nvcc
 ARCH      ?= sm_121
@@ -44,7 +44,7 @@ vpath %.cu $(sort $(dir $(SRCS)))
 all: $(BINS)
 
 # -MMD -MP writes build/<name>.d listing the headers a program includes, so
-# editing dgx-spark/common.cuh rebuilds exactly the programs that use it.
+# editing a header of dgx-spark/common/ rebuilds exactly the programs that use it.
 $(BUILD)/%: %.cu | $(BUILD)
 	$(NVCC) $(NVCCFLAGS) $(EXTRA) -MMD -MP -MF $@.d $< -o $@ 2>&1
 

@@ -1,6 +1,6 @@
-# SbatchMan batch definition: the histogram and the residency experiments of
-# this folder (histogram-dsmem.cu, cluster_residency.cu). Each program sweeps its
-# cases itself, so each is one job.
+# SbatchMan batch definition: the histogram, the residency and the L2 topology
+# experiments of this folder (histogram-dsmem.cu, cluster_residency.cu,
+# l2_topology.cu). Each program sweeps its cases itself, so each is one job.
 #
 # Run from THIS directory (the job's working directory is where you launch):
 #     sbatchman launch -f experiments.yaml

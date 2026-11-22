@@ -424,7 +424,7 @@
   \vspace{0.8em}
   \centering
   \begin{figure}
-    \includegraphics[width=0.7\linewidth]{dgx-spark/images/chain_latency.png}
+    \includegraphics[width=0.7\linewidth]{dgx-spark/images/latency/plots_chain-latency.png}
   \end{figure}
 \end{frame}
 
@@ -434,7 +434,7 @@
   \vspace{0.2em}
 
   \centering
-  \includegraphics[width=0.9\linewidth]{dgx-spark/images/dsmem-distance.png}
+  \includegraphics[width=0.9\linewidth]{dgx-spark/images/latency/plots_dsmem-vs-rank-distance.png}
 
   \raggedright
   \begin{itemize}\itemsep1pt
@@ -475,7 +475,7 @@
     \end{column}
     \begin{column}{0.5\textwidth}
       \centering
-      \includegraphics[height=0.7\textheight]{dgx-spark/images/dsmem-matrix.png}
+      \includegraphics[height=0.7\textheight]{dgx-spark/images/latency/plots_dsmem-matrix.png}
     \end{column}
   \end{columns}
 \end{frame}
@@ -557,10 +557,10 @@
   \begin{columns}
     \begin{column}{0.7\textwidth}
       \centering
-      \includegraphics[width=0.49\linewidth]{dgx-spark/images/stride-smem.png}\hfill
-      \includegraphics[width=0.49\linewidth]{dgx-spark/images/stride-dsmem-c2-d1.png}\\[2pt]
-      \includegraphics[width=0.49\linewidth]{dgx-spark/images/stride-l2.png}\hfill
-      \includegraphics[width=0.49\linewidth]{dgx-spark/images/stride-dram.png}
+      \includegraphics[width=0.49\linewidth]{dgx-spark/images/latency/plots_stride-shared-memory.png}\hfill
+      \includegraphics[width=0.49\linewidth]{dgx-spark/images/latency/plots_stride-dsmem.png}\\[2pt]
+      \includegraphics[width=0.49\linewidth]{dgx-spark/images/latency/plots_stride-l2.png}\hfill
+      \includegraphics[width=0.49\linewidth]{dgx-spark/images/latency/plots_stride-dram.png}
     \end{column}
     \begin{column}{0.4\textwidth}
       \begin{itemize}\itemsep2pt
@@ -1205,7 +1205,7 @@ $L__BB3_5:
   \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-naive_grid-sync.png}
 
   \vspace{0.2em}
-  {\footnotesize Median $\sim$133 cycles, \emph{less} than \texttt{cluster.sync()}, but whiskers up to $\sim$1300: suspicious.}
+  {\footnotesize Median $\sim$133 cycles, \emph{less} than \texttt{cluster.sync()}, but the bars (the slowest thread) reach $\sim$1300: suspicious.}
 \end{frame}
 
 % ============================================================ barriers: shared method
@@ -1667,7 +1667,7 @@ __global__ void a2av(Params params) {
 
   \vspace{0.3em}
   \centering
-  \includegraphics[width=\linewidth,height=0.44\textheight,keepaspectratio]{dgx-spark/images/throughput/plots_a2av-per-block-unimodalflat.png}
+  \includegraphics[width=\linewidth,height=0.44\textheight,keepaspectratio]{dgx-spark/images/throughput/plots-blocks_a2av-per-block-unimodalflat.png}
 
   \raggedright
   \begin{itemize}\itemsep1pt
@@ -1692,7 +1692,7 @@ __global__ void a2av(Params params) {
 
 \begin{frame}{\textsc{unimodalpeak}: per block}
   \centering
-  \includegraphics[width=\linewidth,height=0.44\textheight,keepaspectratio]{dgx-spark/images/throughput/plots_a2av-per-block-unimodalpeak.png}
+  \includegraphics[width=\linewidth,height=0.44\textheight,keepaspectratio]{dgx-spark/images/throughput/plots-blocks_a2av-per-block-unimodalpeak.png}
 
   \raggedright
   \footnotesize
@@ -1720,7 +1720,7 @@ __global__ void a2av(Params params) {
 
 \begin{frame}{\textsc{monotonedecay}: per block}
   \centering
-  \includegraphics[width=\linewidth,height=0.44\textheight,keepaspectratio]{dgx-spark/images/throughput/plots_a2av-per-block-monotonedecay.png}
+  \includegraphics[width=\linewidth,height=0.44\textheight,keepaspectratio]{dgx-spark/images/throughput/plots-blocks_a2av-per-block-monotonedecay.png}
 
   \raggedright
   \footnotesize
@@ -1749,7 +1749,7 @@ __global__ void a2av(Params params) {
 
 \begin{frame}{\textsc{heavytail}: per block}
   \centering
-  \includegraphics[width=\linewidth,height=0.44\textheight,keepaspectratio]{dgx-spark/images/throughput/plots_a2av-per-block-heavytail.png}
+  \includegraphics[width=\linewidth,height=0.44\textheight,keepaspectratio]{dgx-spark/images/throughput/plots-blocks_a2av-per-block-heavytail.png}
 
   \raggedright
   \footnotesize

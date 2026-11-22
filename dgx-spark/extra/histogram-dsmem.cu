@@ -22,15 +22,16 @@
 //
 // OUTPUT: stdout = one CSV row per timed run (for SbatchMan: extra/experiments.yaml,
 // plots in extra/plots.json); stderr = the table of medians, for reading here.
+//   benchmark,method,cluster_size,bins,hist_kib,elements,grid,block_size,rep,ms
 //
-// Build: make histogram-dsmem   (or: nvcc -O3 -arch=sm_121 histogram-dsmem.cu -o histogram-dsmem)
-// Run:   ./histogram-dsmem
+// Build: make histogram-dsmem
+// Run:   build/histogram-dsmem
 
-#include <cstdio>
-#include <vector>
-#include <algorithm>
 #include <cooperative_groups.h>
-#include "../common.cuh"   // CUDA_CHECK
+
+#include "../common/cluster.cuh"   // cluster_config(), allow_big_clusters()
+#include "../common/gpu.cuh"       // CUDA_CHECK
+#include "../common/output.cuh"    // median()
 
 namespace cg = cooperative_groups;
 
@@ -101,16 +102,41 @@ void fill_input(int* d_input, int nbins) {
     CUDA_CHECK(cudaMemcpy(d_input, h.data(), ARRAY_SIZE * sizeof(int), cudaMemcpyHostToDevice));
 }
 
-// Runs `launch` (which must clear and fill d_bins) REPS times, prints one CSV row
-// per run and returns the median time in ms, or WRONG if the histogram is wrong:
-// every element must be counted exactly once, so the bins must add up to
-// ARRAY_SIZE. cluster_size is 1 for the versions without clusters.
-template <class Launch>
-double time_ms(Launch launch, int* d_bins, int nbins, const char* method, int cluster_size) {
-    launch();                                  // warm-up, and the correctness check
+// One way of building one histogram: what to launch.
+struct Case {
+    const char* method;   // "global", "private" or "dsmem"
+    int cluster_size;     // dsmem: blocks per cluster; 1 for the other two
+    int nbins;
+    int* d_bins;          // the histogram, in global memory
+    const int* d_input;   // the elements to count
+};
+
+// Clear the bins and build the histogram once (the launch is not waited for).
+void build_histogram(const Case& c) {
+    CUDA_CHECK(cudaMemset(c.d_bins, 0, c.nbins * sizeof(int)));
+    if (strcmp(c.method, "global") == 0) {
+        hist_global<<<GRID, BLOCK>>>(c.d_bins, c.d_input, ARRAY_SIZE);
+    } else if (strcmp(c.method, "private") == 0) {
+        hist_private<<<GRID, BLOCK, c.nbins * sizeof(int)>>>(c.d_bins, c.d_input, ARRAY_SIZE, c.nbins);
+    } else {   // dsmem: each block holds nbins / cluster_size bins
+        const int bins_per_block = c.nbins / c.cluster_size;
+        cudaLaunchAttribute attr;
+        cudaLaunchConfig_t cfg = cluster_config(GRID, BLOCK, c.cluster_size, &attr,
+                                                bins_per_block * sizeof(int));
+        CUDA_CHECK(cudaLaunchKernelEx(&cfg, hist_dsmem, c.d_bins, c.d_input, ARRAY_SIZE,
+                                      bins_per_block));
+    }
+    CUDA_CHECK(cudaGetLastError());
+}
+
+// Builds the histogram REPS times, prints one CSV row per run and returns the
+// median time in ms, or WRONG if the histogram is wrong: every element must be
+// counted exactly once, so the bins must add up to ARRAY_SIZE.
+double time_ms(const Case& c) {
+    build_histogram(c);                        // warm-up, and the correctness check
     CUDA_CHECK(cudaDeviceSynchronize());
-    std::vector<int> h(nbins);
-    CUDA_CHECK(cudaMemcpy(h.data(), d_bins, nbins * sizeof(int), cudaMemcpyDeviceToHost));
+    std::vector<int> h(c.nbins);
+    CUDA_CHECK(cudaMemcpy(h.data(), c.d_bins, c.nbins * sizeof(int), cudaMemcpyDeviceToHost));
     long long total = 0;
     for (int v : h) total += v;
     if (total != ARRAY_SIZE) return WRONG;
@@ -121,19 +147,18 @@ double time_ms(Launch launch, int* d_bins, int nbins, const char* method, int cl
     std::vector<double> times;
     for (int r = 0; r < REPS; r++) {
         CUDA_CHECK(cudaEventRecord(start));
-        launch();
+        build_histogram(c);
         CUDA_CHECK(cudaEventRecord(stop));
         CUDA_CHECK(cudaEventSynchronize(stop));
         float ms;
         CUDA_CHECK(cudaEventElapsedTime(&ms, start, stop));
         times.push_back(ms);
-        printf("histogram-dsmem,%s,%d,%d,%d,%d,%d,%d,%d,%.4f\n", method, cluster_size, nbins,
-               (int)(nbins * sizeof(int) / 1024), ARRAY_SIZE, GRID, BLOCK, r, ms);
+        printf("histogram-dsmem,%s,%d,%d,%d,%d,%d,%d,%d,%.4f\n", c.method, c.cluster_size, c.nbins,
+               (int)(c.nbins * sizeof(int) / 1024), ARRAY_SIZE, GRID, BLOCK, r, ms);
     }
     CUDA_CHECK(cudaEventDestroy(start));
     CUDA_CHECK(cudaEventDestroy(stop));
-    std::sort(times.begin(), times.end());
-    return times[REPS / 2];
+    return median(times);
 }
 
 // One table cell: the time, '-' if the version cannot run, 'WRONG' if the
@@ -151,15 +176,16 @@ int main() {
 
     // Every bin count is divisible by 2, 4, 8 and 12, so the bins split
     // evenly across the blocks of any cluster tested.
-    const std::vector<int> bin_counts = {1536, 6144, 24576, 49152, 98304, 196608, 393216};
-    const int max_bins = bin_counts.back();
+    const int bin_counts[] = {1536, 6144, 24576, 49152, 98304, 196608, 393216};
+    const int max_bins = 393216;
+    const int cluster_sizes[] = {2, 4, 8, 12};
 
     int *d_input, *d_bins;
     CUDA_CHECK(cudaMalloc(&d_input, ARRAY_SIZE * sizeof(int)));
     CUDA_CHECK(cudaMalloc(&d_bins, max_bins * sizeof(int)));
 
     // Opt-ins: clusters bigger than 8, and shared memory above 48 KiB.
-    CUDA_CHECK(cudaFuncSetAttribute(hist_dsmem, cudaFuncAttributeNonPortableClusterSizeAllowed, 1));
+    allow_big_clusters((const void*)hist_dsmem);
     CUDA_CHECK(cudaFuncSetAttribute(hist_dsmem, cudaFuncAttributeMaxDynamicSharedMemorySize, max_smem));
     CUDA_CHECK(cudaFuncSetAttribute(hist_private, cudaFuncAttributeMaxDynamicSharedMemorySize, max_smem));
 
@@ -171,45 +197,21 @@ int main() {
 
     for (int nbins : bin_counts) {
         fill_input(d_input, nbins);
-        const size_t hist_bytes = nbins * sizeof(int);
-        fprintf(stderr, "%8d %6d |", nbins, (int)(hist_bytes / 1024));
+        const int hist_bytes = nbins * (int)sizeof(int);
+        fprintf(stderr, "%8d %6d |", nbins, hist_bytes / 1024);
 
         // global atomics: no shared memory, always possible
-        cell(time_ms([&] {
-            CUDA_CHECK(cudaMemset(d_bins, 0, hist_bytes));
-            hist_global<<<GRID, BLOCK>>>(d_bins, d_input, ARRAY_SIZE);
-        }, d_bins, nbins, "global", 1));
+        cell(time_ms({"global", 1, nbins, d_bins, d_input}));
 
         // private copy: only if the whole histogram fits in one block
-        if ((int)hist_bytes > max_smem) cell(DOES_NOT_FIT);
-        else cell(time_ms([&] {
-            CUDA_CHECK(cudaMemset(d_bins, 0, hist_bytes));
-            hist_private<<<GRID, BLOCK, hist_bytes>>>(d_bins, d_input, ARRAY_SIZE, nbins);
-        }, d_bins, nbins, "private", 1));
+        if (hist_bytes > max_smem) cell(DOES_NOT_FIT);
+        else                       cell(time_ms({"private", 1, nbins, d_bins, d_input}));
         fprintf(stderr, " |");
 
         // DSMEM: only if one block's share of the bins fits in its shared memory
-        for (int cluster_size : {2, 4, 8, 12}) {
-            const int bins_per_block = nbins / cluster_size;
-            const size_t share_bytes = bins_per_block * sizeof(int);
-            if ((int)share_bytes > max_smem) { cell(DOES_NOT_FIT); continue; }
-
-            cudaLaunchConfig_t cfg = {};
-            cfg.gridDim = dim3(GRID);
-            cfg.blockDim = dim3(BLOCK);
-            cfg.dynamicSmemBytes = share_bytes;
-            cudaLaunchAttribute attr;
-            attr.id = cudaLaunchAttributeClusterDimension;
-            attr.val.clusterDim.x = cluster_size;
-            attr.val.clusterDim.y = 1;
-            attr.val.clusterDim.z = 1;
-            cfg.attrs = &attr;
-            cfg.numAttrs = 1;
-            cell(time_ms([&] {
-                CUDA_CHECK(cudaMemset(d_bins, 0, hist_bytes));
-                CUDA_CHECK(cudaLaunchKernelEx(&cfg, hist_dsmem, d_bins, (const int*)d_input,
-                                              ARRAY_SIZE, bins_per_block));
-            }, d_bins, nbins, "dsmem", cluster_size));
+        for (int cluster_size : cluster_sizes) {
+            if (hist_bytes / cluster_size > max_smem) cell(DOES_NOT_FIT);
+            else cell(time_ms({"dsmem", cluster_size, nbins, d_bins, d_input}));
         }
         fprintf(stderr, "\n");
     }

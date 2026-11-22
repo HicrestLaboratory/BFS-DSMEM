@@ -1,6 +1,13 @@
-#include <cstdio>
-#include <cuda_runtime.h>
+// properties.cu — what the GPU says about itself: memory, SMs, the per-SM
+// limits, and thread block clusters, including the largest cluster size the
+// hardware really accepts (probed by launching every size from 1 to 16).
+//
+// Build: make properties
+// Run:   build/properties
+
 #include <cooperative_groups.h>
+
+#include "common/cluster.cuh"   // cluster_config()
 
 namespace cg = cooperative_groups;
 
@@ -13,14 +20,11 @@ __global__ void dyn_cluster_kernel(int *out) {
 }
 
 int main() {
-    printf("=== CPU Properties ===\n");
-    printf("20 cores: 10 x Cortex-X925 + 10 x Cortex-A725 (aarch64)\n");
-    
     int dev = 0;
     cudaDeviceProp prop;
     cudaGetDeviceProperties(&prop, dev);
 
-    printf("\n=== NVIDIA DGX Spark Properties ===\n");
+    printf("\n=== GPU ===\n");
     printf("Name: %s\n", prop.name);
     printf("Compute capability: %d.%d\n", prop.major, prop.minor);
     printf("Total global memory: %zu GB\n", prop.totalGlobalMem / (1024 * 1024 * 1024));
@@ -41,7 +45,7 @@ int main() {
     cudaDeviceGetAttribute(&sharedMemPerBlockOptin, cudaDevAttrMaxSharedMemoryPerBlockOptin, dev);
     cudaDeviceGetAttribute(&reservedSharedMem, cudaDevAttrReservedSharedMemoryPerBlock, dev);
     
-    printf("\n=== NVIDIA DGX Spark Per-SM Properties ===\n");
+    printf("\n=== Per SM ===\n");
     printf("Max threads / block: %d\n", maxThreadsPerBlock);
     printf("Max threads / SM: %d (%d warps)\n", maxThreadsPerSM, maxThreadsPerSM / 32);
     printf("Max blocks / SM: %d\n", maxBlocksPerSM);
@@ -56,7 +60,7 @@ int main() {
     
     int clusterLaunch = 0;
     cudaDeviceGetAttribute(&clusterLaunch, cudaDevAttrClusterLaunch, dev);
-    printf("\n=== NVIDIA DGX Spark Thread Block Cluster Properties ===\n");
+    printf("\n=== Thread block clusters ===\n");
     printf("Thread Block Cluster Support: %d\n", clusterLaunch);
 
     int *d_out;
@@ -88,16 +92,8 @@ int main() {
 
         int maxOk = 0;
         for (int csize = 1; csize <= 16; csize++) {
-            cudaLaunchConfig_t cfg2 = {0};
-            cfg2.gridDim = dim3(csize, 1, 1);
-            cfg2.blockDim = dim3(128, 1, 1);
-            cudaLaunchAttribute a2[1];
-            a2[0].id = cudaLaunchAttributeClusterDimension;
-            a2[0].val.clusterDim.x = csize;
-            a2[0].val.clusterDim.y = 1;
-            a2[0].val.clusterDim.z = 1;
-            cfg2.attrs = a2;
-            cfg2.numAttrs = 1;
+            cudaLaunchAttribute attr;
+            cudaLaunchConfig_t cfg2 = cluster_config(csize, 128, csize, &attr);
             cudaMemset(d_out, 0, sizeof(int));
             cudaError_t le = cudaLaunchKernelEx(&cfg2, dyn_cluster_kernel, d_out);
             cudaError_t se = cudaDeviceSynchronize();

@@ -1,25 +1,22 @@
 // dram.cu — latency of global memory that is NOT in any cache.
 //
-// The chase buffer is far larger than L2 (default 1 GiB against 24 MiB) and
-// is never warmed. Each repetition starts at a fresh random point of the
+// The chase buffer is far larger than L2 (default 1 GiB; L2 is 24 MiB on
+// GB10, 60 MiB on H200) and is never warmed. Each repetition starts at a fresh random point of the
 // cycle, so it walks addresses no earlier repetition has touched: every load
 // misses L2 and goes to DRAM.
 //
 // Build: make dram
-// Run:   ./dram [--buffer-kib N (default 1048576 = 1 GiB)]
-//               [--reps 101] [--steps 16384] [--seed 42] [--warmup 1]
+// Run:   build/dram [--buffer-kib N (default 1048576 = 1 GiB)] [--stride B]
+//                   [--reps 101] [--steps 16384] [--seed 42] [--warmup 1]
 //
 // Note on --warmup: the untimed pass and the timed pass walk DIFFERENT
 // segments of the cycle (the timed pass continues where the warm-up stops),
 // so warming up does not turn this into an L2 measurement.
 
-#include "../common.cuh"
-
-__global__ void gmem_chase(const unsigned* __restrict__ buf, unsigned start,
-                           int warmup, int steps, Result* out) {
-    if (threadIdx.x == 0 && blockIdx.x == 0)
-        warm_then_chase(buf, start, warmup, steps, out);
-}
+#include "../common/args.cuh"     // Args, parse_args()
+#include "../common/chase.cuh"    // gmem_chase(), make_pattern(), print_row(), print_summary()
+#include "../common/gpu.cuh"      // CUDA_CHECK
+#include "../common/output.cuh"   // print_header(), cycle_length()
 
 int main(int argc, char** argv) {
     Args a;
@@ -45,7 +42,7 @@ int main(int argc, char** argv) {
     print_header(argc, argv, a, n);
 
     // Building a 256M-element Sattolo cycle on the host takes a few seconds;
-    // that is the price of a buffer large enough to defeat a 24 MiB L2.
+    // that is the price of a buffer large enough to defeat L2.
     std::mt19937 rng(a.seed);
     unsigned* dbuf;
     CUDA_CHECK(cudaMalloc(&dbuf, n * sizeof(unsigned)));

@@ -10,29 +10,13 @@
 // chase is warming it — see the note on lazy module loading in main().
 //
 // Build: make l2
-// Run:   ./l2 [--buffer-kib N (default L2 size / 4)]
-//             [--reps 101] [--steps 16384] [--seed 42] [--warmup 1]
+// Run:   build/l2 [--buffer-kib N (default L2 size / 4)] [--stride B]
+//                 [--reps 101] [--steps 16384] [--seed 42] [--warmup 1]
 
-#include "../common.cuh"
-
-// A single thread chases; the block is one warp so nothing else competes.
-__global__ void gmem_chase(const unsigned* __restrict__ buf, unsigned start,
-                           int warmup, int steps, Result* out) {
-    if (threadIdx.x == 0 && blockIdx.x == 0)
-        warm_then_chase(buf, start, warmup, steps, out);
-}
-
-// Coalesced read of the whole buffer by many threads: the fastest way to
-// bring it into L2. The impossible comparison keeps the loads alive — the
-// compiler would otherwise delete a loop whose result is never used.
-__global__ void warm_l2(const unsigned* __restrict__ buf, size_t n,
-                        unsigned long long* sink) {
-    unsigned long long s = 0;
-    for (size_t i = blockIdx.x * (size_t)blockDim.x + threadIdx.x; i < n;
-         i += (size_t)gridDim.x * blockDim.x)
-        s += buf[i];
-    if (s == 0xDEADBEEFull) *sink = s;
-}
+#include "../common/args.cuh"     // Args, parse_args()
+#include "../common/chase.cuh"    // gmem_chase(), warm_l2(), make_pattern(), print_row(), print_summary()
+#include "../common/gpu.cuh"      // CUDA_CHECK
+#include "../common/output.cuh"   // print_header(), cycle_length()
 
 int main(int argc, char** argv) {
     Args a;

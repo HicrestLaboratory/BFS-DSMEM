@@ -1,0 +1,708 @@
+{
+  "version": 3,
+  "activeTabIndex": 0,
+  "tabs": [
+    {
+      "version": 3,
+      "label": "a2av per block: UNIMODALFLAT",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT method, printf('%6d B', avg_msgsize) AS message_size, rank,\n       AVG(busy_cycles) AS busy_cycles   -- the mean over the repetitions\nFROM a2av\nWHERE method != 'cluster-sync' AND distribution = 'UNIMODALFLAT'\nGROUP BY method, avg_msgsize, rank\nORDER BY CASE method WHEN 'dsmem-push' THEN 0 WHEN 'dsmem-pull' THEN 1 WHEN 'dsmem-bulk' THEN 2\n                     WHEN 'gmem-ldst' THEN 3 ELSE 4 END, avg_msgsize, rank\n",
+        "plotType": "line",
+        "chartTitle": "",
+        "x": "rank",
+        "y": [
+          "busy_cycles"
+        ],
+        "showLegend": true,
+        "transformScript": "",
+        "layoutScript": "",
+        "errorStyle": "bars",
+        "group": [
+          "message_size"
+        ],
+        "xLabel": "block (rank)",
+        "yLabel": "cycles moving bytes, per exchange",
+        "yScale": "log",
+        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "legendPosition": "right",
+        "legendTitle": "avg message size"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "avg message size",
+        "showLegend": true,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "method"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 5,
+        "groupBy": [
+          "method"
+        ],
+        "figureWidth": 22,
+        "figureHeight": 6,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "{value}",
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT method, printf('%6d B', avg_msgsize) AS message_size, rank,\n       AVG(busy_cycles) AS busy_cycles   -- the mean over the repetitions\nFROM a2av\nWHERE method != 'cluster-sync' AND distribution = 'UNIMODALFLAT'\nGROUP BY method, avg_msgsize, rank\nORDER BY CASE method WHEN 'dsmem-push' THEN 0 WHEN 'dsmem-pull' THEN 1 WHEN 'dsmem-bulk' THEN 2\n                     WHEN 'gmem-ldst' THEN 3 ELSE 4 END, avg_msgsize, rank\n",
+            "plotType": "line",
+            "chartTitle": "",
+            "x": "rank",
+            "y": [
+              "busy_cycles"
+            ],
+            "showLegend": true,
+            "transformScript": "",
+            "layoutScript": "",
+            "errorStyle": "bars",
+            "group": [
+              "message_size"
+            ],
+            "xLabel": "block (rank)",
+            "yLabel": "cycles moving bytes, per exchange",
+            "yScale": "log",
+            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "legendPosition": "right",
+            "legendTitle": "avg message size"
+          }
+        ]
+      }
+    },
+    {
+      "version": 3,
+      "label": "a2av per block: UNIMODALPEAK",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT method, printf('%6d B', avg_msgsize) AS message_size, rank,\n       AVG(busy_cycles) AS busy_cycles   -- the mean over the repetitions\nFROM a2av\nWHERE method != 'cluster-sync' AND distribution = 'UNIMODALPEAK'\nGROUP BY method, avg_msgsize, rank\nORDER BY CASE method WHEN 'dsmem-push' THEN 0 WHEN 'dsmem-pull' THEN 1 WHEN 'dsmem-bulk' THEN 2\n                     WHEN 'gmem-ldst' THEN 3 ELSE 4 END, avg_msgsize, rank\n",
+        "plotType": "line",
+        "chartTitle": "",
+        "x": "rank",
+        "y": [
+          "busy_cycles"
+        ],
+        "showLegend": true,
+        "transformScript": "",
+        "layoutScript": "",
+        "errorStyle": "bars",
+        "group": [
+          "message_size"
+        ],
+        "xLabel": "block (rank)",
+        "yLabel": "cycles moving bytes, per exchange",
+        "yScale": "log",
+        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "legendPosition": "right",
+        "legendTitle": "avg message size"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "avg message size",
+        "showLegend": true,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "method"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 5,
+        "groupBy": [
+          "method"
+        ],
+        "figureWidth": 22,
+        "figureHeight": 6,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "{value}",
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT method, printf('%6d B', avg_msgsize) AS message_size, rank,\n       AVG(busy_cycles) AS busy_cycles   -- the mean over the repetitions\nFROM a2av\nWHERE method != 'cluster-sync' AND distribution = 'UNIMODALPEAK'\nGROUP BY method, avg_msgsize, rank\nORDER BY CASE method WHEN 'dsmem-push' THEN 0 WHEN 'dsmem-pull' THEN 1 WHEN 'dsmem-bulk' THEN 2\n                     WHEN 'gmem-ldst' THEN 3 ELSE 4 END, avg_msgsize, rank\n",
+            "plotType": "line",
+            "chartTitle": "",
+            "x": "rank",
+            "y": [
+              "busy_cycles"
+            ],
+            "showLegend": true,
+            "transformScript": "",
+            "layoutScript": "",
+            "errorStyle": "bars",
+            "group": [
+              "message_size"
+            ],
+            "xLabel": "block (rank)",
+            "yLabel": "cycles moving bytes, per exchange",
+            "yScale": "log",
+            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "legendPosition": "right",
+            "legendTitle": "avg message size"
+          }
+        ]
+      }
+    },
+    {
+      "version": 3,
+      "label": "a2av per block: MONOTONEDECAY",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT method, printf('%6d B', avg_msgsize) AS message_size, rank,\n       AVG(busy_cycles) AS busy_cycles   -- the mean over the repetitions\nFROM a2av\nWHERE method != 'cluster-sync' AND distribution = 'MONOTONEDECAY'\nGROUP BY method, avg_msgsize, rank\nORDER BY CASE method WHEN 'dsmem-push' THEN 0 WHEN 'dsmem-pull' THEN 1 WHEN 'dsmem-bulk' THEN 2\n                     WHEN 'gmem-ldst' THEN 3 ELSE 4 END, avg_msgsize, rank\n",
+        "plotType": "line",
+        "chartTitle": "",
+        "x": "rank",
+        "y": [
+          "busy_cycles"
+        ],
+        "showLegend": true,
+        "transformScript": "",
+        "layoutScript": "",
+        "errorStyle": "bars",
+        "group": [
+          "message_size"
+        ],
+        "xLabel": "block (rank)",
+        "yLabel": "cycles moving bytes, per exchange",
+        "yScale": "log",
+        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "legendPosition": "right",
+        "legendTitle": "avg message size"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "avg message size",
+        "showLegend": true,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "method"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 5,
+        "groupBy": [
+          "method"
+        ],
+        "figureWidth": 22,
+        "figureHeight": 6,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "{value}",
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT method, printf('%6d B', avg_msgsize) AS message_size, rank,\n       AVG(busy_cycles) AS busy_cycles   -- the mean over the repetitions\nFROM a2av\nWHERE method != 'cluster-sync' AND distribution = 'MONOTONEDECAY'\nGROUP BY method, avg_msgsize, rank\nORDER BY CASE method WHEN 'dsmem-push' THEN 0 WHEN 'dsmem-pull' THEN 1 WHEN 'dsmem-bulk' THEN 2\n                     WHEN 'gmem-ldst' THEN 3 ELSE 4 END, avg_msgsize, rank\n",
+            "plotType": "line",
+            "chartTitle": "",
+            "x": "rank",
+            "y": [
+              "busy_cycles"
+            ],
+            "showLegend": true,
+            "transformScript": "",
+            "layoutScript": "",
+            "errorStyle": "bars",
+            "group": [
+              "message_size"
+            ],
+            "xLabel": "block (rank)",
+            "yLabel": "cycles moving bytes, per exchange",
+            "yScale": "log",
+            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "legendPosition": "right",
+            "legendTitle": "avg message size"
+          }
+        ]
+      }
+    },
+    {
+      "version": 3,
+      "label": "a2av per block: HEAVYTAIL",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT method, printf('%6d B', avg_msgsize) AS message_size, rank,\n       AVG(busy_cycles) AS busy_cycles   -- the mean over the repetitions\nFROM a2av\nWHERE method != 'cluster-sync' AND distribution = 'HEAVYTAIL'\nGROUP BY method, avg_msgsize, rank\nORDER BY CASE method WHEN 'dsmem-push' THEN 0 WHEN 'dsmem-pull' THEN 1 WHEN 'dsmem-bulk' THEN 2\n                     WHEN 'gmem-ldst' THEN 3 ELSE 4 END, avg_msgsize, rank\n",
+        "plotType": "line",
+        "chartTitle": "",
+        "x": "rank",
+        "y": [
+          "busy_cycles"
+        ],
+        "showLegend": true,
+        "transformScript": "",
+        "layoutScript": "",
+        "errorStyle": "bars",
+        "group": [
+          "message_size"
+        ],
+        "xLabel": "block (rank)",
+        "yLabel": "cycles moving bytes, per exchange",
+        "yScale": "log",
+        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "legendPosition": "right",
+        "legendTitle": "avg message size"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "avg message size",
+        "showLegend": true,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "method"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 5,
+        "groupBy": [
+          "method"
+        ],
+        "figureWidth": 22,
+        "figureHeight": 6,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "{value}",
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT method, printf('%6d B', avg_msgsize) AS message_size, rank,\n       AVG(busy_cycles) AS busy_cycles   -- the mean over the repetitions\nFROM a2av\nWHERE method != 'cluster-sync' AND distribution = 'HEAVYTAIL'\nGROUP BY method, avg_msgsize, rank\nORDER BY CASE method WHEN 'dsmem-push' THEN 0 WHEN 'dsmem-pull' THEN 1 WHEN 'dsmem-bulk' THEN 2\n                     WHEN 'gmem-ldst' THEN 3 ELSE 4 END, avg_msgsize, rank\n",
+            "plotType": "line",
+            "chartTitle": "",
+            "x": "rank",
+            "y": [
+              "busy_cycles"
+            ],
+            "showLegend": true,
+            "transformScript": "",
+            "layoutScript": "",
+            "errorStyle": "bars",
+            "group": [
+              "message_size"
+            ],
+            "xLabel": "block (rank)",
+            "yLabel": "cycles moving bytes, per exchange",
+            "yScale": "log",
+            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "legendPosition": "right",
+            "legendTitle": "avg message size"
+          }
+        ]
+      }
+    },
+    {
+      "version": 3,
+      "label": "a2av per block: P2P SM0-SM1",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT method, printf('%6d B', avg_msgsize) AS message_size, rank,\n       AVG(busy_cycles) AS busy_cycles   -- the mean over the repetitions\nFROM a2av\nWHERE method != 'cluster-sync' AND distribution = 'SM0-SM1'\nGROUP BY method, avg_msgsize, rank\nORDER BY CASE method WHEN 'dsmem-push' THEN 0 WHEN 'dsmem-pull' THEN 1 WHEN 'dsmem-bulk' THEN 2\n                     WHEN 'gmem-ldst' THEN 3 ELSE 4 END, avg_msgsize, rank\n",
+        "plotType": "line",
+        "chartTitle": "",
+        "x": "rank",
+        "y": [
+          "busy_cycles"
+        ],
+        "showLegend": true,
+        "transformScript": "",
+        "layoutScript": "",
+        "errorStyle": "bars",
+        "group": [
+          "message_size"
+        ],
+        "xLabel": "block (rank)",
+        "yLabel": "cycles moving bytes, per exchange",
+        "yScale": "log",
+        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "legendPosition": "right",
+        "legendTitle": "avg message size"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "avg message size",
+        "showLegend": true,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "method"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 5,
+        "groupBy": [
+          "method"
+        ],
+        "figureWidth": 22,
+        "figureHeight": 6,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "{value}",
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT method, printf('%6d B', avg_msgsize) AS message_size, rank,\n       AVG(busy_cycles) AS busy_cycles   -- the mean over the repetitions\nFROM a2av\nWHERE method != 'cluster-sync' AND distribution = 'SM0-SM1'\nGROUP BY method, avg_msgsize, rank\nORDER BY CASE method WHEN 'dsmem-push' THEN 0 WHEN 'dsmem-pull' THEN 1 WHEN 'dsmem-bulk' THEN 2\n                     WHEN 'gmem-ldst' THEN 3 ELSE 4 END, avg_msgsize, rank\n",
+            "plotType": "line",
+            "chartTitle": "",
+            "x": "rank",
+            "y": [
+              "busy_cycles"
+            ],
+            "showLegend": true,
+            "transformScript": "",
+            "layoutScript": "",
+            "errorStyle": "bars",
+            "group": [
+              "message_size"
+            ],
+            "xLabel": "block (rank)",
+            "yLabel": "cycles moving bytes, per exchange",
+            "yScale": "log",
+            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "legendPosition": "right",
+            "legendTitle": "avg message size"
+          }
+        ]
+      }
+    },
+    {
+      "version": 3,
+      "label": "a2av per block: P2P SM10-SM11",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT method, printf('%6d B', avg_msgsize) AS message_size, rank,\n       AVG(busy_cycles) AS busy_cycles   -- the mean over the repetitions\nFROM a2av\nWHERE method != 'cluster-sync' AND distribution = 'SM10-SM11'\nGROUP BY method, avg_msgsize, rank\nORDER BY CASE method WHEN 'dsmem-push' THEN 0 WHEN 'dsmem-pull' THEN 1 WHEN 'dsmem-bulk' THEN 2\n                     WHEN 'gmem-ldst' THEN 3 ELSE 4 END, avg_msgsize, rank\n",
+        "plotType": "line",
+        "chartTitle": "",
+        "x": "rank",
+        "y": [
+          "busy_cycles"
+        ],
+        "showLegend": true,
+        "transformScript": "",
+        "layoutScript": "",
+        "errorStyle": "bars",
+        "group": [
+          "message_size"
+        ],
+        "xLabel": "block (rank)",
+        "yLabel": "cycles moving bytes, per exchange",
+        "yScale": "log",
+        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "legendPosition": "right",
+        "legendTitle": "avg message size"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "avg message size",
+        "showLegend": true,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "method"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 5,
+        "groupBy": [
+          "method"
+        ],
+        "figureWidth": 22,
+        "figureHeight": 6,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "{value}",
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT method, printf('%6d B', avg_msgsize) AS message_size, rank,\n       AVG(busy_cycles) AS busy_cycles   -- the mean over the repetitions\nFROM a2av\nWHERE method != 'cluster-sync' AND distribution = 'SM10-SM11'\nGROUP BY method, avg_msgsize, rank\nORDER BY CASE method WHEN 'dsmem-push' THEN 0 WHEN 'dsmem-pull' THEN 1 WHEN 'dsmem-bulk' THEN 2\n                     WHEN 'gmem-ldst' THEN 3 ELSE 4 END, avg_msgsize, rank\n",
+            "plotType": "line",
+            "chartTitle": "",
+            "x": "rank",
+            "y": [
+              "busy_cycles"
+            ],
+            "showLegend": true,
+            "transformScript": "",
+            "layoutScript": "",
+            "errorStyle": "bars",
+            "group": [
+              "message_size"
+            ],
+            "xLabel": "block (rank)",
+            "yLabel": "cycles moving bytes, per exchange",
+            "yScale": "log",
+            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "legendPosition": "right",
+            "legendTitle": "avg message size"
+          }
+        ]
+      }
+    },
+    {
+      "version": 3,
+      "label": "a2av per block: RING",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT method, printf('%6d B', avg_msgsize) AS message_size, rank,\n       AVG(busy_cycles) AS busy_cycles   -- the mean over the repetitions\nFROM a2av\nWHERE method != 'cluster-sync' AND distribution = 'RING'\nGROUP BY method, avg_msgsize, rank\nORDER BY CASE method WHEN 'dsmem-push' THEN 0 WHEN 'dsmem-pull' THEN 1 WHEN 'dsmem-bulk' THEN 2\n                     WHEN 'gmem-ldst' THEN 3 ELSE 4 END, avg_msgsize, rank\n",
+        "plotType": "line",
+        "chartTitle": "",
+        "x": "rank",
+        "y": [
+          "busy_cycles"
+        ],
+        "showLegend": true,
+        "transformScript": "",
+        "layoutScript": "",
+        "errorStyle": "bars",
+        "group": [
+          "message_size"
+        ],
+        "xLabel": "block (rank)",
+        "yLabel": "cycles moving bytes, per exchange",
+        "yScale": "log",
+        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "legendPosition": "right",
+        "legendTitle": "avg message size"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "avg message size",
+        "showLegend": true,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "method"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 5,
+        "groupBy": [
+          "method"
+        ],
+        "figureWidth": 22,
+        "figureHeight": 6,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "{value}",
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT method, printf('%6d B', avg_msgsize) AS message_size, rank,\n       AVG(busy_cycles) AS busy_cycles   -- the mean over the repetitions\nFROM a2av\nWHERE method != 'cluster-sync' AND distribution = 'RING'\nGROUP BY method, avg_msgsize, rank\nORDER BY CASE method WHEN 'dsmem-push' THEN 0 WHEN 'dsmem-pull' THEN 1 WHEN 'dsmem-bulk' THEN 2\n                     WHEN 'gmem-ldst' THEN 3 ELSE 4 END, avg_msgsize, rank\n",
+            "plotType": "line",
+            "chartTitle": "",
+            "x": "rank",
+            "y": [
+              "busy_cycles"
+            ],
+            "showLegend": true,
+            "transformScript": "",
+            "layoutScript": "",
+            "errorStyle": "bars",
+            "group": [
+              "message_size"
+            ],
+            "xLabel": "block (rank)",
+            "yLabel": "cycles moving bytes, per exchange",
+            "yScale": "log",
+            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "legendPosition": "right",
+            "legendTitle": "avg message size"
+          }
+        ]
+      }
+    },
+    {
+      "version": 3,
+      "label": "a2av per block: BROADCAST",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT method, printf('%6d B', avg_msgsize) AS message_size, rank,\n       AVG(busy_cycles) AS busy_cycles   -- the mean over the repetitions\nFROM a2av\nWHERE method != 'cluster-sync' AND distribution = 'BROADCAST'\nGROUP BY method, avg_msgsize, rank\nORDER BY CASE method WHEN 'dsmem-push' THEN 0 WHEN 'dsmem-pull' THEN 1 WHEN 'dsmem-bulk' THEN 2\n                     WHEN 'gmem-ldst' THEN 3 ELSE 4 END, avg_msgsize, rank\n",
+        "plotType": "line",
+        "chartTitle": "",
+        "x": "rank",
+        "y": [
+          "busy_cycles"
+        ],
+        "showLegend": true,
+        "transformScript": "",
+        "layoutScript": "",
+        "errorStyle": "bars",
+        "group": [
+          "message_size"
+        ],
+        "xLabel": "block (rank)",
+        "yLabel": "cycles moving bytes, per exchange",
+        "yScale": "log",
+        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "legendPosition": "right",
+        "legendTitle": "avg message size"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "avg message size",
+        "showLegend": true,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "method"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 5,
+        "groupBy": [
+          "method"
+        ],
+        "figureWidth": 22,
+        "figureHeight": 6,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "{value}",
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT method, printf('%6d B', avg_msgsize) AS message_size, rank,\n       AVG(busy_cycles) AS busy_cycles   -- the mean over the repetitions\nFROM a2av\nWHERE method != 'cluster-sync' AND distribution = 'BROADCAST'\nGROUP BY method, avg_msgsize, rank\nORDER BY CASE method WHEN 'dsmem-push' THEN 0 WHEN 'dsmem-pull' THEN 1 WHEN 'dsmem-bulk' THEN 2\n                     WHEN 'gmem-ldst' THEN 3 ELSE 4 END, avg_msgsize, rank\n",
+            "plotType": "line",
+            "chartTitle": "",
+            "x": "rank",
+            "y": [
+              "busy_cycles"
+            ],
+            "showLegend": true,
+            "transformScript": "",
+            "layoutScript": "",
+            "errorStyle": "bars",
+            "group": [
+              "message_size"
+            ],
+            "xLabel": "block (rank)",
+            "yLabel": "cycles moving bytes, per exchange",
+            "yScale": "log",
+            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "legendPosition": "right",
+            "legendTitle": "avg message size"
+          }
+        ]
+      }
+    }
+  ],
+  "style": {
+    "dpi": 160,
+    "font_family": "DejaVu Sans",
+    "title_size": 16,
+    "label_size": 15,
+    "tick_size": 12,
+    "legend_size": 12,
+    "line_width": 2.2,
+    "marker_size": 6,
+    "mirror": false,
+    "grid": true,
+    "palette": [
+      "#440154",
+      "#482475",
+      "#414487",
+      "#355f8d",
+      "#2a788e",
+      "#21918c",
+      "#22a884",
+      "#44bf70",
+      "#7ad151",
+      "#bddf26",
+      "#fde725"
+    ]
+  },
+  "script_paths": [
+    "tools",
+    "../../tools",
+    "../../../tools"
+  ]
+}

@@ -1,6 +1,7 @@
 // p2p.cu — moving `--bytes` bytes from one block to another of the same
 // cluster: through DSMEM (push or pull) or through global memory. The kernels
-// are those of the paper's copy.cu (paper-benchmark/copy.cu); only the host
+// are those of the paper's copy.cu (Luo et al., "Dissecting the NVIDIA Hopper
+// Architecture through Microbenchmarking"), for 4-byte elements; only the host
 // side changes: flags instead of a fixed sweep, and one CSV row per launch.
 //
 // THE METHODS (--method, --src S --dst D: the data goes from rank S to rank D)
@@ -22,13 +23,12 @@
 // Build: make p2p
 // Run:   build/p2p --method dsmem-pull --src 11 --dst 10 --bytes 4096 --block-size 256
 
-#include <array>
 #include <cooperative_groups.h>
-#include <iostream>
-#include <vector>
-#include <fstream>
 
-#include "../common.cuh"
+#include "../common/args.cuh"      // Args, parse_args(), TRANSFER_METHOD
+#include "../common/cluster.cuh"   // allow_big_clusters()
+#include "../common/gpu.cuh"       // CUDA_CHECK
+#include "../common/output.cuh"    // print_header(), print_stats_line()
 
 // The largest transfer, and the size of every buffer: 8192 ints, as in the
 // paper.
@@ -40,7 +40,7 @@ namespace cg = cooperative_groups;
 __device__ int d_data[100];
 
 // Global-memory buffer used by the Global kernel.
-__device__ int d_p_global_share[MAX_BYTES / sizeof(int)];
+__device__ int d_global_share[MAX_BYTES / sizeof(int)];
 
 // Managed array storing the elapsed time measured by each block/rank, in SM
 // clock cycles.
@@ -56,7 +56,6 @@ __managed__ long long d_time[2];
 // This measures a push-style transfer: the sender chooses the destination
 // memory location and writes the data there.
 // -----------------------------------------------------------------------------
-template <typename T>
 __global__ __cluster_dims__(2, 1, 1)
 void push(int bytes) {
     cg::cluster_group cluster = cg::this_cluster();
@@ -65,17 +64,14 @@ void push(int bytes) {
     int register counter = 0;
 
     // Each block owns its own shared-memory buffer.
-    __shared__ int p_sdata[MAX_BYTES / sizeof(int)];
-
-    // Interpret the shared-memory buffer as an array of T elements.
-    T* sdata = (T*)p_sdata;
+    __shared__ int sdata[MAX_BYTES / sizeof(int)];
 
     // Map the shared-memory buffer of rank 0.
     // Block 1 can use this pointer to write into block 0's shared memory.
-    T* cluster_smem = cluster.map_shared_rank(sdata, 0);
+    int* cluster_smem = cluster.map_shared_rank(sdata, 0);
 
     // Convert the requested transfer size from bytes to elements.
-    int max_index = bytes / sizeof(T);
+    int max_index = bytes / sizeof(int);
 
     // Ensure that all blocks have initialized their shared-memory buffers
     // before the timed transfer begins.
@@ -132,7 +128,6 @@ void push(int bytes) {
 // This measures a pull-style transfer: the receiver accesses the sender's
 // memory rather than having the sender write into the receiver's memory.
 // -----------------------------------------------------------------------------
-template <typename T>
 __global__ __cluster_dims__(2, 1, 1)
 void pull(int bytes) {
     cg::cluster_group cluster = cg::this_cluster();
@@ -140,14 +135,13 @@ void pull(int bytes) {
     int register counter = 0;
 
     // Local shared memory owned by each block.
-    __shared__ int p_sdata[MAX_BYTES / sizeof(int)];
+    __shared__ int sdata[MAX_BYTES / sizeof(int)];
 
-    T* sdata = (T*)p_sdata;
-    int max_index = bytes / sizeof(T);
+    int max_index = bytes / sizeof(int);
 
     // Map block 1's shared memory.
-    // Block 0 can read remote_smem to access data stored by block 1.
-    T* cluster_smem = cluster.map_shared_rank(sdata, 1);
+    // Block 0 can read cluster_smem to access data stored by block 1.
+    int* cluster_smem = cluster.map_shared_rank(sdata, 1);
 
     // Synchronize the cluster before starting the transfer.
     cluster.sync();
@@ -197,7 +191,6 @@ void pull(int bytes) {
 //   - Rank 10 reads that data from rank 11's shared memory.
 //
 // -----------------------------------------------------------------------------
-template <typename T>
 __global__ __cluster_dims__(12, 1, 1)
 void pull_v2(int bytes) {
     cg::cluster_group cluster = cg::this_cluster();
@@ -205,17 +198,16 @@ void pull_v2(int bytes) {
     int counter = 0;
 
     // Each block has its own shared-memory buffer.
-    __shared__ int p_sdata[MAX_BYTES / sizeof(int)];
+    __shared__ int sdata[MAX_BYTES / sizeof(int)];
 
-    T* sdata = reinterpret_cast<T*>(p_sdata);
-    const int max_index = bytes / sizeof(T);
+    const int max_index = bytes / sizeof(int);
 
     // Obtain the block's rank within the cluster.
     const int rank = cluster.block_rank();
 
     // Map rank 11's shared memory: rank 10 reads it remotely. (The paper
     // mapped rank 10, i.e. rank 10's OWN memory: no DSMEM access at all.)
-    T* remote_sdata = cluster.map_shared_rank(sdata, 11);
+    int* remote_sdata = cluster.map_shared_rank(sdata, 11);
 
     // Synchronize all blocks before starting the measurement.
     cluster.sync();
@@ -225,7 +217,7 @@ void pull_v2(int bytes) {
     // Rank 11 initializes its own shared-memory buffer.
     if (rank == 11) {
         for (int i = threadIdx.x; i < max_index; i += blockDim.x) {
-            sdata[i] = static_cast<T>(i);
+            sdata[i] = i;
         }
     }
 
@@ -266,7 +258,6 @@ void pull_v2(int bytes) {
 // This provides a baseline for comparison with the DSMEM push and pull
 // implementations.
 // -----------------------------------------------------------------------------
-template <typename T>
 __global__ __cluster_dims__(2, 1, 1)
 void global(int bytes) {
     cg::cluster_group cluster = cg::this_cluster();
@@ -276,10 +267,7 @@ void global(int bytes) {
     // Unused shared-memory buffer, retained from the original implementation.
     [[maybe_unused]] __shared__ int sdata[MAX_BYTES / sizeof(int)];
 
-    // Interpret the global buffer as an array of T elements.
-    T* d_global_share = (T*)d_p_global_share;
-
-    int max_index = bytes / sizeof(T);
+    int max_index = bytes / sizeof(int);
 
     cluster.sync();
 
@@ -349,10 +337,10 @@ int main(int argc, char** argv) {
     const bool pair_0_1 = a.src == 1 && a.dst == 0, pair_10_11 = a.src == 11 && a.dst == 10;
     void (*kernel)(int) = nullptr;
     int blocks = 2;
-    if (strcmp(method, "dsmem-push") == 0 && pair_0_1) kernel = push<int>;
-    if (strcmp(method, "dsmem-pull") == 0 && pair_0_1) kernel = pull<int>;
-    if (strcmp(method, "gmem-ldst") == 0 && pair_0_1)  kernel = global<int>;
-    if (strcmp(method, "dsmem-pull") == 0 && pair_10_11) { kernel = pull_v2<int>; blocks = 12; }
+    if (strcmp(method, "dsmem-push") == 0 && pair_0_1) kernel = push;
+    if (strcmp(method, "dsmem-pull") == 0 && pair_0_1) kernel = pull;
+    if (strcmp(method, "gmem-ldst") == 0 && pair_0_1)  kernel = global;
+    if (strcmp(method, "dsmem-pull") == 0 && pair_10_11) { kernel = pull_v2; blocks = 12; }
     if (!kernel) {
         fprintf(stderr, "p2p: --method must be dsmem-push, dsmem-pull or gmem-ldst with --src 1 "
                         "--dst 0, or dsmem-pull with --src 11 --dst 10\n");
@@ -366,7 +354,7 @@ int main(int argc, char** argv) {
         fprintf(stderr, "p2p: --block-size must be 1..1024\n");
         return 1;
     }
-    // PullV2's cluster of 12 is larger than the portable 8.
+    // pull_v2's cluster of 12 is larger than the portable 8.
     if (blocks == 12) allow_big_clusters((const void*)kernel);
 
     char extra[200];

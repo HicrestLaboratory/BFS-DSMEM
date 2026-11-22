@@ -1,18 +1,22 @@
 // smem.cu — latency of a block's OWN shared memory, no cluster.
 //
 // This is the baseline every other number is compared against: the fastest
-// memory an SM has, accessed the simplest way.
+// memory an SM has, accessed the simplest way. The measurement is the pointer
+// chase of ../common/chase.cuh over a 16 KiB buffer (SBUF) in shared memory.
 //
-// Build: make smem        (nvcc -O3 -arch=sm_121)
-// Run:   ./smem [--reps 101] [--steps 16384] [--seed 42] [--warmup 1]
-//                     [--block-size 128]
+// Build: make smem
+// Run:   build/smem [--reps 101] [--steps 16384] [--seed 42] [--warmup 1]
+//                   [--block-size 128] [--stride B]
 
-#include "../common.cuh"
+#include "../common/args.cuh"     // Args, parse_args()
+#include "../common/chase.cuh"    // warm_then_chase(), make_pattern(), print_row(), print_summary()
+#include "../common/gpu.cuh"      // CUDA_CHECK, SBUF
+#include "../common/output.cuh"   // print_header()
 
 // Every thread helps copy the permutation into shared memory; then thread 0
 // alone chases it. The other threads just wait at the end of the block.
 __global__ void smem_chase(const unsigned* __restrict__ perm, int warmup,
-                                 int steps, Result* out) {
+                           int steps, Result* out) {
     __shared__ unsigned sbuf[SBUF];
     // Copy the permutation into shared memory
     for (int i = threadIdx.x; i < SBUF; i += blockDim.x) sbuf[i] = perm[i];

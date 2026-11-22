@@ -1,0 +1,1225 @@
+{
+  "version": 3,
+  "activeTabIndex": 0,
+  "tabs": [
+    {
+      "version": 3,
+      "label": "cluster.sync(): mean of 1000 iterations after warmup",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'cluster.sync()'\nORDER BY cluster_size, block_size\n",
+        "plotType": "line",
+        "chartTitle": "cluster.sync()",
+        "x": "block_size",
+        "y": [
+          "median_cycles"
+        ],
+        "showLegend": false,
+        "transformScript": "",
+        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+        "errorStyle": "bars",
+        "xLabel": "threads per block",
+        "yLabel": "cycles (median of the blocks; bars: min and max)",
+        "xScale": "log2",
+        "yMin": 0,
+        "errorYLow": "below",
+        "errorYHigh": "above",
+        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "yLines": [
+          {
+            "value": 29,
+            "color": "#2ca02c",
+            "width": 1.2,
+            "linestyle": "dash",
+            "label": "SMEM 29",
+            "label_position": "end",
+            "label_orientation": "horizontal"
+          },
+          {
+            "value": 210,
+            "color": "#1f77b4",
+            "width": 1.2,
+            "linestyle": "dash",
+            "label": "DSMEM 210",
+            "label_position": "end",
+            "label_orientation": "horizontal"
+          },
+          {
+            "value": 283,
+            "color": "#ff7f0e",
+            "width": 1.2,
+            "linestyle": "dash",
+            "label": "L2 283",
+            "label_position": "end",
+            "label_orientation": "horizontal"
+          }
+        ],
+        "legendPosition": "right"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "",
+        "showLegend": false,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "cluster_size"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "groupBy": [
+          "cluster_size"
+        ],
+        "figureWidth": 13,
+        "figureHeight": 5.2,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "cluster of {value}",
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'cluster.sync()'\nORDER BY cluster_size, block_size\n",
+            "plotType": "line",
+            "chartTitle": "cluster.sync()",
+            "x": "block_size",
+            "y": [
+              "median_cycles"
+            ],
+            "showLegend": false,
+            "transformScript": "",
+            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+            "errorStyle": "bars",
+            "xLabel": "threads per block",
+            "yLabel": "cycles (median of the blocks; bars: min and max)",
+            "xScale": "log2",
+            "yMin": 0,
+            "errorYLow": "below",
+            "errorYHigh": "above",
+            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "yLines": [
+              {
+                "value": 29,
+                "color": "#2ca02c",
+                "width": 1.2,
+                "linestyle": "dash",
+                "label": "SMEM 29",
+                "label_position": "end",
+                "label_orientation": "horizontal"
+              },
+              {
+                "value": 210,
+                "color": "#1f77b4",
+                "width": 1.2,
+                "linestyle": "dash",
+                "label": "DSMEM 210",
+                "label_position": "end",
+                "label_orientation": "horizontal"
+              },
+              {
+                "value": 283,
+                "color": "#ff7f0e",
+                "width": 1.2,
+                "linestyle": "dash",
+                "label": "L2 283",
+                "label_position": "end",
+                "label_orientation": "horizontal"
+              }
+            ],
+            "legendPosition": "right"
+          }
+        ]
+      }
+    },
+    {
+      "version": 3,
+      "label": "cluster.sync() relaxed: mean of 1000 iterations after warmup",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'relaxed arrive + wait'\nORDER BY cluster_size, block_size\n",
+        "plotType": "line",
+        "chartTitle": "cluster.sync() relaxed",
+        "x": "block_size",
+        "y": [
+          "median_cycles"
+        ],
+        "showLegend": false,
+        "transformScript": "",
+        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+        "errorStyle": "bars",
+        "xLabel": "threads per block",
+        "yLabel": "cycles (median of the blocks; bars: min and max)",
+        "xScale": "log2",
+        "yMin": 0,
+        "errorYLow": "below",
+        "errorYHigh": "above",
+        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "yLines": [
+          {
+            "value": 29,
+            "color": "#2ca02c",
+            "width": 1.2,
+            "linestyle": "dash",
+            "label": "SMEM 29",
+            "label_position": "end",
+            "label_orientation": "horizontal"
+          }
+        ],
+        "legendPosition": "right"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "",
+        "showLegend": false,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "cluster_size"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "groupBy": [
+          "cluster_size"
+        ],
+        "figureWidth": 13,
+        "figureHeight": 5.2,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "cluster of {value}",
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'relaxed arrive + wait'\nORDER BY cluster_size, block_size\n",
+            "plotType": "line",
+            "chartTitle": "cluster.sync() relaxed",
+            "x": "block_size",
+            "y": [
+              "median_cycles"
+            ],
+            "showLegend": false,
+            "transformScript": "",
+            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+            "errorStyle": "bars",
+            "xLabel": "threads per block",
+            "yLabel": "cycles (median of the blocks; bars: min and max)",
+            "xScale": "log2",
+            "yMin": 0,
+            "errorYLow": "below",
+            "errorYHigh": "above",
+            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "yLines": [
+              {
+                "value": 29,
+                "color": "#2ca02c",
+                "width": 1.2,
+                "linestyle": "dash",
+                "label": "SMEM 29",
+                "label_position": "end",
+                "label_orientation": "horizontal"
+              }
+            ],
+            "legendPosition": "right"
+          }
+        ]
+      }
+    },
+    {
+      "version": 3,
+      "label": "fence.acq_rel.cta: mean of 1000 iterations after warmup",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acq_rel.cta'\nORDER BY cluster_size, block_size\n",
+        "plotType": "line",
+        "chartTitle": "fence.acq_rel.cta",
+        "x": "block_size",
+        "y": [
+          "median_cycles"
+        ],
+        "showLegend": false,
+        "transformScript": "",
+        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+        "errorStyle": "bars",
+        "xLabel": "threads per block",
+        "yLabel": "cycles (median of the blocks; bars: min and max)",
+        "xScale": "log2",
+        "yMin": 0,
+        "errorYLow": "below",
+        "errorYHigh": "above",
+        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "yLines": [
+          {
+            "value": 29,
+            "color": "#2ca02c",
+            "width": 1.2,
+            "linestyle": "dash",
+            "label": "SMEM 29",
+            "label_position": "end",
+            "label_orientation": "horizontal"
+          }
+        ],
+        "legendPosition": "right"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "",
+        "showLegend": false,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "cluster_size"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "groupBy": [
+          "cluster_size"
+        ],
+        "figureWidth": 13,
+        "figureHeight": 5.2,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "cluster of {value}",
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acq_rel.cta'\nORDER BY cluster_size, block_size\n",
+            "plotType": "line",
+            "chartTitle": "fence.acq_rel.cta",
+            "x": "block_size",
+            "y": [
+              "median_cycles"
+            ],
+            "showLegend": false,
+            "transformScript": "",
+            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+            "errorStyle": "bars",
+            "xLabel": "threads per block",
+            "yLabel": "cycles (median of the blocks; bars: min and max)",
+            "xScale": "log2",
+            "yMin": 0,
+            "errorYLow": "below",
+            "errorYHigh": "above",
+            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "yLines": [
+              {
+                "value": 29,
+                "color": "#2ca02c",
+                "width": 1.2,
+                "linestyle": "dash",
+                "label": "SMEM 29",
+                "label_position": "end",
+                "label_orientation": "horizontal"
+              }
+            ],
+            "legendPosition": "right"
+          }
+        ]
+      }
+    },
+    {
+      "version": 3,
+      "label": "fence.acq_rel.cluster: mean of 1000 iterations after warmup",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acq_rel.cluster'\nORDER BY cluster_size, block_size\n",
+        "plotType": "line",
+        "chartTitle": "fence.acq_rel.cluster",
+        "x": "block_size",
+        "y": [
+          "median_cycles"
+        ],
+        "showLegend": false,
+        "transformScript": "",
+        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+        "errorStyle": "bars",
+        "xLabel": "threads per block",
+        "yLabel": "cycles (median of the blocks; bars: min and max)",
+        "xScale": "log2",
+        "yMin": 0,
+        "errorYLow": "below",
+        "errorYHigh": "above",
+        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "yLines": [
+          {
+            "value": 29,
+            "color": "#2ca02c",
+            "width": 1.2,
+            "linestyle": "dash",
+            "label": "SMEM 29",
+            "label_position": "end",
+            "label_orientation": "horizontal"
+          },
+          {
+            "value": 210,
+            "color": "#1f77b4",
+            "width": 1.2,
+            "linestyle": "dash",
+            "label": "DSMEM 210",
+            "label_position": "end",
+            "label_orientation": "horizontal"
+          }
+        ],
+        "legendPosition": "right"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "",
+        "showLegend": false,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "cluster_size"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "groupBy": [
+          "cluster_size"
+        ],
+        "figureWidth": 13,
+        "figureHeight": 5.2,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "cluster of {value}",
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acq_rel.cluster'\nORDER BY cluster_size, block_size\n",
+            "plotType": "line",
+            "chartTitle": "fence.acq_rel.cluster",
+            "x": "block_size",
+            "y": [
+              "median_cycles"
+            ],
+            "showLegend": false,
+            "transformScript": "",
+            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+            "errorStyle": "bars",
+            "xLabel": "threads per block",
+            "yLabel": "cycles (median of the blocks; bars: min and max)",
+            "xScale": "log2",
+            "yMin": 0,
+            "errorYLow": "below",
+            "errorYHigh": "above",
+            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "yLines": [
+              {
+                "value": 29,
+                "color": "#2ca02c",
+                "width": 1.2,
+                "linestyle": "dash",
+                "label": "SMEM 29",
+                "label_position": "end",
+                "label_orientation": "horizontal"
+              },
+              {
+                "value": 210,
+                "color": "#1f77b4",
+                "width": 1.2,
+                "linestyle": "dash",
+                "label": "DSMEM 210",
+                "label_position": "end",
+                "label_orientation": "horizontal"
+              }
+            ],
+            "legendPosition": "right"
+          }
+        ]
+      }
+    },
+    {
+      "version": 3,
+      "label": "fence.acq_rel.gpu: mean of 1000 iterations after warmup",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acq_rel.gpu'\nORDER BY cluster_size, block_size\n",
+        "plotType": "line",
+        "chartTitle": "fence.acq_rel.gpu",
+        "x": "block_size",
+        "y": [
+          "median_cycles"
+        ],
+        "showLegend": false,
+        "transformScript": "",
+        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+        "errorStyle": "bars",
+        "xLabel": "threads per block",
+        "yLabel": "cycles (median of the blocks; bars: min and max)",
+        "xScale": "log2",
+        "yMin": 0,
+        "errorYLow": "below",
+        "errorYHigh": "above",
+        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "yLines": [
+          {
+            "value": 29,
+            "color": "#2ca02c",
+            "width": 1.2,
+            "linestyle": "dash",
+            "label": "SMEM 29",
+            "label_position": "end",
+            "label_orientation": "horizontal"
+          },
+          {
+            "value": 210,
+            "color": "#1f77b4",
+            "width": 1.2,
+            "linestyle": "dash",
+            "label": "DSMEM 210",
+            "label_position": "end",
+            "label_orientation": "horizontal"
+          }
+        ],
+        "legendPosition": "right"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "",
+        "showLegend": false,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "cluster_size"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "groupBy": [
+          "cluster_size"
+        ],
+        "figureWidth": 13,
+        "figureHeight": 5.2,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "cluster of {value}",
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acq_rel.gpu'\nORDER BY cluster_size, block_size\n",
+            "plotType": "line",
+            "chartTitle": "fence.acq_rel.gpu",
+            "x": "block_size",
+            "y": [
+              "median_cycles"
+            ],
+            "showLegend": false,
+            "transformScript": "",
+            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+            "errorStyle": "bars",
+            "xLabel": "threads per block",
+            "yLabel": "cycles (median of the blocks; bars: min and max)",
+            "xScale": "log2",
+            "yMin": 0,
+            "errorYLow": "below",
+            "errorYHigh": "above",
+            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "yLines": [
+              {
+                "value": 29,
+                "color": "#2ca02c",
+                "width": 1.2,
+                "linestyle": "dash",
+                "label": "SMEM 29",
+                "label_position": "end",
+                "label_orientation": "horizontal"
+              },
+              {
+                "value": 210,
+                "color": "#1f77b4",
+                "width": 1.2,
+                "linestyle": "dash",
+                "label": "DSMEM 210",
+                "label_position": "end",
+                "label_orientation": "horizontal"
+              }
+            ],
+            "legendPosition": "right"
+          }
+        ]
+      }
+    },
+    {
+      "version": 3,
+      "label": "fence.release.cluster: mean of 1000 iterations after warmup",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.release.cluster'\nORDER BY cluster_size, block_size\n",
+        "plotType": "line",
+        "chartTitle": "fence.release.cluster",
+        "x": "block_size",
+        "y": [
+          "median_cycles"
+        ],
+        "showLegend": false,
+        "transformScript": "",
+        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+        "errorStyle": "bars",
+        "xLabel": "threads per block",
+        "yLabel": "cycles (median of the blocks; bars: min and max)",
+        "xScale": "log2",
+        "yMin": 0,
+        "errorYLow": "below",
+        "errorYHigh": "above",
+        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "yLines": [
+          {
+            "value": 29,
+            "color": "#2ca02c",
+            "width": 1.2,
+            "linestyle": "dash",
+            "label": "SMEM 29",
+            "label_position": "end",
+            "label_orientation": "horizontal"
+          },
+          {
+            "value": 210,
+            "color": "#1f77b4",
+            "width": 1.2,
+            "linestyle": "dash",
+            "label": "DSMEM 210",
+            "label_position": "end",
+            "label_orientation": "horizontal"
+          }
+        ],
+        "legendPosition": "right"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "",
+        "showLegend": false,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "cluster_size"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "groupBy": [
+          "cluster_size"
+        ],
+        "figureWidth": 13,
+        "figureHeight": 5.2,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "cluster of {value}",
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.release.cluster'\nORDER BY cluster_size, block_size\n",
+            "plotType": "line",
+            "chartTitle": "fence.release.cluster",
+            "x": "block_size",
+            "y": [
+              "median_cycles"
+            ],
+            "showLegend": false,
+            "transformScript": "",
+            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+            "errorStyle": "bars",
+            "xLabel": "threads per block",
+            "yLabel": "cycles (median of the blocks; bars: min and max)",
+            "xScale": "log2",
+            "yMin": 0,
+            "errorYLow": "below",
+            "errorYHigh": "above",
+            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "yLines": [
+              {
+                "value": 29,
+                "color": "#2ca02c",
+                "width": 1.2,
+                "linestyle": "dash",
+                "label": "SMEM 29",
+                "label_position": "end",
+                "label_orientation": "horizontal"
+              },
+              {
+                "value": 210,
+                "color": "#1f77b4",
+                "width": 1.2,
+                "linestyle": "dash",
+                "label": "DSMEM 210",
+                "label_position": "end",
+                "label_orientation": "horizontal"
+              }
+            ],
+            "legendPosition": "right"
+          }
+        ]
+      }
+    },
+    {
+      "version": 3,
+      "label": "fence.acquire.cluster: mean of 1000 iterations after warmup",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acquire.cluster'\nORDER BY cluster_size, block_size\n",
+        "plotType": "line",
+        "chartTitle": "fence.acquire.cluster",
+        "x": "block_size",
+        "y": [
+          "median_cycles"
+        ],
+        "showLegend": false,
+        "transformScript": "",
+        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+        "errorStyle": "bars",
+        "xLabel": "threads per block",
+        "yLabel": "cycles (median of the blocks; bars: min and max)",
+        "xScale": "log2",
+        "yMin": 0,
+        "errorYLow": "below",
+        "errorYHigh": "above",
+        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "yLines": [
+          {
+            "value": 29,
+            "color": "#2ca02c",
+            "width": 1.2,
+            "linestyle": "dash",
+            "label": "SMEM 29",
+            "label_position": "end",
+            "label_orientation": "horizontal"
+          }
+        ],
+        "legendPosition": "right"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "",
+        "showLegend": false,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "cluster_size"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "groupBy": [
+          "cluster_size"
+        ],
+        "figureWidth": 13,
+        "figureHeight": 5.2,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "cluster of {value}",
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acquire.cluster'\nORDER BY cluster_size, block_size\n",
+            "plotType": "line",
+            "chartTitle": "fence.acquire.cluster",
+            "x": "block_size",
+            "y": [
+              "median_cycles"
+            ],
+            "showLegend": false,
+            "transformScript": "",
+            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+            "errorStyle": "bars",
+            "xLabel": "threads per block",
+            "yLabel": "cycles (median of the blocks; bars: min and max)",
+            "xScale": "log2",
+            "yMin": 0,
+            "errorYLow": "below",
+            "errorYHigh": "above",
+            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "yLines": [
+              {
+                "value": 29,
+                "color": "#2ca02c",
+                "width": 1.2,
+                "linestyle": "dash",
+                "label": "SMEM 29",
+                "label_position": "end",
+                "label_orientation": "horizontal"
+              }
+            ],
+            "legendPosition": "right"
+          }
+        ]
+      }
+    },
+    {
+      "version": 3,
+      "label": "fence.release.sync_restrict::shared::cta.cluster: mean of 1000 iterations after warmup",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.release.sync_restrict::shared::cta.cluster'\nORDER BY cluster_size, block_size\n",
+        "plotType": "line",
+        "chartTitle": "",
+        "x": "block_size",
+        "y": [
+          "median_cycles"
+        ],
+        "showLegend": false,
+        "transformScript": "",
+        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+        "errorStyle": "bars",
+        "xLabel": "threads per block",
+        "yLabel": "cycles (median of the blocks; bars: min and max)",
+        "xScale": "log2",
+        "yMin": 0,
+        "errorYLow": "below",
+        "errorYHigh": "above",
+        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "yLines": [
+          {
+            "value": 29,
+            "color": "#2ca02c",
+            "width": 1.2,
+            "linestyle": "dash",
+            "label": "SMEM 29",
+            "label_position": "end",
+            "label_orientation": "horizontal"
+          }
+        ],
+        "legendPosition": "right"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "",
+        "showLegend": false,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "cluster_size"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "groupBy": [
+          "cluster_size"
+        ],
+        "figureWidth": 13,
+        "figureHeight": 5.2,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "cluster of {value}",
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.release.sync_restrict::shared::cta.cluster'\nORDER BY cluster_size, block_size\n",
+            "plotType": "line",
+            "chartTitle": "",
+            "x": "block_size",
+            "y": [
+              "median_cycles"
+            ],
+            "showLegend": false,
+            "transformScript": "",
+            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+            "errorStyle": "bars",
+            "xLabel": "threads per block",
+            "yLabel": "cycles (median of the blocks; bars: min and max)",
+            "xScale": "log2",
+            "yMin": 0,
+            "errorYLow": "below",
+            "errorYHigh": "above",
+            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "yLines": [
+              {
+                "value": 29,
+                "color": "#2ca02c",
+                "width": 1.2,
+                "linestyle": "dash",
+                "label": "SMEM 29",
+                "label_position": "end",
+                "label_orientation": "horizontal"
+              }
+            ],
+            "legendPosition": "right"
+          }
+        ]
+      }
+    },
+    {
+      "version": 3,
+      "label": "fence.acquire.sync_restrict::shared::cluster.cluster: mean of 1000 iterations after warmup",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acquire.sync_restrict::shared::cluster.cluster'\nORDER BY cluster_size, block_size\n",
+        "plotType": "line",
+        "chartTitle": "",
+        "x": "block_size",
+        "y": [
+          "median_cycles"
+        ],
+        "showLegend": false,
+        "transformScript": "",
+        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+        "errorStyle": "bars",
+        "xLabel": "threads per block",
+        "yLabel": "cycles (median of the blocks; bars: min and max)",
+        "xScale": "log2",
+        "yMin": 0,
+        "errorYLow": "below",
+        "errorYHigh": "above",
+        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "yLines": [],
+        "legendPosition": "right"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "",
+        "showLegend": false,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "cluster_size"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "groupBy": [
+          "cluster_size"
+        ],
+        "figureWidth": 13,
+        "figureHeight": 5.2,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "cluster of {value}",
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acquire.sync_restrict::shared::cluster.cluster'\nORDER BY cluster_size, block_size\n",
+            "plotType": "line",
+            "chartTitle": "",
+            "x": "block_size",
+            "y": [
+              "median_cycles"
+            ],
+            "showLegend": false,
+            "transformScript": "",
+            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+            "errorStyle": "bars",
+            "xLabel": "threads per block",
+            "yLabel": "cycles (median of the blocks; bars: min and max)",
+            "xScale": "log2",
+            "yMin": 0,
+            "errorYLow": "below",
+            "errorYHigh": "above",
+            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "yLines": [],
+            "legendPosition": "right"
+          }
+        ]
+      }
+    },
+    {
+      "version": 3,
+      "label": "fence.proxy.async.shared::cluster: mean of 1000 iterations after warmup",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.proxy.async.shared::cluster'\nORDER BY cluster_size, block_size\n",
+        "plotType": "line",
+        "chartTitle": "",
+        "x": "block_size",
+        "y": [
+          "median_cycles"
+        ],
+        "showLegend": false,
+        "transformScript": "",
+        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+        "errorStyle": "bars",
+        "xLabel": "threads per block",
+        "yLabel": "cycles (median of the blocks; bars: min and max)",
+        "xScale": "log2",
+        "yMin": 0,
+        "errorYLow": "below",
+        "errorYHigh": "above",
+        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "yLines": [
+          {
+            "value": 29,
+            "color": "#2ca02c",
+            "width": 1.2,
+            "linestyle": "dash",
+            "label": "SMEM 29",
+            "label_position": "end",
+            "label_orientation": "horizontal"
+          }
+        ],
+        "legendPosition": "right"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "",
+        "showLegend": false,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "cluster_size"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "groupBy": [
+          "cluster_size"
+        ],
+        "figureWidth": 13,
+        "figureHeight": 5.2,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "cluster of {value}",
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.proxy.async.shared::cluster'\nORDER BY cluster_size, block_size\n",
+            "plotType": "line",
+            "chartTitle": "",
+            "x": "block_size",
+            "y": [
+              "median_cycles"
+            ],
+            "showLegend": false,
+            "transformScript": "",
+            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+            "errorStyle": "bars",
+            "xLabel": "threads per block",
+            "yLabel": "cycles (median of the blocks; bars: min and max)",
+            "xScale": "log2",
+            "yMin": 0,
+            "errorYLow": "below",
+            "errorYHigh": "above",
+            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "yLines": [
+              {
+                "value": 29,
+                "color": "#2ca02c",
+                "width": 1.2,
+                "linestyle": "dash",
+                "label": "SMEM 29",
+                "label_position": "end",
+                "label_orientation": "horizontal"
+              }
+            ],
+            "legendPosition": "right"
+          }
+        ]
+      }
+    },
+    {
+      "version": 3,
+      "label": "cost by TPC position, for each GPC",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT f.piece AS quantity, printf('GPC %2d', t.gpc) AS gpc, t.tpc_pos,\n       AVG(f.cycles) AS cycles          -- a TPC is two SMs: their mean\nFROM fence_placement f JOIN l2_topology t ON f.sm = t.smid\nGROUP BY f.piece, t.gpc, t.tpc_pos\nUNION ALL\nSELECT 'L2 load', printf('GPC %2d', gpc), tpc_pos, AVG(median)\nFROM l2_topology\nGROUP BY gpc, tpc_pos\nORDER BY 1, 2, 3\n",
+        "plotType": "line",
+        "chartTitle": "",
+        "x": "tpc_pos",
+        "y": [
+          "cycles"
+        ],
+        "showLegend": true,
+        "transformScript": "",
+        "layoutScript": "",
+        "errorStyle": "bars",
+        "group": [
+          "gpc"
+        ],
+        "xLabel": "TPC position inside the GPC",
+        "yLabel": "cycles",
+        "legendPosition": "right"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "label",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "",
+        "showLegend": true,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "quantity"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 4,
+        "groupBy": [
+          "quantity"
+        ],
+        "figureWidth": 18,
+        "figureHeight": 4.8,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "{value}",
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT f.piece AS quantity, printf('GPC %2d', t.gpc) AS gpc, t.tpc_pos,\n       AVG(f.cycles) AS cycles          -- a TPC is two SMs: their mean\nFROM fence_placement f JOIN l2_topology t ON f.sm = t.smid\nGROUP BY f.piece, t.gpc, t.tpc_pos\nUNION ALL\nSELECT 'L2 load', printf('GPC %2d', gpc), tpc_pos, AVG(median)\nFROM l2_topology\nGROUP BY gpc, tpc_pos\nORDER BY 1, 2, 3\n",
+            "plotType": "line",
+            "chartTitle": "",
+            "x": "tpc_pos",
+            "y": [
+              "cycles"
+            ],
+            "showLegend": true,
+            "transformScript": "",
+            "layoutScript": "",
+            "errorStyle": "bars",
+            "group": [
+              "gpc"
+            ],
+            "xLabel": "TPC position inside the GPC",
+            "yLabel": "cycles",
+            "legendPosition": "right"
+          }
+        ]
+      }
+    }
+  ],
+  "style": {
+    "dpi": 160,
+    "font_family": "DejaVu Sans",
+    "title_size": 16,
+    "label_size": 15,
+    "tick_size": 12,
+    "legend_size": 12,
+    "line_width": 2.2,
+    "marker_size": 6,
+    "mirror": false,
+    "grid": true,
+    "palette": [
+      "#1f77b4",
+      "#ff7f0e",
+      "#2ca02c",
+      "#d62728",
+      "#9467bd",
+      "#8c564b",
+      "#e377c2",
+      "#7f7f7f",
+      "#bcbd22",
+      "#17becf",
+      "#000000",
+      "#aec7e8"
+    ]
+  },
+  "script_paths": [
+    "tools",
+    "../../tools",
+    "../../../tools"
+  ]
+}

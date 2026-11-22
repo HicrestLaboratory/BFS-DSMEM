@@ -1,7 +1,7 @@
 // smem_bandwidth.cu — the bandwidth of an SM's OWN shared memory.
 //
 // THE QUESTION
-//   DSMEM moves ~10-17 GB/s into or out of one SM (cluster.cu, transfer.cu).
+//   DSMEM moves ~10-17 GB/s into or out of one SM (cluster.cu, throughput.cu).
 //   What does the same SM get from its own shared memory? That is the number
 //   DSMEM has to be compared with: the speed of the memory the data comes
 //   from and goes to.
@@ -25,10 +25,18 @@
 //   threads of a warp share each bank (a 2-way conflict), stride 128 makes all
 //   32 share one bank (32-way).
 //
+// ONE KERNEL PER CASE
+//   read / write x 4, 8, 16 bytes: six kernels written out by hand, so that
+//   the timed loop holds one kind of access and no branch.
+//
 // Build: make smem_bandwidth
 // Run:   build/smem_bandwidth --op read --width 16 --reps 11
 
-#include "../common.cuh"   // CUDA_CHECK, Args, smid(), globaltimer(), print_header, ...
+#include <cstdint>
+
+#include "../common/args.cuh"     // Args, parse_args()
+#include "../common/gpu.cuh"      // CUDA_CHECK, smid(), globaltimer()
+#include "../common/output.cuh"   // print_header(), print_stats_line(), median()
 
 constexpr int BUFFER_BYTES = 64 * 1024;   // > half of the 100 KiB per SM: one block per SM
 
@@ -40,80 +48,173 @@ struct BlockTime {
     unsigned sink;   // touched only if the XOR of everything read is a magic value
 };
 
-// One shared-memory access of W = 4, 8 or 16 bytes at a 32-bit shared
-// address, written in PTX: `asm volatile` and `.volatile` make every access a
-// real one, which the compiler can neither skip, nor keep in a register
-// across passes, nor merge with another.
-template <int W> __device__ __forceinline__ unsigned load_shared(uint32_t addr);
-template <> __device__ __forceinline__ unsigned load_shared<4>(uint32_t addr) {
+// ---------------------------------------------------------------- one access
+// One shared-memory access of 4, 8 or 16 bytes at a 32-bit shared address,
+// written in PTX: `asm volatile` and `.volatile` make every access a real
+// one, which the compiler can neither skip, nor keep in a register across
+// passes, nor merge with another. A load returns the XOR of the words it read.
+
+__device__ __forceinline__ unsigned load_4(uint32_t addr) {
     unsigned x;
     asm volatile("ld.volatile.shared.u32 %0, [%1];" : "=r"(x) : "r"(addr));
     return x;
 }
-template <> __device__ __forceinline__ unsigned load_shared<8>(uint32_t addr) {
+__device__ __forceinline__ unsigned load_8(uint32_t addr) {
     unsigned x, y;
     asm volatile("ld.volatile.shared.v2.u32 {%0, %1}, [%2];" : "=r"(x), "=r"(y) : "r"(addr));
     return x ^ y;
 }
-template <> __device__ __forceinline__ unsigned load_shared<16>(uint32_t addr) {
+__device__ __forceinline__ unsigned load_16(uint32_t addr) {
     unsigned x, y, z, w;
     asm volatile("ld.volatile.shared.v4.u32 {%0, %1, %2, %3}, [%4];"
                  : "=r"(x), "=r"(y), "=r"(z), "=r"(w) : "r"(addr));
     return x ^ y ^ z ^ w;
 }
-template <int W> __device__ __forceinline__ void store_shared(uint32_t addr, unsigned v);
-template <> __device__ __forceinline__ void store_shared<4>(uint32_t addr, unsigned v) {
+__device__ __forceinline__ void store_4(uint32_t addr, unsigned v) {
     asm volatile("st.volatile.shared.u32 [%0], %1;" ::"r"(addr), "r"(v));
 }
-template <> __device__ __forceinline__ void store_shared<8>(uint32_t addr, unsigned v) {
+__device__ __forceinline__ void store_8(uint32_t addr, unsigned v) {
     asm volatile("st.volatile.shared.v2.u32 [%0], {%1, %1};" ::"r"(addr), "r"(v));
 }
-template <> __device__ __forceinline__ void store_shared<16>(uint32_t addr, unsigned v) {
+__device__ __forceinline__ void store_16(uint32_t addr, unsigned v) {
     asm volatile("st.volatile.shared.v4.u32 [%0], {%1, %1, %1, %1};" ::"r"(addr), "r"(v));
 }
 
-// Address of access s of this thread: consecutive threads stride_elems
-// elements apart.
-template <int W>
-__device__ __forceinline__ uint32_t address(uint32_t base, unsigned mask, int stride_elems, int s) {
-    return base + (((unsigned)(s * blockDim.x + threadIdx.x) * stride_elems) & mask) * W;
+// ---------------------------------------------------------------- shared by the kernels
+
+// The element this thread touches in its access number s: consecutive threads
+// are stride_elems elements apart, and `mask` wraps around the buffer.
+__device__ __forceinline__ unsigned element(unsigned mask, int stride_elems, int s) {
+    return ((unsigned)(s * blockDim.x + threadIdx.x) * stride_elems) & mask;
 }
 
-template <int W>
-__global__ void smem_bandwidth(int write, int stride_elems, int steps, int warmup, BlockTime* out) {
-    extern __shared__ __align__(16) unsigned char smem[];
-    const uint32_t base = (uint32_t)__cvta_generic_to_shared(smem);
-    const unsigned mask = BUFFER_BYTES / W - 1;   // elements in the buffer, minus 1
-
+// Before the accesses: fill the buffer. Returns its 32-bit shared address.
+__device__ __forceinline__ uint32_t fill_buffer(unsigned char* smem) {
     for (int i = threadIdx.x; i < BUFFER_BYTES / 4; i += blockDim.x) ((unsigned*)smem)[i] = i;
     __syncthreads();
+    return (uint32_t)__cvta_generic_to_shared(smem);
+}
 
-    unsigned acc = 0;
-    long long c0 = 0;
-    unsigned long long t0 = 0;
-    for (int pass = 0; pass <= warmup; pass++) {   // `warmup` untimed passes, then the timed one
-        __syncthreads();
-        if (pass == warmup) { c0 = clock64(); t0 = globaltimer(); }
-        if (write) {
-#pragma unroll 8
-            for (int s = 0; s < steps; s++)
-                store_shared<W>(address<W>(base, mask, stride_elems, s), (unsigned)s);
-        } else {
-#pragma unroll 8
-            for (int s = 0; s < steps; s++)
-                acc ^= load_shared<W>(address<W>(base, mask, stride_elems, s));
-        }
-    }
-    __syncthreads();   // the block is done when its slowest thread is
+// After the timed loop: the block is done when its slowest thread is; thread 0
+// records the time. `acc` is the XOR of everything read: using it keeps the
+// loads from being optimized away.
+__device__ __forceinline__ void finish(long long c0, unsigned long long t0, unsigned acc,
+                                       BlockTime* out) {
+    __syncthreads();
     const long long c1 = clock64();
     const unsigned long long t1 = globaltimer();
-
     if (acc == 0x9e3779b9u) atomicAdd(&out[blockIdx.x].sink, 1u);   // never true in practice
     if (threadIdx.x == 0) {
         out[blockIdx.x].cycles = c1 - c0;
         out[blockIdx.x].ns = t1 - t0;
         out[blockIdx.x].sm = smid();
     }
+}
+
+// ---------------------------------------------------------------- kernels
+// All six have the same shape: `warmup` untimed passes of `steps` accesses,
+// then one timed pass, all threads starting each pass together.
+
+__global__ void read_4(int stride_elems, int steps, int warmup, BlockTime* out) {
+    extern __shared__ __align__(16) unsigned char smem[];
+    const uint32_t base = fill_buffer(smem);
+    const unsigned mask = BUFFER_BYTES / 4 - 1;   // elements in the buffer, minus 1
+    unsigned acc = 0;
+    for (int pass = 0; pass < warmup; pass++) {   // the untimed passes
+        __syncthreads();
+        for (int s = 0; s < steps; s++) acc ^= load_4(base + element(mask, stride_elems, s) * 4);
+    }
+    __syncthreads();
+    const long long c0 = clock64();
+    const unsigned long long t0 = globaltimer();
+#pragma unroll 8
+    for (int s = 0; s < steps; s++) acc ^= load_4(base + element(mask, stride_elems, s) * 4);
+    finish(c0, t0, acc, out);
+}
+
+__global__ void read_8(int stride_elems, int steps, int warmup, BlockTime* out) {
+    extern __shared__ __align__(16) unsigned char smem[];
+    const uint32_t base = fill_buffer(smem);
+    const unsigned mask = BUFFER_BYTES / 8 - 1;   // elements in the buffer, minus 1
+    unsigned acc = 0;
+    for (int pass = 0; pass < warmup; pass++) {   // the untimed passes
+        __syncthreads();
+        for (int s = 0; s < steps; s++) acc ^= load_8(base + element(mask, stride_elems, s) * 8);
+    }
+    __syncthreads();
+    const long long c0 = clock64();
+    const unsigned long long t0 = globaltimer();
+#pragma unroll 8
+    for (int s = 0; s < steps; s++) acc ^= load_8(base + element(mask, stride_elems, s) * 8);
+    finish(c0, t0, acc, out);
+}
+
+__global__ void read_16(int stride_elems, int steps, int warmup, BlockTime* out) {
+    extern __shared__ __align__(16) unsigned char smem[];
+    const uint32_t base = fill_buffer(smem);
+    const unsigned mask = BUFFER_BYTES / 16 - 1;   // elements in the buffer, minus 1
+    unsigned acc = 0;
+    for (int pass = 0; pass < warmup; pass++) {   // the untimed passes
+        __syncthreads();
+        for (int s = 0; s < steps; s++) acc ^= load_16(base + element(mask, stride_elems, s) * 16);
+    }
+    __syncthreads();
+    const long long c0 = clock64();
+    const unsigned long long t0 = globaltimer();
+#pragma unroll 8
+    for (int s = 0; s < steps; s++) acc ^= load_16(base + element(mask, stride_elems, s) * 16);
+    finish(c0, t0, acc, out);
+}
+
+__global__ void write_4(int stride_elems, int steps, int warmup, BlockTime* out) {
+    extern __shared__ __align__(16) unsigned char smem[];
+    const uint32_t base = fill_buffer(smem);
+    const unsigned mask = BUFFER_BYTES / 4 - 1;   // elements in the buffer, minus 1
+    unsigned acc = 0;
+    for (int pass = 0; pass < warmup; pass++) {   // the untimed passes
+        __syncthreads();
+        for (int s = 0; s < steps; s++) store_4(base + element(mask, stride_elems, s) * 4, (unsigned)s);
+    }
+    __syncthreads();
+    const long long c0 = clock64();
+    const unsigned long long t0 = globaltimer();
+#pragma unroll 8
+    for (int s = 0; s < steps; s++) store_4(base + element(mask, stride_elems, s) * 4, (unsigned)s);
+    finish(c0, t0, acc, out);
+}
+
+__global__ void write_8(int stride_elems, int steps, int warmup, BlockTime* out) {
+    extern __shared__ __align__(16) unsigned char smem[];
+    const uint32_t base = fill_buffer(smem);
+    const unsigned mask = BUFFER_BYTES / 8 - 1;   // elements in the buffer, minus 1
+    unsigned acc = 0;
+    for (int pass = 0; pass < warmup; pass++) {   // the untimed passes
+        __syncthreads();
+        for (int s = 0; s < steps; s++) store_8(base + element(mask, stride_elems, s) * 8, (unsigned)s);
+    }
+    __syncthreads();
+    const long long c0 = clock64();
+    const unsigned long long t0 = globaltimer();
+#pragma unroll 8
+    for (int s = 0; s < steps; s++) store_8(base + element(mask, stride_elems, s) * 8, (unsigned)s);
+    finish(c0, t0, acc, out);
+}
+
+__global__ void write_16(int stride_elems, int steps, int warmup, BlockTime* out) {
+    extern __shared__ __align__(16) unsigned char smem[];
+    const uint32_t base = fill_buffer(smem);
+    const unsigned mask = BUFFER_BYTES / 16 - 1;   // elements in the buffer, minus 1
+    unsigned acc = 0;
+    for (int pass = 0; pass < warmup; pass++) {   // the untimed passes
+        __syncthreads();
+        for (int s = 0; s < steps; s++) store_16(base + element(mask, stride_elems, s) * 16, (unsigned)s);
+    }
+    __syncthreads();
+    const long long c0 = clock64();
+    const unsigned long long t0 = globaltimer();
+#pragma unroll 8
+    for (int s = 0; s < steps; s++) store_16(base + element(mask, stride_elems, s) * 16, (unsigned)s);
+    finish(c0, t0, acc, out);
 }
 
 int main(int argc, char** argv) {
@@ -151,8 +252,7 @@ int main(int argc, char** argv) {
     }
     a.stride_bytes = stride_bytes;   // so the header records what ran
 
-    int sms = 0;
-    CUDA_CHECK(cudaDeviceGetAttribute(&sms, cudaDevAttrMultiProcessorCount, 0));
+    const int sms = num_sms();
 
     char extra[200];
     snprintf(extra, sizeof extra, "# op: %s\n# width: %d\n# buffer_bytes: %d\n# blocks: %d\n",
@@ -164,9 +264,13 @@ int main(int argc, char** argv) {
     // ---- one block per SM
     BlockTime* out;
     CUDA_CHECK(cudaMallocManaged(&out, sms * sizeof(BlockTime)));
-    void (*kernel)(int, int, int, int, BlockTime*) = (a.width == 4) ? smem_bandwidth<4>
-                                                   : (a.width == 8) ? smem_bandwidth<8>
-                                                                    : smem_bandwidth<16>;
+    void (*kernel)(int, int, int, BlockTime*) = nullptr;   // the kernel of --op and --width
+    if (!write && a.width == 4)  kernel = read_4;
+    if (!write && a.width == 8)  kernel = read_8;
+    if (!write && a.width == 16) kernel = read_16;
+    if (write && a.width == 4)   kernel = write_4;
+    if (write && a.width == 8)   kernel = write_8;
+    if (write && a.width == 16)  kernel = write_16;
     CUDA_CHECK(cudaFuncSetAttribute((const void*)kernel,
                                     cudaFuncAttributeMaxDynamicSharedMemorySize, BUFFER_BYTES));
     const int stride_elems = stride_bytes / a.width;
@@ -175,7 +279,7 @@ int main(int argc, char** argv) {
     std::vector<double> per_sm, chip;
     for (int rep = 0; rep < a.reps; rep++) {
         CUDA_CHECK(cudaMemset(out, 0, sms * sizeof(BlockTime)));
-        kernel<<<sms, a.block_size, BUFFER_BYTES>>>(write, stride_elems, a.steps, a.warmup, out);
+        kernel<<<sms, a.block_size, BUFFER_BYTES>>>(stride_elems, a.steps, a.warmup, out);
         CUDA_CHECK(cudaGetLastError());
         CUDA_CHECK(cudaDeviceSynchronize());
 
@@ -197,9 +301,7 @@ int main(int argc, char** argv) {
             bpc.push_back(bytes_per_block / out[b].cycles);
             slowest = std::max(slowest, out[b].ns);
         }
-        std::vector<double> sorted = bpc;
-        std::sort(sorted.begin(), sorted.end());
-        const double median_bpc = sorted[sms / 2];
+        const double median_bpc = median(bpc);
         for (int b = 0; b < sms; b++)
             if (bpc[b] == median_bpc) { median_cycles = out[b].cycles; median_ns = out[b].ns; }
         const double gbps_sm = bytes_per_block / median_ns;   // bytes per ns = GB/s

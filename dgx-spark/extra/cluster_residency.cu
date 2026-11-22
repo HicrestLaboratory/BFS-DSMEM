@@ -17,15 +17,18 @@
 // OUTPUT: stdout = one CSV row per case (for SbatchMan: extra/experiments.yaml,
 // plots in extra/plots.json); stderr = the same as a table, for reading here.
 //
-// Build: make cluster_residency   (or: nvcc -O3 -arch=sm_121 cluster_residency.cu -o cluster_residency)
-// Run:   ./cluster_residency
+//   benchmark,block_size,smem_bytes,cluster_size,grid,api_blocks,measured_blocks,
+//   max_blocks_per_sm
+//
+// Build: make cluster_residency
+// Run:   build/cluster_residency
 
-#include <cstdio>
-#include <vector>
-#include <algorithm>
-#include <string>
 #include <cooperative_groups.h>
-#include "../common.cuh"   // CUDA_CHECK, smid(), globaltimer()
+
+#include <string>
+
+#include "../common/cluster.cuh"   // cluster_config()
+#include "../common/gpu.cuh"       // CUDA_CHECK, smid(), globaltimer(), spin()
 
 namespace cg = cooperative_groups;
 
@@ -39,9 +42,7 @@ constexpr long long WAIT_CYCLES = 10000000;
 __global__ void record(unsigned* smids, unsigned long long* t_start, unsigned long long* t_end) {
     cg::cluster_group c = cg::this_cluster();   // without clusters: a cluster of 1 block
     unsigned long long t0 = globaltimer();
-    long long s = clock64();
-    // wait a bit to be sure all blocks are alive at the same time.
-    while (clock64() - s < WAIT_CYCLES);
+    spin(WAIT_CYCLES);   // stay alive, so that all blocks are alive at the same time
     c.sync();
     if (threadIdx.x == 0) {
         smids[blockIdx.x] = smid();
@@ -54,16 +55,8 @@ __global__ void record(unsigned* smids, unsigned long long* t_start, unsigned lo
 // `smem` bytes of shared memory each. cluster_size = 1 means no clusters.
 cudaLaunchConfig_t make_config(int grid, int block_size, int smem, int cluster_size,
                                cudaLaunchAttribute* attr) {
-    cudaLaunchConfig_t cfg = {};
-    cfg.gridDim = dim3(grid);
-    cfg.blockDim = dim3(block_size);
-    cfg.dynamicSmemBytes = smem;
-    attr->id = cudaLaunchAttributeClusterDimension;
-    attr->val.clusterDim.x = cluster_size;
-    attr->val.clusterDim.y = 1;
-    attr->val.clusterDim.z = 1;
-    cfg.attrs = attr;
-    cfg.numAttrs = (cluster_size > 1) ? 1 : 0;   // no attribute = normal launch
+    cudaLaunchConfig_t cfg = cluster_config(grid, block_size, cluster_size, attr, smem);
+    if (cluster_size == 1) cfg.numAttrs = 0;   // no attribute = a normal launch
     return cfg;
 }
 
@@ -169,7 +162,7 @@ int main() {
 
     // 1. Block size: small blocks fit many per SM, unless they are clustered.
     for (int block_size : {64, 256, 1024}) {
-        for (int cluster_size : {1, 2, 4, 12})
+        for (int cluster_size : {1, 2, 4, 12, 16})
             row(grid, block_size, 0, cluster_size, num_sms);
         separator(width);
     }
@@ -178,7 +171,7 @@ int main() {
     //    and a cluster size that does not divide the 12 SMs of a GPC (8)
     //    leaves SMs empty, because a cluster cannot span two GPCs.
     for (int smem : {32 * 1024, 50 * 1024, (int)prop.sharedMemPerBlockOptin}) {
-        for (int cluster_size : {1, 4, 8, 12})
+        for (int cluster_size : {1, 4, 8, 12, 16})
             row(grid, 128, smem, cluster_size, num_sms);
         separator(width);
     }

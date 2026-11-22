@@ -1,27 +1,37 @@
-// The full rank-to-rank DSMEM latency matrix.
+// dsmem.cu — the full rank-to-rank DSMEM latency matrix of one cluster.
 //
 // For every ordered pair (reader k, target d) this runs one launch in
-// which ONLY thread 0 of rank k chases rank d's shared memory. One reader at
-// a time, so nothing queues and every cell is an unloaded latency directly
-// comparable with dsmem_remote.
+// which ONLY thread 0 of rank k chases rank d's shared memory (the pointer
+// chase of ../common/chase.cuh). One reader at a time, so nothing queues and every
+// cell is an unloaded latency, directly comparable with smem.cu. A rank
+// reading its own memory (k = d) goes through the same mapped pointer.
 //
 // It also records %smid for every rank on every launch. Ranks are an
 // abstraction; SMs are the hardware. Converting the matrix from rank
 // coordinates to SM coordinates is what turns "rank 1 is slow" into a
 // statement about the physical layout (TPC = smid/2, and the GPC measured by
-// discover_topology() in ../topology.cuh).
+// discover_topology() in ../common/topology.cuh).
 //
 // WHICH GPC. As many clusters as GPCs are launched. A first launch, in which
 // nobody chases, finds the cluster that landed on GPC --gpc; that cluster is
 // the one measured, the others only fill their shared memory and wait.
 //
+// OUTPUT. stdout: one CSV row per (reader, target) pair and repetition.
+// stderr: the rank -> SM map, the matrix of medians, and three summaries of it
+// (symmetry, same TPC vs other TPC, and an additive fit).
+//
 // Build: make dsmem
-// Run:   build/dsmem [--cluster-size 12] [--gpc 0] [--reps 21] [--steps 16384]
+// Run:   build/dsmem [--cluster-size 2] [--gpc 0] [--reps 101] [--steps 16384]
+//                    [--stride B]
 
 #include <cooperative_groups.h>
 
-#include "../common.cuh"
-#include "../topology.cuh"   // discover_topology(): the measured SM -> GPC mapping
+#include "../common/args.cuh"       // Args, parse_args()
+#include "../common/chase.cuh"      // warm_then_chase(), make_pattern(), print_row()
+#include "../common/cluster.cuh"    // cluster_config(), allow_big_clusters()
+#include "../common/gpu.cuh"        // CUDA_CHECK, SBUF, smid()
+#include "../common/output.cuh"     // print_header(), median()
+#include "../common/topology.cuh"   // discover_topology(): the measured SM -> GPC mapping
 
 namespace cg = cooperative_groups;
 
@@ -52,7 +62,7 @@ __global__ void matrix_chase(const unsigned* __restrict__ perm, int reader,
 int main(int argc, char** argv) {
     Args a;
     parse_args(argc, argv, &a, "dsmem",
-               "  --cluster-size N  blocks per cluster, 2..12              (default 12)\n"
+               "  --cluster-size N  blocks per cluster, 2..12              (default 2)\n"
                "  --gpc N           which GPC is measured (see build/gpc)   (default 0)\n");
     const Topology topo = discover_topology();
     if (a.gpc < 0 || a.gpc >= topo.num_gpcs) {
@@ -87,16 +97,8 @@ int main(int argc, char** argv) {
 
     if (cs > 8) allow_big_clusters((const void*)matrix_chase);
 
-    cudaLaunchConfig_t cfg = {};
-    cfg.gridDim = dim3(cs * clusters, 1, 1);
-    cfg.blockDim = dim3(a.block_size, 1, 1);
-    cudaLaunchAttribute attr[1];
-    attr[0].id = cudaLaunchAttributeClusterDimension;
-    attr[0].val.clusterDim.x = cs;
-    attr[0].val.clusterDim.y = 1;
-    attr[0].val.clusterDim.z = 1;
-    cfg.attrs = attr;
-    cfg.numAttrs = 1;
+    cudaLaunchAttribute attr;
+    cudaLaunchConfig_t cfg = cluster_config(cs * clusters, a.block_size, cs, &attr);
 
     // Which cluster is on GPC --gpc? A launch in which nobody chases (measured = -1).
     CUDA_CHECK(cudaLaunchKernelEx(&cfg, matrix_chase, (const unsigned*)dperm, 0, 0, a.warmup,
@@ -138,8 +140,7 @@ int main(int argc, char** argv) {
                        a.seed, rep, out->cycles, out->ns, cpl, npl, cpl / npl);
                 v.push_back((double)out->cycles / a.steps);
             }
-            std::sort(v.begin(), v.end());
-            med[reader * cs + target] = v[v.size() / 2];
+            med[reader * cs + target] = median(v);
         }
     }
 
@@ -218,7 +219,7 @@ int main(int argc, char** argv) {
             fprintf(stderr, "  TPC :"); for (int p = 0; p < nt; p++) fprintf(stderr, "%8d", tpc[p]);
             fprintf(stderr, "\n  w   :"); for (int p = 0; p < nt; p++) fprintf(stderr, "%8.0f", w[p]);
             fprintf(stderr, "\n  max error over %d TPC pairs: %.2f cy\n", nt * nt, maxerr);
-            fprintf(stderr, "  (compare w with part 3 of ../extra/l2_topology.cu: the same\n"
+            fprintf(stderr, "  (compare w with part 2 of ../extra/l2_topology.cu: the same\n"
                             "   distances, recovered from L2 reads instead of SM-to-SM hops)\n");
         }
     }

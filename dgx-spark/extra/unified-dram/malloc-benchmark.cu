@@ -1,9 +1,9 @@
-// latency-original-malloc.cu — does it matter HOW global memory is allocated?
+// malloc-benchmark.cu — does it matter HOW global memory is allocated?
 //
 // On the DGX Spark CPU and GPU share one physical LPDDR5x pool, and the GPU
 // can dereference a plain malloc() pointer (pageableMemoryAccess = 1). So
 // the question is not "does it work" but "is it as fast". This program runs
-// the same dependent pointer chase (see latency.cu) over four buffers that
+// the same dependent pointer chase (../../common/chase.cuh) over four buffers that
 // hold the same permutation but were allocated differently:
 //
 //   cudaMalloc          GPU-side allocation, 2 MiB GPU pages
@@ -18,69 +18,44 @@
 // malloc never gets 2 MiB pages unless asked.
 //
 // Each buffer is measured L2-resident (small buffer, warmed) and cold (1 GiB,
-// never warmed), exactly as in latency.cu.
+// never warmed), exactly as in ../../latency/l2.cu and dram.cu.
 //
-// Build: nvcc -O3 -arch=sm_121 latency-original-malloc.cu -o latency-original-malloc
-// Run:   ./latency-original-malloc [reps=101] [steps=16384]
+// Build: make malloc-benchmark
+// Run:   build/malloc-benchmark [reps=101] [steps=16384]
 
 #include <sys/mman.h>
-#include <algorithm>
-#include <cstdint>
-#include <cstring>
-#include <functional>
-#include <numeric>
-#include <random>
-#include <vector>
 
-#include "../../common.cuh"  // CUDA_CHECK, Result, globaltimer(), chase()
-
-__global__ void gmem_chase(const unsigned* __restrict__ buf, unsigned start,
-                           int steps, Result* out) {
-    if (threadIdx.x == 0 && blockIdx.x == 0) chase(buf, start, steps, out);
-}
-
-// Coalesced sweep to pull a buffer into L2.
-__global__ void warm_up(const unsigned* __restrict__ buf, size_t n,
-                        unsigned long long* sink) {
-    unsigned long long s = 0;
-    for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < n;
-         i += (size_t)gridDim.x * blockDim.x)
-        s += buf[i];
-    if (s == 0xDEADBEEFull) *sink = s;  // never true; keeps the sweep alive
-}
+#include "../../common/chase.cuh"    // Result, gmem_chase(), warm_l2(), make_cycle()
+#include "../../common/gpu.cuh"      // CUDA_CHECK
+#include "../../common/output.cuh"   // median()
 
 struct Stats {
     double cyc, ns, ghz;
 };
-
-double median(std::vector<double>& v) {
-    std::sort(v.begin(), v.end());
-    return v[v.size() / 2];
-}
-
-Stats median_of(std::vector<double>& cyc, std::vector<double>& ns) {
-    Stats s;
-    s.cyc = median(cyc);
-    s.ns = median(ns);
-    s.ghz = s.cyc / s.ns;
-    return s;
-}
 
 void print_benchmark(const char* placement, const char* alloc, Stats s) {
     printf("%-10s %-22s : %7.1f cy  %7.2f ns  (%.2f GHz)\n", placement, alloc,
            s.cyc, s.ns, s.ghz);
 }
 
-Stats run_reps(int reps, int steps, const Result* out,
-               const std::function<void()>& launch) {
-    std::vector<double> vc(reps), vn(reps);
+// `reps` chases of `steps` loads over the `n` elements of `buf`, each from a
+// fresh random start; the median per-load time.
+Stats run_reps(int reps, int steps, const unsigned* buf, size_t n, std::mt19937& rng,
+               Result* out) {
+    std::uniform_int_distribution<unsigned> start(0, (unsigned)n - 1);
+    std::vector<double> cycles(reps), ns(reps);
     for (int r = 0; r < reps; r++) {
-        launch();
+        gmem_chase<<<1, 32>>>(buf, start(rng), 0, steps, out);
+        CUDA_CHECK(cudaGetLastError());
         CUDA_CHECK(cudaDeviceSynchronize());
-        vc[r] = (double)out->cycles / steps;
-        vn[r] = (double)out->ns / steps;
+        cycles[r] = (double)out->cycles / steps;
+        ns[r] = (double)out->ns / steps;
     }
-    return median_of(vc, vn);
+    Stats s;
+    s.cyc = median(cycles);
+    s.ns = median(ns);
+    s.ghz = s.cyc / s.ns;
+    return s;
 }
 
 // ------------------------------------------------------------ allocation
@@ -174,27 +149,20 @@ int main(int argc, char** argv) {
 
     // CUDA loads a kernel lazily on its first launch, and that load flushes
     // L2. Launch the chase kernel once, untimed, so the first L2 warm-up
-    // below is not undone by it (this is the bug in latency.cu).
-    gmem_chase<<<1, 32>>>(l2.ptr[0], 0, 0, out);
+    // below is not undone by it (see ../../latency/l2.cu).
+    gmem_chase<<<1, 32>>>(l2.ptr[0], 0, 0, 0, out);
     CUDA_CHECK(cudaDeviceSynchronize());
 
     // --- L2-resident: warm, then chase; the reps keep it resident ---
-    std::uniform_int_distribution<unsigned> l2start(0, (unsigned)l2n - 1);
     for (int k = 0; k < 4; k++) {
-        warm_up<<<prop.multiProcessorCount * 4, 256>>>(l2.ptr[k], l2n, dsink);
+        warm_l2<<<prop.multiProcessorCount * 4, 256>>>(l2.ptr[k], l2n, dsink);
         CUDA_CHECK(cudaDeviceSynchronize());
-        print_benchmark("L2 CACHE", l2.name[k], run_reps(reps, steps, out, [&] {
-            gmem_chase<<<1, 32>>>(l2.ptr[k], l2start(rng), steps, out);
-        }));
+        print_benchmark("L2 CACHE", l2.name[k], run_reps(reps, steps, l2.ptr[k], l2n, rng, out));
     }
 
     // --- DRAM: fresh random start each rep, no warming ---
-    std::uniform_int_distribution<unsigned> drstart(0, (unsigned)drn - 1);
-    for (int k = 0; k < 4; k++) {
-        print_benchmark("DRAM", dr.name[k], run_reps(reps, steps, out, [&] {
-            gmem_chase<<<1, 32>>>(dr.ptr[k], drstart(rng), steps, out);
-        }));
-    }
+    for (int k = 0; k < 4; k++)
+        print_benchmark("DRAM", dr.name[k], run_reps(reps, steps, dr.ptr[k], drn, rng, out));
 
     free_buffers(l2);
     free_buffers(dr);

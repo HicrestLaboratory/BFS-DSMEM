@@ -5,12 +5,12 @@
 // Subtracting each GPC's minimum cancels the constant leg from the GPC
 // outward and leaves each TPC's own distance to its GPC's interconnect point.
 //
-// Those distances are the CROSS-CHECK for ../latency/dsmem_matrix.cu, which
-// fits the whole 12x12 DSMEM latency matrix with
+// Those distances are the CROSS-CHECK for ../latency/dsmem.cu, which fits the
+// whole 12x12 DSMEM latency matrix with
 //     latency(k -> d) = 148.9 + w[TPC of k] + w[TPC of d]
 // and recovers, from a completely different experiment, the same six numbers
-// this program prints: 31 19 8 24 12 0. Run both and compare the last block
-// of output.
+// this program prints: 31 19 8 24 12 0 (GB10). Run both and compare the last
+// block of output.
 //
 // METHOD. A *fine-grained* pointer chase: unlike ../latency/l2.cu, which
 // times 16384 loads and divides, this times every load on its own.
@@ -27,16 +27,17 @@
 // walking the identical address sequence through the same warmed, L2-resident
 // buffer.
 //
-// Build: make l2_topology      (or: nvcc -O3 -arch=sm_121 l2_topology.cu -o l2_topology)
-// Run:   ./l2_topology [--buffer-kib N (default 6144 = 6 MiB)] [--steps N] [--seed N]
-// Output: stdout = one CSV row per SM; stderr = the human-readable report.
+// Build: make l2_topology
+// Run:   build/l2_topology [--buffer-kib N (default 6144 = 6 MiB)] [--steps N] [--seed N]
+// Output: stdout = one CSV row per SM
+//             benchmark,smid,gpc,tpc,tpc_pos,buffer_kib,steps,seed,p25,median,p75
+//         stderr = the human-readable report.
 
-#include <cuda_runtime.h>
-
-#include <vector>
-
-#include "../common.cuh"    // CUDA_CHECK, smid()
-#include "../topology.cuh"  // discover_topology(): the measured SM -> GPC mapping
+#include "../common/args.cuh"       // Args, parse_args()
+#include "../common/chase.cuh"      // make_cycle(), warm_l2()
+#include "../common/gpu.cuh"        // CUDA_CHECK, smid()
+#include "../common/output.cuh"     // median()
+#include "../common/topology.cuh"   // discover_topology(): the measured SM -> GPC mapping
 
 // One block per SM (the host requests >50% of an SM's shared memory), so
 // exactly one block sees smid() == target_sm. Times every load individually.
@@ -59,15 +60,6 @@ __global__ void fine_chase(const unsigned* buf, unsigned start, int steps,
         idx = next;
     }
     if (scratch[0] == 0xFFFFFFFFu) *ran_on = 999;    // never true, avoid optimizations
-}
-
-// Coalesced sweep: pulls the buffer into L2 before the timed runs.
-__global__ void warm_l2(const unsigned* buf, size_t n, unsigned long long* s) {
-    unsigned long long acc = 0;
-    for (size_t i = blockIdx.x * (size_t)blockDim.x + threadIdx.x; i < n;
-         i += (size_t)gridDim.x * blockDim.x)
-        acc += buf[i];
-    if (acc == 0xDEADBEEFull) *s = acc;
 }
 
 // The chase from SM `sm` only; false if no block ran there.
@@ -199,7 +191,7 @@ int main(int argc, char** argv) {
     }
     fprintf(stderr,
             "\nCompare the GPC 0 row with the w[] vector printed by\n"
-            "../latency/dsmem_matrix.cu, which measures SM-to-SM hops instead of\n"
+            "../latency/dsmem.cu, which measures SM-to-SM hops instead of\n"
             "L2 reads. On GB10: two unrelated experiments, the same six numbers.\n");
 
     cudaFree(d); cudaFree(s); cudaFree(ran_on); cudaFree(lat);

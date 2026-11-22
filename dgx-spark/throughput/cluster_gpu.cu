@@ -1,19 +1,19 @@
-// dsmem_many_threads_gpu.cu — dsmem_many_threads.cu over the WHOLE chip.
+// cluster_gpu.cu — cluster.cu over the WHOLE chip.
 //
-// dsmem_many_threads.cu launches one cluster, so its cluster size is also the
-// number of SMs doing the work: a bigger cluster means more SMs and more total
+// cluster.cu launches one cluster, so its cluster size is also the number of
+// SMs doing the work: a bigger cluster means more SMs and more total
 // throughput. Luo et al. ("Dissecting the NVIDIA Hopper Architecture through
 // Microbenchmarking", 2025) instead fill the whole GPU with clusters and vary
 // only how the SMs are grouped; on H800 they report 3.28 TB/s at cluster size
-// 2 and 2.78 TB/s at 4. This program is that experiment on GB10: --clusters
+// 2 and 2.78 TB/s at 4. This program is that experiment: --clusters
 // independent clusters run the same pattern side by side, and the reported
 // throughput is the total over all of them.
 //
-// Three things differ from dsmem_many_threads.cu:
+// Three things differ from cluster.cu:
 //
 //   ONE BLOCK PER SM. With a 16 KiB buffer, several blocks fit on one SM,
 //   and the scheduler may stack them, leaving SMs idle while the output
-//   claims 48 of them busy. Every block therefore also requests enough unused
+//   claims all of them busy. Every block therefore also requests enough unused
 //   dynamic shared memory to take more than half an SM (the same trick as
 //   ../extra/l2_topology.cu), and the SMs the blocks landed on are checked
 //   after every launch.
@@ -32,39 +32,30 @@
 //   --block-size N     threads per block, multiple of 32          (default 128)
 //   --pattern P        broadcast | ring | random, inside each cluster (default ring)
 //   --access A         random | coalesced                         (default coalesced)
+//   --chasers N        chasing threads per block; 0 = all         (default 0)
 //
-// The access is the same dependent chase as dsmem_many_threads.cu: random =
-// each lane at its own point of one random cycle, coalesced = a warp reads one
-// 128 B line per step. The two programs differ only in how many clusters run.
+// --pattern and --access are those of cluster.cu (see loaded_chase.cuh): the
+// two programs differ only in how many clusters run.
 //
 // A GB10 GPC has 12 SMs and a cluster never spans two GPCs, so only cluster
 // sizes that divide 12 (2, 3, 4, 6, 12) can use all 48 SMs.
 //
-// CSV: one row per warp, the shared schema of common.cuh. `reader` and
-// `target` are GLOBAL block indices (cluster * cluster_size + rank), so rows
-// from different clusters stay distinct; `distance` is the rank distance
+// CSV: one row per warp, the shared latency schema of ../common/chase.cuh. `reader`
+// and `target` are GLOBAL block indices (cluster * cluster_size + rank), so
+// rows from different clusters stay distinct; `distance` is the rank distance
 // inside the cluster.
 //
-// Build: make dsmem_many_threads_gpu
-// Run:   ./dsmem_many_threads_gpu --cluster-size 2 --pattern ring --access coalesced
+// Build: make cluster_gpu
+// Run:   build/cluster_gpu --cluster-size 2 --pattern ring --access coalesced
 
 #include <cooperative_groups.h>
 
 #include <set>
 
-#include "../common.cuh"
+#include "../common/cluster.cuh"   // cluster_config(), allow_big_clusters()
+#include "loaded_chase.cuh"        // target_rank(), start_index(), PATTERN_NAME, ...
 
 namespace cg = cooperative_groups;
-
-enum { PAT_BROADCAST = 0, PAT_RING = 1, PAT_RANDOM = 2 };
-static const char* PATTERN_NAME[] = {"broadcast", "ring", "random"};
-
-__device__ __forceinline__ unsigned mix(unsigned x) {
-    x ^= x >> 16; x *= 0x7feb352du;
-    x ^= x >> 15; x *= 0x846ca68bu;
-    x ^= x >> 16;
-    return x;
-}
 
 // out[] and span[] are indexed by (global block, warp); smids[] holds the SM
 // of every block, then the target rank of every warp.
@@ -86,21 +77,10 @@ __global__ void loaded_chase(const unsigned* __restrict__ perm, int pattern,
     cluster.sync();
 
     const int lane = threadIdx.x & 31, warp = (int)threadIdx.x >> 5;
-
-    int target = -1;
-    if (pattern == PAT_BROADCAST) {
-        if (rank != 0) target = 0;
-    } else if (pattern == PAT_RING) {
-        target = (rank + 1) % cs;
-    } else {
-        target = (int)(mix((unsigned)(gb * 977 + warp * 31 + seed)) % (unsigned)(cs - 1));
-        if (target >= rank) target++;
-    }
+    const int target = target_rank(pattern, rank, cs, gb, warp, seed);
 
     if (target >= 0 && (int)threadIdx.x < chasers) {
-        unsigned idx = coalesced
-            ? (unsigned)((32 * (rank * warps + warp) + lane) % SBUF)
-            : (mix((unsigned)(threadIdx.x + 1024 * gb + 7 * seed)) % SBUF);
+        unsigned idx = start_index(coalesced, rank, gb, seed);
         // map_shared_rank always addresses a block of MY cluster: every
         // cluster runs its own pattern, independently of the others.
         const unsigned* buf = cluster.map_shared_rank((const unsigned*)sbuf, target);
@@ -126,42 +106,24 @@ int main(int argc, char** argv) {
     a.cluster_size = 2;
     a.clusters = 0;           // 0 = fill the chip
     a.pattern = PAT_RING;
-    a.access = 2;             // coalesced
-    parse_args(argc, argv, &a, "dsmem_many_threads_gpu",
+    a.access = ACCESS_COALESCED;
+    parse_args(argc, argv, &a, "cluster_gpu",
                "  --cluster-size N  blocks per cluster, 2..12              (default 2)\n"
                "  --clusters N      clusters to launch; 0 = fill every SM   (default 0)\n"
                "  --block-size N    threads per block, multiple of 32      (default 128)\n"
                "  --pattern P       broadcast | ring | random              (default ring)\n"
                "  --access A        random | coalesced                     (default coalesced)\n"
                "  --chasers N       chasing threads per block; 0 = all     (default 0)\n");
+    check_loaded_chase_flags("cluster_gpu", &a);
     const int cs = a.cluster_size;
-    if (cs < 2 || cs > 12) {
-        fprintf(stderr, "dsmem_many_threads_gpu: --cluster-size must be 2..12 on GB10\n");
-        return 1;
-    }
-    if (a.block_size < 32 || a.block_size > 1024 || a.block_size % 32) {
-        fprintf(stderr, "dsmem_many_threads_gpu: --block-size must be a multiple of 32, 32..1024\n");
-        return 1;
-    }
-    if (a.chasers < 0 || a.chasers > a.block_size) {
-        fprintf(stderr, "dsmem_many_threads_gpu: --chasers must be 0..--block-size\n");
-        return 1;
-    }
-    if (a.access == 1) a.access = 0;   // "random" and "pchase" name the same chase here
-    const bool coalesced = (a.access == 2);
-    if (coalesced && a.stride_bytes) {
-        fprintf(stderr, "dsmem_many_threads_gpu: --stride only applies to --access random\n");
-        return 1;
-    }
+    const bool coalesced = (a.access == ACCESS_COALESCED);
     const char* access_name = coalesced ? "coalesced" : "random";
-    if (a.chasers == 0) a.chasers = a.block_size;
 
-    int nsm = 0, smem_per_sm = 0;
-    CUDA_CHECK(cudaDeviceGetAttribute(&nsm, cudaDevAttrMultiProcessorCount, 0));
+    int smem_per_sm = 0;
     CUDA_CHECK(cudaDeviceGetAttribute(&smem_per_sm, cudaDevAttrMaxSharedMemoryPerMultiprocessor, 0));
-    if (a.clusters == 0) a.clusters = nsm / cs;
+    if (a.clusters == 0) a.clusters = num_sms() / cs;
     if (a.clusters < 1) {
-        fprintf(stderr, "dsmem_many_threads_gpu: --clusters must be >= 1\n");
+        fprintf(stderr, "cluster_gpu: --clusters must be >= 1\n");
         return 1;
     }
     const int clusters = a.clusters, blocks = clusters * cs;
@@ -177,22 +139,13 @@ int main(int argc, char** argv) {
                                     cudaFuncAttributeMaxDynamicSharedMemorySize, pad_bytes));
     if (cs > 8) allow_big_clusters((const void*)loaded_chase);
 
-    cudaLaunchConfig_t cfg = {};
-    cfg.gridDim = dim3(blocks, 1, 1);
-    cfg.blockDim = dim3(a.block_size, 1, 1);
-    cfg.dynamicSmemBytes = pad_bytes;
-    cudaLaunchAttribute attr[1];
-    attr[0].id = cudaLaunchAttributeClusterDimension;
-    attr[0].val.clusterDim.x = cs;
-    attr[0].val.clusterDim.y = 1;
-    attr[0].val.clusterDim.z = 1;
-    cfg.attrs = attr;
-    cfg.numAttrs = 1;
+    cudaLaunchAttribute attr;
+    cudaLaunchConfig_t cfg = cluster_config(blocks, a.block_size, cs, &attr, pad_bytes);
 
     int max_clusters = 0;
     CUDA_CHECK(cudaOccupancyMaxActiveClusters(&max_clusters, (void*)loaded_chase, &cfg));
     if (clusters > max_clusters) {
-        fprintf(stderr, "dsmem_many_threads_gpu: %d clusters of %d requested, but only %d fit at "
+        fprintf(stderr, "cluster_gpu: %d clusters of %d requested, but only %d fit at "
                         "once (one block per SM); use --clusters %d or a cluster size that "
                         "divides 12\n", clusters, cs, max_clusters, max_clusters);
         return 1;
@@ -206,13 +159,7 @@ int main(int argc, char** argv) {
              pad_bytes);
     print_header(argc, argv, a, SBUF, extra);
 
-    std::mt19937 rng(a.seed);
-    std::vector<unsigned> hperm(SBUF);
-    if (coalesced) for (int i = 0; i < SBUF; i++) hperm[i] = (i + 32) % SBUF;  // one line per step
-    else           make_pattern(hperm, rng, a.stride_bytes);
-    unsigned* dperm;
-    CUDA_CHECK(cudaMalloc(&dperm, SBUF * sizeof(unsigned)));
-    CUDA_CHECK(cudaMemcpy(dperm, hperm.data(), SBUF * sizeof(unsigned), cudaMemcpyHostToDevice));
+    unsigned* dperm = make_chase_buffer(a);
 
     Result* out;             CUDA_CHECK(cudaMallocManaged(&out, rows * sizeof(Result)));
     unsigned long long* span; CUDA_CHECK(cudaMallocManaged(&span, 2 * rows * sizeof(unsigned long long)));
@@ -235,7 +182,7 @@ int main(int argc, char** argv) {
         std::set<unsigned> sms(smids, smids + blocks);
         distinct_sms = (int)sms.size();
         if (distinct_sms != blocks) {
-            fprintf(stderr, "dsmem_many_threads_gpu: %d blocks landed on only %d SMs; "
+            fprintf(stderr, "cluster_gpu: %d blocks landed on only %d SMs; "
                             "the one-block-per-SM padding did not hold\n", blocks, distinct_sms);
             return 1;
         }
@@ -266,12 +213,9 @@ int main(int argc, char** argv) {
             access_name);
     print_stats_line("mean cy/load", mean_cpl);
     print_stats_line("GB/s total", gbps);
-    {
-        std::vector<double> g = gbps; std::sort(g.begin(), g.end());
-        const double thr = g[g.size() / 2];
-        fprintf(stderr, "  per cluster  : %.2f GB/s\n", thr / clusters);
-        fprintf(stderr, "  per reader   : %.3f GB/s   (%d readers)\n", thr / readers, readers);
-    }
+    const double thr = median(gbps);
+    fprintf(stderr, "  per cluster  : %.2f GB/s\n", thr / clusters);
+    fprintf(stderr, "  per reader   : %.3f GB/s   (%d readers)\n", thr / readers, readers);
 
     cudaFree(dperm); cudaFree(out); cudaFree(span); cudaFree(smids);
     return 0;

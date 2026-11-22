@@ -5,34 +5,139 @@
     {
       "version": 3,
       "label": "cluster.sync(): mean of 1000 iterations after warmup",
-      "mode": "grid",
+      "mode": "facet",
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT cluster_size, block_size, median_cycles, min_cycles, max_cycles\nFROM fence\nWHERE piece = 'cluster.sync()'",
+        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'cluster.sync()'\nORDER BY cluster_size, block_size\n",
         "plotType": "line",
+        "chartTitle": "cluster.sync()",
         "x": "block_size",
         "y": [
           "median_cycles"
         ],
-        "transformScript": "# Nothing to do: one row per (cluster size, block size).\n",
-        "layoutScript": "# One fence: cycles against the threads per block, one panel per cluster size.\nimport matplotlib as mpl\nHOUSE = {\n    \"font.size\": 16, \"axes.titlesize\": 17, \"axes.labelsize\": 16,\n    \"xtick.labelsize\": 13, \"ytick.labelsize\": 13, \"figure.titlesize\": 18,\n    \"axes.spines.right\": False, \"axes.spines.top\": False,\n    \"lines.linewidth\": 2.2, \"lines.markersize\": 7,\n}\nTITLE = \"cluster.sync(): mean of 1000 iterations after warmup\"\nCOLOR = \"#1f77b4\"\n\n\ndef customize_matplotlib(fig, ax, config):\n    mpl.rcdefaults()\n    mpl.rcParams.update(HOUSE)\n    fig.clear()\n    fig.set_layout_engine(\"constrained\")\n    fig.set_size_inches(13, 6)\n    axes = fig.subplots(1, 2, sharey=True)\n    sizes = sorted(df[\"block_size\"].unique())\n    x = {s: i for i, s in enumerate(sizes)}   # equal steps: the sizes double\n    for axis, cluster_size in zip(axes, (1, 12)):\n        d = df[df[\"cluster_size\"] == cluster_size].sort_values(\"block_size\")\n        where = [x[s] for s in d[\"block_size\"]]\n        # The line is the median over the blocks; the bars are their min and max:\n        # in a cluster the blocks sit on different TPCs.\n        axis.errorbar(where, d[\"median_cycles\"],\n                      yerr=[d[\"median_cycles\"] - d[\"min_cycles\"], d[\"max_cycles\"] - d[\"median_cycles\"]],\n                      color=COLOR, marker=\"o\", capsize=4)\n        for i, top, value in zip(where, d[\"max_cycles\"], d[\"median_cycles\"]):\n            axis.annotate(f\"{value:.0f}\", (i, top), xytext=(0, 7), textcoords=\"offset points\",\n                          ha=\"center\", fontsize=12, color=\"0.25\")\n        axis.set_xticks(range(len(sizes)))\n        axis.set_xticklabels([str(int(s)) for s in sizes])\n        axis.set_xlabel(\"threads per block\")\n        axis.set_title(\"1 block\" if cluster_size == 1 else f\"cluster of {cluster_size} blocks\")\n        axis.grid(True, axis=\"y\", alpha=0.3)\n    axes[0].set_ylabel(\"cycles\")\n    axes[0].set_ylim(0, df[\"max_cycles\"].max() * 1.15)   # room for the labels\n    fig.suptitle(TITLE)\n\n# ---- reference latencies, added to every panel ----------------------------\n# The latency of one load from each memory level (random pointer chase, median\n# cycles), for the machine whose data this is ($MACHINE, as in parser.py).\n# Drawn only where they fall inside the panel's own y range.\nimport os as _os\n\nREFERENCE = {\n    \"dgx-spark\": [(\"SMEM\", 33), (\"DSMEM\", 200), (\"L2\", 340), (\"GMEM\", 966)],   # GB10\n    \"isarco\": [(\"SMEM\", 29), (\"DSMEM\", 210), (\"L2\", 283), (\"GMEM\", 662)],      # H200 NVL\n}\nREFERENCE_COLORS = {\"SMEM\": \"#2ca02c\", \"DSMEM\": \"#1f77b4\", \"L2\": \"#ff7f0e\", \"GMEM\": \"#d62728\"}\n\n\ndef reference_lines(axis):\n    lo, hi = axis.get_ylim()\n    shown = [(name, cycles) for name, cycles in REFERENCE[_os.environ.get(\"MACHINE\", \"dgx-spark\")]\n             if lo < cycles < hi]\n    label_y = -1.0   # the labels are spread out so that close lines stay readable\n    for name, cycles in shown:\n        axis.axhline(cycles, color=REFERENCE_COLORS[name], linestyle=\"--\", linewidth=1.2,\n                     alpha=0.7, zorder=0)\n        label_y = max((cycles - lo) / (hi - lo), label_y + 0.05)   # height as a fraction of the axis\n        axis.text(1.0, label_y, f\" {name} {cycles}\", transform=axis.transAxes,\n                  ha=\"left\", va=\"center\", fontsize=11, color=REFERENCE_COLORS[name])\n\n\n_draw_panels = customize_matplotlib\n\n\ndef customize_matplotlib(fig, ax, config):\n    _draw_panels(fig, ax, config)\n    for axis in fig.axes:\n        reference_lines(axis)\n"
+        "showLegend": false,
+        "transformScript": "",
+        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+        "errorStyle": "bars",
+        "xLabel": "threads per block",
+        "yLabel": "cycles (median of the blocks; bars: min and max)",
+        "xScale": "log2",
+        "yMin": 0,
+        "errorYLow": "below",
+        "errorYHigh": "above",
+        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "yLines": [
+          {
+            "value": 33,
+            "color": "#2ca02c",
+            "width": 1.2,
+            "linestyle": "dash",
+            "label": "SMEM 33",
+            "label_position": "end",
+            "label_orientation": "horizontal"
+          },
+          {
+            "value": 200,
+            "color": "#1f77b4",
+            "width": 1.2,
+            "linestyle": "dash",
+            "label": "DSMEM 200",
+            "label_position": "end",
+            "label_orientation": "horizontal"
+          },
+          {
+            "value": 340,
+            "color": "#ff7f0e",
+            "width": 1.2,
+            "linestyle": "dash",
+            "label": "L2 340",
+            "label_position": "end",
+            "label_orientation": "horizontal"
+          }
+        ],
+        "legendPosition": "right"
       },
       "grid": {
         "rows": 1,
         "cols": 1,
         "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "",
+        "showLegend": false,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "cluster_size"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "groupBy": [
+          "cluster_size"
+        ],
+        "figureWidth": 13,
+        "figureHeight": 5.2,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "cluster of {value}",
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT cluster_size, block_size, median_cycles, min_cycles, max_cycles\nFROM fence\nWHERE piece = 'cluster.sync()'",
+            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'cluster.sync()'\nORDER BY cluster_size, block_size\n",
             "plotType": "line",
+            "chartTitle": "cluster.sync()",
             "x": "block_size",
             "y": [
               "median_cycles"
             ],
-            "transformScript": "# Nothing to do: one row per (cluster size, block size).\n",
-            "layoutScript": "# One fence: cycles against the threads per block, one panel per cluster size.\nimport matplotlib as mpl\nHOUSE = {\n    \"font.size\": 16, \"axes.titlesize\": 17, \"axes.labelsize\": 16,\n    \"xtick.labelsize\": 13, \"ytick.labelsize\": 13, \"figure.titlesize\": 18,\n    \"axes.spines.right\": False, \"axes.spines.top\": False,\n    \"lines.linewidth\": 2.2, \"lines.markersize\": 7,\n}\nTITLE = \"cluster.sync(): mean of 1000 iterations after warmup\"\nCOLOR = \"#1f77b4\"\n\n\ndef customize_matplotlib(fig, ax, config):\n    mpl.rcdefaults()\n    mpl.rcParams.update(HOUSE)\n    fig.clear()\n    fig.set_layout_engine(\"constrained\")\n    fig.set_size_inches(13, 6)\n    axes = fig.subplots(1, 2, sharey=True)\n    sizes = sorted(df[\"block_size\"].unique())\n    x = {s: i for i, s in enumerate(sizes)}   # equal steps: the sizes double\n    for axis, cluster_size in zip(axes, (1, 12)):\n        d = df[df[\"cluster_size\"] == cluster_size].sort_values(\"block_size\")\n        where = [x[s] for s in d[\"block_size\"]]\n        # The line is the median over the blocks; the bars are their min and max:\n        # in a cluster the blocks sit on different TPCs.\n        axis.errorbar(where, d[\"median_cycles\"],\n                      yerr=[d[\"median_cycles\"] - d[\"min_cycles\"], d[\"max_cycles\"] - d[\"median_cycles\"]],\n                      color=COLOR, marker=\"o\", capsize=4)\n        for i, top, value in zip(where, d[\"max_cycles\"], d[\"median_cycles\"]):\n            axis.annotate(f\"{value:.0f}\", (i, top), xytext=(0, 7), textcoords=\"offset points\",\n                          ha=\"center\", fontsize=12, color=\"0.25\")\n        axis.set_xticks(range(len(sizes)))\n        axis.set_xticklabels([str(int(s)) for s in sizes])\n        axis.set_xlabel(\"threads per block\")\n        axis.set_title(\"1 block\" if cluster_size == 1 else f\"cluster of {cluster_size} blocks\")\n        axis.grid(True, axis=\"y\", alpha=0.3)\n    axes[0].set_ylabel(\"cycles\")\n    axes[0].set_ylim(0, df[\"max_cycles\"].max() * 1.15)   # room for the labels\n    fig.suptitle(TITLE)\n\n# ---- reference latencies, added to every panel ----------------------------\n# The latency of one load from each memory level (random pointer chase, median\n# cycles), for the machine whose data this is ($MACHINE, as in parser.py).\n# Drawn only where they fall inside the panel's own y range.\nimport os as _os\n\nREFERENCE = {\n    \"dgx-spark\": [(\"SMEM\", 33), (\"DSMEM\", 200), (\"L2\", 340), (\"GMEM\", 966)],   # GB10\n    \"isarco\": [(\"SMEM\", 29), (\"DSMEM\", 210), (\"L2\", 283), (\"GMEM\", 662)],      # H200 NVL\n}\nREFERENCE_COLORS = {\"SMEM\": \"#2ca02c\", \"DSMEM\": \"#1f77b4\", \"L2\": \"#ff7f0e\", \"GMEM\": \"#d62728\"}\n\n\ndef reference_lines(axis):\n    lo, hi = axis.get_ylim()\n    shown = [(name, cycles) for name, cycles in REFERENCE[_os.environ.get(\"MACHINE\", \"dgx-spark\")]\n             if lo < cycles < hi]\n    label_y = -1.0   # the labels are spread out so that close lines stay readable\n    for name, cycles in shown:\n        axis.axhline(cycles, color=REFERENCE_COLORS[name], linestyle=\"--\", linewidth=1.2,\n                     alpha=0.7, zorder=0)\n        label_y = max((cycles - lo) / (hi - lo), label_y + 0.05)   # height as a fraction of the axis\n        axis.text(1.0, label_y, f\" {name} {cycles}\", transform=axis.transAxes,\n                  ha=\"left\", va=\"center\", fontsize=11, color=REFERENCE_COLORS[name])\n\n\n_draw_panels = customize_matplotlib\n\n\ndef customize_matplotlib(fig, ax, config):\n    _draw_panels(fig, ax, config)\n    for axis in fig.axes:\n        reference_lines(axis)\n"
+            "showLegend": false,
+            "transformScript": "",
+            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+            "errorStyle": "bars",
+            "xLabel": "threads per block",
+            "yLabel": "cycles (median of the blocks; bars: min and max)",
+            "xScale": "log2",
+            "yMin": 0,
+            "errorYLow": "below",
+            "errorYHigh": "above",
+            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "yLines": [
+              {
+                "value": 33,
+                "color": "#2ca02c",
+                "width": 1.2,
+                "linestyle": "dash",
+                "label": "SMEM 33",
+                "label_position": "end",
+                "label_orientation": "horizontal"
+              },
+              {
+                "value": 200,
+                "color": "#1f77b4",
+                "width": 1.2,
+                "linestyle": "dash",
+                "label": "DSMEM 200",
+                "label_position": "end",
+                "label_orientation": "horizontal"
+              },
+              {
+                "value": 340,
+                "color": "#ff7f0e",
+                "width": 1.2,
+                "linestyle": "dash",
+                "label": "L2 340",
+                "label_position": "end",
+                "label_orientation": "horizontal"
+              }
+            ],
+            "legendPosition": "right"
           }
         ]
       }
@@ -40,34 +145,103 @@
     {
       "version": 3,
       "label": "cluster.sync() relaxed: mean of 1000 iterations after warmup",
-      "mode": "grid",
+      "mode": "facet",
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT cluster_size, block_size, median_cycles, min_cycles, max_cycles\nFROM fence\nWHERE piece = 'relaxed arrive + wait'",
+        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'relaxed arrive + wait'\nORDER BY cluster_size, block_size\n",
         "plotType": "line",
+        "chartTitle": "cluster.sync() relaxed",
         "x": "block_size",
         "y": [
           "median_cycles"
         ],
-        "transformScript": "# Nothing to do: one row per (cluster size, block size).\n",
-        "layoutScript": "# One fence: cycles against the threads per block, one panel per cluster size.\nimport matplotlib as mpl\nHOUSE = {\n    \"font.size\": 16, \"axes.titlesize\": 17, \"axes.labelsize\": 16,\n    \"xtick.labelsize\": 13, \"ytick.labelsize\": 13, \"figure.titlesize\": 18,\n    \"axes.spines.right\": False, \"axes.spines.top\": False,\n    \"lines.linewidth\": 2.2, \"lines.markersize\": 7,\n}\nTITLE = \"cluster.sync() relaxed: mean of 1000 iterations after warmup\"\nCOLOR = \"#1f77b4\"\n\n\ndef customize_matplotlib(fig, ax, config):\n    mpl.rcdefaults()\n    mpl.rcParams.update(HOUSE)\n    fig.clear()\n    fig.set_layout_engine(\"constrained\")\n    fig.set_size_inches(13, 6)\n    axes = fig.subplots(1, 2, sharey=True)\n    sizes = sorted(df[\"block_size\"].unique())\n    x = {s: i for i, s in enumerate(sizes)}   # equal steps: the sizes double\n    for axis, cluster_size in zip(axes, (1, 12)):\n        d = df[df[\"cluster_size\"] == cluster_size].sort_values(\"block_size\")\n        where = [x[s] for s in d[\"block_size\"]]\n        # The line is the median over the blocks; the bars are their min and max:\n        # in a cluster the blocks sit on different TPCs.\n        axis.errorbar(where, d[\"median_cycles\"],\n                      yerr=[d[\"median_cycles\"] - d[\"min_cycles\"], d[\"max_cycles\"] - d[\"median_cycles\"]],\n                      color=COLOR, marker=\"o\", capsize=4)\n        for i, top, value in zip(where, d[\"max_cycles\"], d[\"median_cycles\"]):\n            axis.annotate(f\"{value:.0f}\", (i, top), xytext=(0, 7), textcoords=\"offset points\",\n                          ha=\"center\", fontsize=12, color=\"0.25\")\n        axis.set_xticks(range(len(sizes)))\n        axis.set_xticklabels([str(int(s)) for s in sizes])\n        axis.set_xlabel(\"threads per block\")\n        axis.set_title(\"1 block\" if cluster_size == 1 else f\"cluster of {cluster_size} blocks\")\n        axis.grid(True, axis=\"y\", alpha=0.3)\n    axes[0].set_ylabel(\"cycles\")\n    axes[0].set_ylim(0, df[\"max_cycles\"].max() * 1.15)   # room for the labels\n    fig.suptitle(TITLE)\n\n# ---- reference latencies, added to every panel ----------------------------\n# The latency of one load from each memory level (random pointer chase, median\n# cycles), for the machine whose data this is ($MACHINE, as in parser.py).\n# Drawn only where they fall inside the panel's own y range.\nimport os as _os\n\nREFERENCE = {\n    \"dgx-spark\": [(\"SMEM\", 33), (\"DSMEM\", 200), (\"L2\", 340), (\"GMEM\", 966)],   # GB10\n    \"isarco\": [(\"SMEM\", 29), (\"DSMEM\", 210), (\"L2\", 283), (\"GMEM\", 662)],      # H200 NVL\n}\nREFERENCE_COLORS = {\"SMEM\": \"#2ca02c\", \"DSMEM\": \"#1f77b4\", \"L2\": \"#ff7f0e\", \"GMEM\": \"#d62728\"}\n\n\ndef reference_lines(axis):\n    lo, hi = axis.get_ylim()\n    shown = [(name, cycles) for name, cycles in REFERENCE[_os.environ.get(\"MACHINE\", \"dgx-spark\")]\n             if lo < cycles < hi]\n    label_y = -1.0   # the labels are spread out so that close lines stay readable\n    for name, cycles in shown:\n        axis.axhline(cycles, color=REFERENCE_COLORS[name], linestyle=\"--\", linewidth=1.2,\n                     alpha=0.7, zorder=0)\n        label_y = max((cycles - lo) / (hi - lo), label_y + 0.05)   # height as a fraction of the axis\n        axis.text(1.0, label_y, f\" {name} {cycles}\", transform=axis.transAxes,\n                  ha=\"left\", va=\"center\", fontsize=11, color=REFERENCE_COLORS[name])\n\n\n_draw_panels = customize_matplotlib\n\n\ndef customize_matplotlib(fig, ax, config):\n    _draw_panels(fig, ax, config)\n    for axis in fig.axes:\n        reference_lines(axis)\n"
+        "showLegend": false,
+        "transformScript": "",
+        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+        "errorStyle": "bars",
+        "xLabel": "threads per block",
+        "yLabel": "cycles (median of the blocks; bars: min and max)",
+        "xScale": "log2",
+        "yMin": 0,
+        "errorYLow": "below",
+        "errorYHigh": "above",
+        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "yLines": [
+          {
+            "value": 33,
+            "color": "#2ca02c",
+            "width": 1.2,
+            "linestyle": "dash",
+            "label": "SMEM 33",
+            "label_position": "end",
+            "label_orientation": "horizontal"
+          }
+        ],
+        "legendPosition": "right"
       },
       "grid": {
         "rows": 1,
         "cols": 1,
         "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "",
+        "showLegend": false,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "cluster_size"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "groupBy": [
+          "cluster_size"
+        ],
+        "figureWidth": 13,
+        "figureHeight": 5.2,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "cluster of {value}",
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT cluster_size, block_size, median_cycles, min_cycles, max_cycles\nFROM fence\nWHERE piece = 'relaxed arrive + wait'",
+            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'relaxed arrive + wait'\nORDER BY cluster_size, block_size\n",
             "plotType": "line",
+            "chartTitle": "cluster.sync() relaxed",
             "x": "block_size",
             "y": [
               "median_cycles"
             ],
-            "transformScript": "# Nothing to do: one row per (cluster size, block size).\n",
-            "layoutScript": "# One fence: cycles against the threads per block, one panel per cluster size.\nimport matplotlib as mpl\nHOUSE = {\n    \"font.size\": 16, \"axes.titlesize\": 17, \"axes.labelsize\": 16,\n    \"xtick.labelsize\": 13, \"ytick.labelsize\": 13, \"figure.titlesize\": 18,\n    \"axes.spines.right\": False, \"axes.spines.top\": False,\n    \"lines.linewidth\": 2.2, \"lines.markersize\": 7,\n}\nTITLE = \"cluster.sync() relaxed: mean of 1000 iterations after warmup\"\nCOLOR = \"#1f77b4\"\n\n\ndef customize_matplotlib(fig, ax, config):\n    mpl.rcdefaults()\n    mpl.rcParams.update(HOUSE)\n    fig.clear()\n    fig.set_layout_engine(\"constrained\")\n    fig.set_size_inches(13, 6)\n    axes = fig.subplots(1, 2, sharey=True)\n    sizes = sorted(df[\"block_size\"].unique())\n    x = {s: i for i, s in enumerate(sizes)}   # equal steps: the sizes double\n    for axis, cluster_size in zip(axes, (1, 12)):\n        d = df[df[\"cluster_size\"] == cluster_size].sort_values(\"block_size\")\n        where = [x[s] for s in d[\"block_size\"]]\n        # The line is the median over the blocks; the bars are their min and max:\n        # in a cluster the blocks sit on different TPCs.\n        axis.errorbar(where, d[\"median_cycles\"],\n                      yerr=[d[\"median_cycles\"] - d[\"min_cycles\"], d[\"max_cycles\"] - d[\"median_cycles\"]],\n                      color=COLOR, marker=\"o\", capsize=4)\n        for i, top, value in zip(where, d[\"max_cycles\"], d[\"median_cycles\"]):\n            axis.annotate(f\"{value:.0f}\", (i, top), xytext=(0, 7), textcoords=\"offset points\",\n                          ha=\"center\", fontsize=12, color=\"0.25\")\n        axis.set_xticks(range(len(sizes)))\n        axis.set_xticklabels([str(int(s)) for s in sizes])\n        axis.set_xlabel(\"threads per block\")\n        axis.set_title(\"1 block\" if cluster_size == 1 else f\"cluster of {cluster_size} blocks\")\n        axis.grid(True, axis=\"y\", alpha=0.3)\n    axes[0].set_ylabel(\"cycles\")\n    axes[0].set_ylim(0, df[\"max_cycles\"].max() * 1.15)   # room for the labels\n    fig.suptitle(TITLE)\n\n# ---- reference latencies, added to every panel ----------------------------\n# The latency of one load from each memory level (random pointer chase, median\n# cycles), for the machine whose data this is ($MACHINE, as in parser.py).\n# Drawn only where they fall inside the panel's own y range.\nimport os as _os\n\nREFERENCE = {\n    \"dgx-spark\": [(\"SMEM\", 33), (\"DSMEM\", 200), (\"L2\", 340), (\"GMEM\", 966)],   # GB10\n    \"isarco\": [(\"SMEM\", 29), (\"DSMEM\", 210), (\"L2\", 283), (\"GMEM\", 662)],      # H200 NVL\n}\nREFERENCE_COLORS = {\"SMEM\": \"#2ca02c\", \"DSMEM\": \"#1f77b4\", \"L2\": \"#ff7f0e\", \"GMEM\": \"#d62728\"}\n\n\ndef reference_lines(axis):\n    lo, hi = axis.get_ylim()\n    shown = [(name, cycles) for name, cycles in REFERENCE[_os.environ.get(\"MACHINE\", \"dgx-spark\")]\n             if lo < cycles < hi]\n    label_y = -1.0   # the labels are spread out so that close lines stay readable\n    for name, cycles in shown:\n        axis.axhline(cycles, color=REFERENCE_COLORS[name], linestyle=\"--\", linewidth=1.2,\n                     alpha=0.7, zorder=0)\n        label_y = max((cycles - lo) / (hi - lo), label_y + 0.05)   # height as a fraction of the axis\n        axis.text(1.0, label_y, f\" {name} {cycles}\", transform=axis.transAxes,\n                  ha=\"left\", va=\"center\", fontsize=11, color=REFERENCE_COLORS[name])\n\n\n_draw_panels = customize_matplotlib\n\n\ndef customize_matplotlib(fig, ax, config):\n    _draw_panels(fig, ax, config)\n    for axis in fig.axes:\n        reference_lines(axis)\n"
+            "showLegend": false,
+            "transformScript": "",
+            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+            "errorStyle": "bars",
+            "xLabel": "threads per block",
+            "yLabel": "cycles (median of the blocks; bars: min and max)",
+            "xScale": "log2",
+            "yMin": 0,
+            "errorYLow": "below",
+            "errorYHigh": "above",
+            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "yLines": [
+              {
+                "value": 33,
+                "color": "#2ca02c",
+                "width": 1.2,
+                "linestyle": "dash",
+                "label": "SMEM 33",
+                "label_position": "end",
+                "label_orientation": "horizontal"
+              }
+            ],
+            "legendPosition": "right"
           }
         ]
       }
@@ -75,34 +249,103 @@
     {
       "version": 3,
       "label": "fence.acq_rel.cta: mean of 1000 iterations after warmup",
-      "mode": "grid",
+      "mode": "facet",
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT cluster_size, block_size, median_cycles, min_cycles, max_cycles\nFROM fence\nWHERE piece = 'fence.acq_rel.cta'",
+        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acq_rel.cta'\nORDER BY cluster_size, block_size\n",
         "plotType": "line",
+        "chartTitle": "fence.acq_rel.cta",
         "x": "block_size",
         "y": [
           "median_cycles"
         ],
-        "transformScript": "# Nothing to do: one row per (cluster size, block size).\n",
-        "layoutScript": "# One fence: cycles against the threads per block, one panel per cluster size.\nimport matplotlib as mpl\nHOUSE = {\n    \"font.size\": 16, \"axes.titlesize\": 17, \"axes.labelsize\": 16,\n    \"xtick.labelsize\": 13, \"ytick.labelsize\": 13, \"figure.titlesize\": 18,\n    \"axes.spines.right\": False, \"axes.spines.top\": False,\n    \"lines.linewidth\": 2.2, \"lines.markersize\": 7,\n}\nTITLE = \"fence.acq_rel.cta: mean of 1000 iterations after warmup\"\nCOLOR = \"#1f77b4\"\n\n\ndef customize_matplotlib(fig, ax, config):\n    mpl.rcdefaults()\n    mpl.rcParams.update(HOUSE)\n    fig.clear()\n    fig.set_layout_engine(\"constrained\")\n    fig.set_size_inches(13, 6)\n    axes = fig.subplots(1, 2, sharey=True)\n    sizes = sorted(df[\"block_size\"].unique())\n    x = {s: i for i, s in enumerate(sizes)}   # equal steps: the sizes double\n    for axis, cluster_size in zip(axes, (1, 12)):\n        d = df[df[\"cluster_size\"] == cluster_size].sort_values(\"block_size\")\n        where = [x[s] for s in d[\"block_size\"]]\n        # The line is the median over the blocks; the bars are their min and max:\n        # in a cluster the blocks sit on different TPCs.\n        axis.errorbar(where, d[\"median_cycles\"],\n                      yerr=[d[\"median_cycles\"] - d[\"min_cycles\"], d[\"max_cycles\"] - d[\"median_cycles\"]],\n                      color=COLOR, marker=\"o\", capsize=4)\n        for i, top, value in zip(where, d[\"max_cycles\"], d[\"median_cycles\"]):\n            axis.annotate(f\"{value:.0f}\", (i, top), xytext=(0, 7), textcoords=\"offset points\",\n                          ha=\"center\", fontsize=12, color=\"0.25\")\n        axis.set_xticks(range(len(sizes)))\n        axis.set_xticklabels([str(int(s)) for s in sizes])\n        axis.set_xlabel(\"threads per block\")\n        axis.set_title(\"1 block\" if cluster_size == 1 else f\"cluster of {cluster_size} blocks\")\n        axis.grid(True, axis=\"y\", alpha=0.3)\n    axes[0].set_ylabel(\"cycles\")\n    axes[0].set_ylim(0, df[\"max_cycles\"].max() * 1.15)   # room for the labels\n    fig.suptitle(TITLE)\n\n# ---- reference latencies, added to every panel ----------------------------\n# The latency of one load from each memory level (random pointer chase, median\n# cycles), for the machine whose data this is ($MACHINE, as in parser.py).\n# Drawn only where they fall inside the panel's own y range.\nimport os as _os\n\nREFERENCE = {\n    \"dgx-spark\": [(\"SMEM\", 33), (\"DSMEM\", 200), (\"L2\", 340), (\"GMEM\", 966)],   # GB10\n    \"isarco\": [(\"SMEM\", 29), (\"DSMEM\", 210), (\"L2\", 283), (\"GMEM\", 662)],      # H200 NVL\n}\nREFERENCE_COLORS = {\"SMEM\": \"#2ca02c\", \"DSMEM\": \"#1f77b4\", \"L2\": \"#ff7f0e\", \"GMEM\": \"#d62728\"}\n\n\ndef reference_lines(axis):\n    lo, hi = axis.get_ylim()\n    shown = [(name, cycles) for name, cycles in REFERENCE[_os.environ.get(\"MACHINE\", \"dgx-spark\")]\n             if lo < cycles < hi]\n    label_y = -1.0   # the labels are spread out so that close lines stay readable\n    for name, cycles in shown:\n        axis.axhline(cycles, color=REFERENCE_COLORS[name], linestyle=\"--\", linewidth=1.2,\n                     alpha=0.7, zorder=0)\n        label_y = max((cycles - lo) / (hi - lo), label_y + 0.05)   # height as a fraction of the axis\n        axis.text(1.0, label_y, f\" {name} {cycles}\", transform=axis.transAxes,\n                  ha=\"left\", va=\"center\", fontsize=11, color=REFERENCE_COLORS[name])\n\n\n_draw_panels = customize_matplotlib\n\n\ndef customize_matplotlib(fig, ax, config):\n    _draw_panels(fig, ax, config)\n    for axis in fig.axes:\n        reference_lines(axis)\n"
+        "showLegend": false,
+        "transformScript": "",
+        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+        "errorStyle": "bars",
+        "xLabel": "threads per block",
+        "yLabel": "cycles (median of the blocks; bars: min and max)",
+        "xScale": "log2",
+        "yMin": 0,
+        "errorYLow": "below",
+        "errorYHigh": "above",
+        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "yLines": [
+          {
+            "value": 33,
+            "color": "#2ca02c",
+            "width": 1.2,
+            "linestyle": "dash",
+            "label": "SMEM 33",
+            "label_position": "end",
+            "label_orientation": "horizontal"
+          }
+        ],
+        "legendPosition": "right"
       },
       "grid": {
         "rows": 1,
         "cols": 1,
         "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "",
+        "showLegend": false,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "cluster_size"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "groupBy": [
+          "cluster_size"
+        ],
+        "figureWidth": 13,
+        "figureHeight": 5.2,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "cluster of {value}",
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT cluster_size, block_size, median_cycles, min_cycles, max_cycles\nFROM fence\nWHERE piece = 'fence.acq_rel.cta'",
+            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acq_rel.cta'\nORDER BY cluster_size, block_size\n",
             "plotType": "line",
+            "chartTitle": "fence.acq_rel.cta",
             "x": "block_size",
             "y": [
               "median_cycles"
             ],
-            "transformScript": "# Nothing to do: one row per (cluster size, block size).\n",
-            "layoutScript": "# One fence: cycles against the threads per block, one panel per cluster size.\nimport matplotlib as mpl\nHOUSE = {\n    \"font.size\": 16, \"axes.titlesize\": 17, \"axes.labelsize\": 16,\n    \"xtick.labelsize\": 13, \"ytick.labelsize\": 13, \"figure.titlesize\": 18,\n    \"axes.spines.right\": False, \"axes.spines.top\": False,\n    \"lines.linewidth\": 2.2, \"lines.markersize\": 7,\n}\nTITLE = \"fence.acq_rel.cta: mean of 1000 iterations after warmup\"\nCOLOR = \"#1f77b4\"\n\n\ndef customize_matplotlib(fig, ax, config):\n    mpl.rcdefaults()\n    mpl.rcParams.update(HOUSE)\n    fig.clear()\n    fig.set_layout_engine(\"constrained\")\n    fig.set_size_inches(13, 6)\n    axes = fig.subplots(1, 2, sharey=True)\n    sizes = sorted(df[\"block_size\"].unique())\n    x = {s: i for i, s in enumerate(sizes)}   # equal steps: the sizes double\n    for axis, cluster_size in zip(axes, (1, 12)):\n        d = df[df[\"cluster_size\"] == cluster_size].sort_values(\"block_size\")\n        where = [x[s] for s in d[\"block_size\"]]\n        # The line is the median over the blocks; the bars are their min and max:\n        # in a cluster the blocks sit on different TPCs.\n        axis.errorbar(where, d[\"median_cycles\"],\n                      yerr=[d[\"median_cycles\"] - d[\"min_cycles\"], d[\"max_cycles\"] - d[\"median_cycles\"]],\n                      color=COLOR, marker=\"o\", capsize=4)\n        for i, top, value in zip(where, d[\"max_cycles\"], d[\"median_cycles\"]):\n            axis.annotate(f\"{value:.0f}\", (i, top), xytext=(0, 7), textcoords=\"offset points\",\n                          ha=\"center\", fontsize=12, color=\"0.25\")\n        axis.set_xticks(range(len(sizes)))\n        axis.set_xticklabels([str(int(s)) for s in sizes])\n        axis.set_xlabel(\"threads per block\")\n        axis.set_title(\"1 block\" if cluster_size == 1 else f\"cluster of {cluster_size} blocks\")\n        axis.grid(True, axis=\"y\", alpha=0.3)\n    axes[0].set_ylabel(\"cycles\")\n    axes[0].set_ylim(0, df[\"max_cycles\"].max() * 1.15)   # room for the labels\n    fig.suptitle(TITLE)\n\n# ---- reference latencies, added to every panel ----------------------------\n# The latency of one load from each memory level (random pointer chase, median\n# cycles), for the machine whose data this is ($MACHINE, as in parser.py).\n# Drawn only where they fall inside the panel's own y range.\nimport os as _os\n\nREFERENCE = {\n    \"dgx-spark\": [(\"SMEM\", 33), (\"DSMEM\", 200), (\"L2\", 340), (\"GMEM\", 966)],   # GB10\n    \"isarco\": [(\"SMEM\", 29), (\"DSMEM\", 210), (\"L2\", 283), (\"GMEM\", 662)],      # H200 NVL\n}\nREFERENCE_COLORS = {\"SMEM\": \"#2ca02c\", \"DSMEM\": \"#1f77b4\", \"L2\": \"#ff7f0e\", \"GMEM\": \"#d62728\"}\n\n\ndef reference_lines(axis):\n    lo, hi = axis.get_ylim()\n    shown = [(name, cycles) for name, cycles in REFERENCE[_os.environ.get(\"MACHINE\", \"dgx-spark\")]\n             if lo < cycles < hi]\n    label_y = -1.0   # the labels are spread out so that close lines stay readable\n    for name, cycles in shown:\n        axis.axhline(cycles, color=REFERENCE_COLORS[name], linestyle=\"--\", linewidth=1.2,\n                     alpha=0.7, zorder=0)\n        label_y = max((cycles - lo) / (hi - lo), label_y + 0.05)   # height as a fraction of the axis\n        axis.text(1.0, label_y, f\" {name} {cycles}\", transform=axis.transAxes,\n                  ha=\"left\", va=\"center\", fontsize=11, color=REFERENCE_COLORS[name])\n\n\n_draw_panels = customize_matplotlib\n\n\ndef customize_matplotlib(fig, ax, config):\n    _draw_panels(fig, ax, config)\n    for axis in fig.axes:\n        reference_lines(axis)\n"
+            "showLegend": false,
+            "transformScript": "",
+            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+            "errorStyle": "bars",
+            "xLabel": "threads per block",
+            "yLabel": "cycles (median of the blocks; bars: min and max)",
+            "xScale": "log2",
+            "yMin": 0,
+            "errorYLow": "below",
+            "errorYHigh": "above",
+            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "yLines": [
+              {
+                "value": 33,
+                "color": "#2ca02c",
+                "width": 1.2,
+                "linestyle": "dash",
+                "label": "SMEM 33",
+                "label_position": "end",
+                "label_orientation": "horizontal"
+              }
+            ],
+            "legendPosition": "right"
           }
         ]
       }
@@ -110,34 +353,121 @@
     {
       "version": 3,
       "label": "fence.acq_rel.cluster: mean of 1000 iterations after warmup",
-      "mode": "grid",
+      "mode": "facet",
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT cluster_size, block_size, median_cycles, min_cycles, max_cycles\nFROM fence\nWHERE piece = 'fence.acq_rel.cluster'",
+        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acq_rel.cluster'\nORDER BY cluster_size, block_size\n",
         "plotType": "line",
+        "chartTitle": "fence.acq_rel.cluster",
         "x": "block_size",
         "y": [
           "median_cycles"
         ],
-        "transformScript": "# Nothing to do: one row per (cluster size, block size).\n",
-        "layoutScript": "# One fence: cycles against the threads per block, one panel per cluster size.\nimport matplotlib as mpl\nHOUSE = {\n    \"font.size\": 16, \"axes.titlesize\": 17, \"axes.labelsize\": 16,\n    \"xtick.labelsize\": 13, \"ytick.labelsize\": 13, \"figure.titlesize\": 18,\n    \"axes.spines.right\": False, \"axes.spines.top\": False,\n    \"lines.linewidth\": 2.2, \"lines.markersize\": 7,\n}\nTITLE = \"fence.acq_rel.cluster: mean of 1000 iterations after warmup\"\nCOLOR = \"#1f77b4\"\n\n\ndef customize_matplotlib(fig, ax, config):\n    mpl.rcdefaults()\n    mpl.rcParams.update(HOUSE)\n    fig.clear()\n    fig.set_layout_engine(\"constrained\")\n    fig.set_size_inches(13, 6)\n    axes = fig.subplots(1, 2, sharey=True)\n    sizes = sorted(df[\"block_size\"].unique())\n    x = {s: i for i, s in enumerate(sizes)}   # equal steps: the sizes double\n    for axis, cluster_size in zip(axes, (1, 12)):\n        d = df[df[\"cluster_size\"] == cluster_size].sort_values(\"block_size\")\n        where = [x[s] for s in d[\"block_size\"]]\n        # The line is the median over the blocks; the bars are their min and max:\n        # in a cluster the blocks sit on different TPCs.\n        axis.errorbar(where, d[\"median_cycles\"],\n                      yerr=[d[\"median_cycles\"] - d[\"min_cycles\"], d[\"max_cycles\"] - d[\"median_cycles\"]],\n                      color=COLOR, marker=\"o\", capsize=4)\n        for i, top, value in zip(where, d[\"max_cycles\"], d[\"median_cycles\"]):\n            axis.annotate(f\"{value:.0f}\", (i, top), xytext=(0, 7), textcoords=\"offset points\",\n                          ha=\"center\", fontsize=12, color=\"0.25\")\n        axis.set_xticks(range(len(sizes)))\n        axis.set_xticklabels([str(int(s)) for s in sizes])\n        axis.set_xlabel(\"threads per block\")\n        axis.set_title(\"1 block\" if cluster_size == 1 else f\"cluster of {cluster_size} blocks\")\n        axis.grid(True, axis=\"y\", alpha=0.3)\n    axes[0].set_ylabel(\"cycles\")\n    axes[0].set_ylim(0, df[\"max_cycles\"].max() * 1.15)   # room for the labels\n    fig.suptitle(TITLE)\n\n# ---- reference latencies, added to every panel ----------------------------\n# The latency of one load from each memory level (random pointer chase, median\n# cycles), for the machine whose data this is ($MACHINE, as in parser.py).\n# Drawn only where they fall inside the panel's own y range.\nimport os as _os\n\nREFERENCE = {\n    \"dgx-spark\": [(\"SMEM\", 33), (\"DSMEM\", 200), (\"L2\", 340), (\"GMEM\", 966)],   # GB10\n    \"isarco\": [(\"SMEM\", 29), (\"DSMEM\", 210), (\"L2\", 283), (\"GMEM\", 662)],      # H200 NVL\n}\nREFERENCE_COLORS = {\"SMEM\": \"#2ca02c\", \"DSMEM\": \"#1f77b4\", \"L2\": \"#ff7f0e\", \"GMEM\": \"#d62728\"}\n\n\ndef reference_lines(axis):\n    lo, hi = axis.get_ylim()\n    shown = [(name, cycles) for name, cycles in REFERENCE[_os.environ.get(\"MACHINE\", \"dgx-spark\")]\n             if lo < cycles < hi]\n    label_y = -1.0   # the labels are spread out so that close lines stay readable\n    for name, cycles in shown:\n        axis.axhline(cycles, color=REFERENCE_COLORS[name], linestyle=\"--\", linewidth=1.2,\n                     alpha=0.7, zorder=0)\n        label_y = max((cycles - lo) / (hi - lo), label_y + 0.05)   # height as a fraction of the axis\n        axis.text(1.0, label_y, f\" {name} {cycles}\", transform=axis.transAxes,\n                  ha=\"left\", va=\"center\", fontsize=11, color=REFERENCE_COLORS[name])\n\n\n_draw_panels = customize_matplotlib\n\n\ndef customize_matplotlib(fig, ax, config):\n    _draw_panels(fig, ax, config)\n    for axis in fig.axes:\n        reference_lines(axis)\n"
+        "showLegend": false,
+        "transformScript": "",
+        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+        "errorStyle": "bars",
+        "xLabel": "threads per block",
+        "yLabel": "cycles (median of the blocks; bars: min and max)",
+        "xScale": "log2",
+        "yMin": 0,
+        "errorYLow": "below",
+        "errorYHigh": "above",
+        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "yLines": [
+          {
+            "value": 33,
+            "color": "#2ca02c",
+            "width": 1.2,
+            "linestyle": "dash",
+            "label": "SMEM 33",
+            "label_position": "end",
+            "label_orientation": "horizontal"
+          },
+          {
+            "value": 200,
+            "color": "#1f77b4",
+            "width": 1.2,
+            "linestyle": "dash",
+            "label": "DSMEM 200",
+            "label_position": "end",
+            "label_orientation": "horizontal"
+          }
+        ],
+        "legendPosition": "right"
       },
       "grid": {
         "rows": 1,
         "cols": 1,
         "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "",
+        "showLegend": false,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "cluster_size"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "groupBy": [
+          "cluster_size"
+        ],
+        "figureWidth": 13,
+        "figureHeight": 5.2,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "cluster of {value}",
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT cluster_size, block_size, median_cycles, min_cycles, max_cycles\nFROM fence\nWHERE piece = 'fence.acq_rel.cluster'",
+            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acq_rel.cluster'\nORDER BY cluster_size, block_size\n",
             "plotType": "line",
+            "chartTitle": "fence.acq_rel.cluster",
             "x": "block_size",
             "y": [
               "median_cycles"
             ],
-            "transformScript": "# Nothing to do: one row per (cluster size, block size).\n",
-            "layoutScript": "# One fence: cycles against the threads per block, one panel per cluster size.\nimport matplotlib as mpl\nHOUSE = {\n    \"font.size\": 16, \"axes.titlesize\": 17, \"axes.labelsize\": 16,\n    \"xtick.labelsize\": 13, \"ytick.labelsize\": 13, \"figure.titlesize\": 18,\n    \"axes.spines.right\": False, \"axes.spines.top\": False,\n    \"lines.linewidth\": 2.2, \"lines.markersize\": 7,\n}\nTITLE = \"fence.acq_rel.cluster: mean of 1000 iterations after warmup\"\nCOLOR = \"#1f77b4\"\n\n\ndef customize_matplotlib(fig, ax, config):\n    mpl.rcdefaults()\n    mpl.rcParams.update(HOUSE)\n    fig.clear()\n    fig.set_layout_engine(\"constrained\")\n    fig.set_size_inches(13, 6)\n    axes = fig.subplots(1, 2, sharey=True)\n    sizes = sorted(df[\"block_size\"].unique())\n    x = {s: i for i, s in enumerate(sizes)}   # equal steps: the sizes double\n    for axis, cluster_size in zip(axes, (1, 12)):\n        d = df[df[\"cluster_size\"] == cluster_size].sort_values(\"block_size\")\n        where = [x[s] for s in d[\"block_size\"]]\n        # The line is the median over the blocks; the bars are their min and max:\n        # in a cluster the blocks sit on different TPCs.\n        axis.errorbar(where, d[\"median_cycles\"],\n                      yerr=[d[\"median_cycles\"] - d[\"min_cycles\"], d[\"max_cycles\"] - d[\"median_cycles\"]],\n                      color=COLOR, marker=\"o\", capsize=4)\n        for i, top, value in zip(where, d[\"max_cycles\"], d[\"median_cycles\"]):\n            axis.annotate(f\"{value:.0f}\", (i, top), xytext=(0, 7), textcoords=\"offset points\",\n                          ha=\"center\", fontsize=12, color=\"0.25\")\n        axis.set_xticks(range(len(sizes)))\n        axis.set_xticklabels([str(int(s)) for s in sizes])\n        axis.set_xlabel(\"threads per block\")\n        axis.set_title(\"1 block\" if cluster_size == 1 else f\"cluster of {cluster_size} blocks\")\n        axis.grid(True, axis=\"y\", alpha=0.3)\n    axes[0].set_ylabel(\"cycles\")\n    axes[0].set_ylim(0, df[\"max_cycles\"].max() * 1.15)   # room for the labels\n    fig.suptitle(TITLE)\n\n# ---- reference latencies, added to every panel ----------------------------\n# The latency of one load from each memory level (random pointer chase, median\n# cycles), for the machine whose data this is ($MACHINE, as in parser.py).\n# Drawn only where they fall inside the panel's own y range.\nimport os as _os\n\nREFERENCE = {\n    \"dgx-spark\": [(\"SMEM\", 33), (\"DSMEM\", 200), (\"L2\", 340), (\"GMEM\", 966)],   # GB10\n    \"isarco\": [(\"SMEM\", 29), (\"DSMEM\", 210), (\"L2\", 283), (\"GMEM\", 662)],      # H200 NVL\n}\nREFERENCE_COLORS = {\"SMEM\": \"#2ca02c\", \"DSMEM\": \"#1f77b4\", \"L2\": \"#ff7f0e\", \"GMEM\": \"#d62728\"}\n\n\ndef reference_lines(axis):\n    lo, hi = axis.get_ylim()\n    shown = [(name, cycles) for name, cycles in REFERENCE[_os.environ.get(\"MACHINE\", \"dgx-spark\")]\n             if lo < cycles < hi]\n    label_y = -1.0   # the labels are spread out so that close lines stay readable\n    for name, cycles in shown:\n        axis.axhline(cycles, color=REFERENCE_COLORS[name], linestyle=\"--\", linewidth=1.2,\n                     alpha=0.7, zorder=0)\n        label_y = max((cycles - lo) / (hi - lo), label_y + 0.05)   # height as a fraction of the axis\n        axis.text(1.0, label_y, f\" {name} {cycles}\", transform=axis.transAxes,\n                  ha=\"left\", va=\"center\", fontsize=11, color=REFERENCE_COLORS[name])\n\n\n_draw_panels = customize_matplotlib\n\n\ndef customize_matplotlib(fig, ax, config):\n    _draw_panels(fig, ax, config)\n    for axis in fig.axes:\n        reference_lines(axis)\n"
+            "showLegend": false,
+            "transformScript": "",
+            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+            "errorStyle": "bars",
+            "xLabel": "threads per block",
+            "yLabel": "cycles (median of the blocks; bars: min and max)",
+            "xScale": "log2",
+            "yMin": 0,
+            "errorYLow": "below",
+            "errorYHigh": "above",
+            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "yLines": [
+              {
+                "value": 33,
+                "color": "#2ca02c",
+                "width": 1.2,
+                "linestyle": "dash",
+                "label": "SMEM 33",
+                "label_position": "end",
+                "label_orientation": "horizontal"
+              },
+              {
+                "value": 200,
+                "color": "#1f77b4",
+                "width": 1.2,
+                "linestyle": "dash",
+                "label": "DSMEM 200",
+                "label_position": "end",
+                "label_orientation": "horizontal"
+              }
+            ],
+            "legendPosition": "right"
           }
         ]
       }
@@ -145,34 +475,121 @@
     {
       "version": 3,
       "label": "fence.acq_rel.gpu: mean of 1000 iterations after warmup",
-      "mode": "grid",
+      "mode": "facet",
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT cluster_size, block_size, median_cycles, min_cycles, max_cycles\nFROM fence\nWHERE piece = 'fence.acq_rel.gpu'",
+        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acq_rel.gpu'\nORDER BY cluster_size, block_size\n",
         "plotType": "line",
+        "chartTitle": "fence.acq_rel.gpu",
         "x": "block_size",
         "y": [
           "median_cycles"
         ],
-        "transformScript": "# Nothing to do: one row per (cluster size, block size).\n",
-        "layoutScript": "# One fence: cycles against the threads per block, one panel per cluster size.\nimport matplotlib as mpl\nHOUSE = {\n    \"font.size\": 16, \"axes.titlesize\": 17, \"axes.labelsize\": 16,\n    \"xtick.labelsize\": 13, \"ytick.labelsize\": 13, \"figure.titlesize\": 18,\n    \"axes.spines.right\": False, \"axes.spines.top\": False,\n    \"lines.linewidth\": 2.2, \"lines.markersize\": 7,\n}\nTITLE = \"fence.acq_rel.gpu: mean of 1000 iterations after warmup\"\nCOLOR = \"#1f77b4\"\n\n\ndef customize_matplotlib(fig, ax, config):\n    mpl.rcdefaults()\n    mpl.rcParams.update(HOUSE)\n    fig.clear()\n    fig.set_layout_engine(\"constrained\")\n    fig.set_size_inches(13, 6)\n    axes = fig.subplots(1, 2, sharey=True)\n    sizes = sorted(df[\"block_size\"].unique())\n    x = {s: i for i, s in enumerate(sizes)}   # equal steps: the sizes double\n    for axis, cluster_size in zip(axes, (1, 12)):\n        d = df[df[\"cluster_size\"] == cluster_size].sort_values(\"block_size\")\n        where = [x[s] for s in d[\"block_size\"]]\n        # The line is the median over the blocks; the bars are their min and max:\n        # in a cluster the blocks sit on different TPCs.\n        axis.errorbar(where, d[\"median_cycles\"],\n                      yerr=[d[\"median_cycles\"] - d[\"min_cycles\"], d[\"max_cycles\"] - d[\"median_cycles\"]],\n                      color=COLOR, marker=\"o\", capsize=4)\n        for i, top, value in zip(where, d[\"max_cycles\"], d[\"median_cycles\"]):\n            axis.annotate(f\"{value:.0f}\", (i, top), xytext=(0, 7), textcoords=\"offset points\",\n                          ha=\"center\", fontsize=12, color=\"0.25\")\n        axis.set_xticks(range(len(sizes)))\n        axis.set_xticklabels([str(int(s)) for s in sizes])\n        axis.set_xlabel(\"threads per block\")\n        axis.set_title(\"1 block\" if cluster_size == 1 else f\"cluster of {cluster_size} blocks\")\n        axis.grid(True, axis=\"y\", alpha=0.3)\n    axes[0].set_ylabel(\"cycles\")\n    axes[0].set_ylim(0, df[\"max_cycles\"].max() * 1.15)   # room for the labels\n    fig.suptitle(TITLE)\n\n# ---- reference latencies, added to every panel ----------------------------\n# The latency of one load from each memory level (random pointer chase, median\n# cycles), for the machine whose data this is ($MACHINE, as in parser.py).\n# Drawn only where they fall inside the panel's own y range.\nimport os as _os\n\nREFERENCE = {\n    \"dgx-spark\": [(\"SMEM\", 33), (\"DSMEM\", 200), (\"L2\", 340), (\"GMEM\", 966)],   # GB10\n    \"isarco\": [(\"SMEM\", 29), (\"DSMEM\", 210), (\"L2\", 283), (\"GMEM\", 662)],      # H200 NVL\n}\nREFERENCE_COLORS = {\"SMEM\": \"#2ca02c\", \"DSMEM\": \"#1f77b4\", \"L2\": \"#ff7f0e\", \"GMEM\": \"#d62728\"}\n\n\ndef reference_lines(axis):\n    lo, hi = axis.get_ylim()\n    shown = [(name, cycles) for name, cycles in REFERENCE[_os.environ.get(\"MACHINE\", \"dgx-spark\")]\n             if lo < cycles < hi]\n    label_y = -1.0   # the labels are spread out so that close lines stay readable\n    for name, cycles in shown:\n        axis.axhline(cycles, color=REFERENCE_COLORS[name], linestyle=\"--\", linewidth=1.2,\n                     alpha=0.7, zorder=0)\n        label_y = max((cycles - lo) / (hi - lo), label_y + 0.05)   # height as a fraction of the axis\n        axis.text(1.0, label_y, f\" {name} {cycles}\", transform=axis.transAxes,\n                  ha=\"left\", va=\"center\", fontsize=11, color=REFERENCE_COLORS[name])\n\n\n_draw_panels = customize_matplotlib\n\n\ndef customize_matplotlib(fig, ax, config):\n    _draw_panels(fig, ax, config)\n    for axis in fig.axes:\n        reference_lines(axis)\n"
+        "showLegend": false,
+        "transformScript": "",
+        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+        "errorStyle": "bars",
+        "xLabel": "threads per block",
+        "yLabel": "cycles (median of the blocks; bars: min and max)",
+        "xScale": "log2",
+        "yMin": 0,
+        "errorYLow": "below",
+        "errorYHigh": "above",
+        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "yLines": [
+          {
+            "value": 33,
+            "color": "#2ca02c",
+            "width": 1.2,
+            "linestyle": "dash",
+            "label": "SMEM 33",
+            "label_position": "end",
+            "label_orientation": "horizontal"
+          },
+          {
+            "value": 200,
+            "color": "#1f77b4",
+            "width": 1.2,
+            "linestyle": "dash",
+            "label": "DSMEM 200",
+            "label_position": "end",
+            "label_orientation": "horizontal"
+          }
+        ],
+        "legendPosition": "right"
       },
       "grid": {
         "rows": 1,
         "cols": 1,
         "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "",
+        "showLegend": false,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "cluster_size"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "groupBy": [
+          "cluster_size"
+        ],
+        "figureWidth": 13,
+        "figureHeight": 5.2,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "cluster of {value}",
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT cluster_size, block_size, median_cycles, min_cycles, max_cycles\nFROM fence\nWHERE piece = 'fence.acq_rel.gpu'",
+            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acq_rel.gpu'\nORDER BY cluster_size, block_size\n",
             "plotType": "line",
+            "chartTitle": "fence.acq_rel.gpu",
             "x": "block_size",
             "y": [
               "median_cycles"
             ],
-            "transformScript": "# Nothing to do: one row per (cluster size, block size).\n",
-            "layoutScript": "# One fence: cycles against the threads per block, one panel per cluster size.\nimport matplotlib as mpl\nHOUSE = {\n    \"font.size\": 16, \"axes.titlesize\": 17, \"axes.labelsize\": 16,\n    \"xtick.labelsize\": 13, \"ytick.labelsize\": 13, \"figure.titlesize\": 18,\n    \"axes.spines.right\": False, \"axes.spines.top\": False,\n    \"lines.linewidth\": 2.2, \"lines.markersize\": 7,\n}\nTITLE = \"fence.acq_rel.gpu: mean of 1000 iterations after warmup\"\nCOLOR = \"#1f77b4\"\n\n\ndef customize_matplotlib(fig, ax, config):\n    mpl.rcdefaults()\n    mpl.rcParams.update(HOUSE)\n    fig.clear()\n    fig.set_layout_engine(\"constrained\")\n    fig.set_size_inches(13, 6)\n    axes = fig.subplots(1, 2, sharey=True)\n    sizes = sorted(df[\"block_size\"].unique())\n    x = {s: i for i, s in enumerate(sizes)}   # equal steps: the sizes double\n    for axis, cluster_size in zip(axes, (1, 12)):\n        d = df[df[\"cluster_size\"] == cluster_size].sort_values(\"block_size\")\n        where = [x[s] for s in d[\"block_size\"]]\n        # The line is the median over the blocks; the bars are their min and max:\n        # in a cluster the blocks sit on different TPCs.\n        axis.errorbar(where, d[\"median_cycles\"],\n                      yerr=[d[\"median_cycles\"] - d[\"min_cycles\"], d[\"max_cycles\"] - d[\"median_cycles\"]],\n                      color=COLOR, marker=\"o\", capsize=4)\n        for i, top, value in zip(where, d[\"max_cycles\"], d[\"median_cycles\"]):\n            axis.annotate(f\"{value:.0f}\", (i, top), xytext=(0, 7), textcoords=\"offset points\",\n                          ha=\"center\", fontsize=12, color=\"0.25\")\n        axis.set_xticks(range(len(sizes)))\n        axis.set_xticklabels([str(int(s)) for s in sizes])\n        axis.set_xlabel(\"threads per block\")\n        axis.set_title(\"1 block\" if cluster_size == 1 else f\"cluster of {cluster_size} blocks\")\n        axis.grid(True, axis=\"y\", alpha=0.3)\n    axes[0].set_ylabel(\"cycles\")\n    axes[0].set_ylim(0, df[\"max_cycles\"].max() * 1.15)   # room for the labels\n    fig.suptitle(TITLE)\n\n# ---- reference latencies, added to every panel ----------------------------\n# The latency of one load from each memory level (random pointer chase, median\n# cycles), for the machine whose data this is ($MACHINE, as in parser.py).\n# Drawn only where they fall inside the panel's own y range.\nimport os as _os\n\nREFERENCE = {\n    \"dgx-spark\": [(\"SMEM\", 33), (\"DSMEM\", 200), (\"L2\", 340), (\"GMEM\", 966)],   # GB10\n    \"isarco\": [(\"SMEM\", 29), (\"DSMEM\", 210), (\"L2\", 283), (\"GMEM\", 662)],      # H200 NVL\n}\nREFERENCE_COLORS = {\"SMEM\": \"#2ca02c\", \"DSMEM\": \"#1f77b4\", \"L2\": \"#ff7f0e\", \"GMEM\": \"#d62728\"}\n\n\ndef reference_lines(axis):\n    lo, hi = axis.get_ylim()\n    shown = [(name, cycles) for name, cycles in REFERENCE[_os.environ.get(\"MACHINE\", \"dgx-spark\")]\n             if lo < cycles < hi]\n    label_y = -1.0   # the labels are spread out so that close lines stay readable\n    for name, cycles in shown:\n        axis.axhline(cycles, color=REFERENCE_COLORS[name], linestyle=\"--\", linewidth=1.2,\n                     alpha=0.7, zorder=0)\n        label_y = max((cycles - lo) / (hi - lo), label_y + 0.05)   # height as a fraction of the axis\n        axis.text(1.0, label_y, f\" {name} {cycles}\", transform=axis.transAxes,\n                  ha=\"left\", va=\"center\", fontsize=11, color=REFERENCE_COLORS[name])\n\n\n_draw_panels = customize_matplotlib\n\n\ndef customize_matplotlib(fig, ax, config):\n    _draw_panels(fig, ax, config)\n    for axis in fig.axes:\n        reference_lines(axis)\n"
+            "showLegend": false,
+            "transformScript": "",
+            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+            "errorStyle": "bars",
+            "xLabel": "threads per block",
+            "yLabel": "cycles (median of the blocks; bars: min and max)",
+            "xScale": "log2",
+            "yMin": 0,
+            "errorYLow": "below",
+            "errorYHigh": "above",
+            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "yLines": [
+              {
+                "value": 33,
+                "color": "#2ca02c",
+                "width": 1.2,
+                "linestyle": "dash",
+                "label": "SMEM 33",
+                "label_position": "end",
+                "label_orientation": "horizontal"
+              },
+              {
+                "value": 200,
+                "color": "#1f77b4",
+                "width": 1.2,
+                "linestyle": "dash",
+                "label": "DSMEM 200",
+                "label_position": "end",
+                "label_orientation": "horizontal"
+              }
+            ],
+            "legendPosition": "right"
           }
         ]
       }
@@ -180,34 +597,121 @@
     {
       "version": 3,
       "label": "fence.release.cluster: mean of 1000 iterations after warmup",
-      "mode": "grid",
+      "mode": "facet",
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT cluster_size, block_size, median_cycles, min_cycles, max_cycles\nFROM fence\nWHERE piece = 'fence.release.cluster'",
+        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.release.cluster'\nORDER BY cluster_size, block_size\n",
         "plotType": "line",
+        "chartTitle": "fence.release.cluster",
         "x": "block_size",
         "y": [
           "median_cycles"
         ],
-        "transformScript": "# Nothing to do: one row per (cluster size, block size).\n",
-        "layoutScript": "# One fence: cycles against the threads per block, one panel per cluster size.\nimport matplotlib as mpl\nHOUSE = {\n    \"font.size\": 16, \"axes.titlesize\": 17, \"axes.labelsize\": 16,\n    \"xtick.labelsize\": 13, \"ytick.labelsize\": 13, \"figure.titlesize\": 18,\n    \"axes.spines.right\": False, \"axes.spines.top\": False,\n    \"lines.linewidth\": 2.2, \"lines.markersize\": 7,\n}\nTITLE = \"fence.release.cluster: mean of 1000 iterations after warmup\"\nCOLOR = \"#1f77b4\"\n\n\ndef customize_matplotlib(fig, ax, config):\n    mpl.rcdefaults()\n    mpl.rcParams.update(HOUSE)\n    fig.clear()\n    fig.set_layout_engine(\"constrained\")\n    fig.set_size_inches(13, 6)\n    axes = fig.subplots(1, 2, sharey=True)\n    sizes = sorted(df[\"block_size\"].unique())\n    x = {s: i for i, s in enumerate(sizes)}   # equal steps: the sizes double\n    for axis, cluster_size in zip(axes, (1, 12)):\n        d = df[df[\"cluster_size\"] == cluster_size].sort_values(\"block_size\")\n        where = [x[s] for s in d[\"block_size\"]]\n        # The line is the median over the blocks; the bars are their min and max:\n        # in a cluster the blocks sit on different TPCs.\n        axis.errorbar(where, d[\"median_cycles\"],\n                      yerr=[d[\"median_cycles\"] - d[\"min_cycles\"], d[\"max_cycles\"] - d[\"median_cycles\"]],\n                      color=COLOR, marker=\"o\", capsize=4)\n        for i, top, value in zip(where, d[\"max_cycles\"], d[\"median_cycles\"]):\n            axis.annotate(f\"{value:.0f}\", (i, top), xytext=(0, 7), textcoords=\"offset points\",\n                          ha=\"center\", fontsize=12, color=\"0.25\")\n        axis.set_xticks(range(len(sizes)))\n        axis.set_xticklabels([str(int(s)) for s in sizes])\n        axis.set_xlabel(\"threads per block\")\n        axis.set_title(\"1 block\" if cluster_size == 1 else f\"cluster of {cluster_size} blocks\")\n        axis.grid(True, axis=\"y\", alpha=0.3)\n    axes[0].set_ylabel(\"cycles\")\n    axes[0].set_ylim(0, df[\"max_cycles\"].max() * 1.15)   # room for the labels\n    fig.suptitle(TITLE)\n\n# ---- reference latencies, added to every panel ----------------------------\n# The latency of one load from each memory level (random pointer chase, median\n# cycles), for the machine whose data this is ($MACHINE, as in parser.py).\n# Drawn only where they fall inside the panel's own y range.\nimport os as _os\n\nREFERENCE = {\n    \"dgx-spark\": [(\"SMEM\", 33), (\"DSMEM\", 200), (\"L2\", 340), (\"GMEM\", 966)],   # GB10\n    \"isarco\": [(\"SMEM\", 29), (\"DSMEM\", 210), (\"L2\", 283), (\"GMEM\", 662)],      # H200 NVL\n}\nREFERENCE_COLORS = {\"SMEM\": \"#2ca02c\", \"DSMEM\": \"#1f77b4\", \"L2\": \"#ff7f0e\", \"GMEM\": \"#d62728\"}\n\n\ndef reference_lines(axis):\n    lo, hi = axis.get_ylim()\n    shown = [(name, cycles) for name, cycles in REFERENCE[_os.environ.get(\"MACHINE\", \"dgx-spark\")]\n             if lo < cycles < hi]\n    label_y = -1.0   # the labels are spread out so that close lines stay readable\n    for name, cycles in shown:\n        axis.axhline(cycles, color=REFERENCE_COLORS[name], linestyle=\"--\", linewidth=1.2,\n                     alpha=0.7, zorder=0)\n        label_y = max((cycles - lo) / (hi - lo), label_y + 0.05)   # height as a fraction of the axis\n        axis.text(1.0, label_y, f\" {name} {cycles}\", transform=axis.transAxes,\n                  ha=\"left\", va=\"center\", fontsize=11, color=REFERENCE_COLORS[name])\n\n\n_draw_panels = customize_matplotlib\n\n\ndef customize_matplotlib(fig, ax, config):\n    _draw_panels(fig, ax, config)\n    for axis in fig.axes:\n        reference_lines(axis)\n"
+        "showLegend": false,
+        "transformScript": "",
+        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+        "errorStyle": "bars",
+        "xLabel": "threads per block",
+        "yLabel": "cycles (median of the blocks; bars: min and max)",
+        "xScale": "log2",
+        "yMin": 0,
+        "errorYLow": "below",
+        "errorYHigh": "above",
+        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "yLines": [
+          {
+            "value": 33,
+            "color": "#2ca02c",
+            "width": 1.2,
+            "linestyle": "dash",
+            "label": "SMEM 33",
+            "label_position": "end",
+            "label_orientation": "horizontal"
+          },
+          {
+            "value": 200,
+            "color": "#1f77b4",
+            "width": 1.2,
+            "linestyle": "dash",
+            "label": "DSMEM 200",
+            "label_position": "end",
+            "label_orientation": "horizontal"
+          }
+        ],
+        "legendPosition": "right"
       },
       "grid": {
         "rows": 1,
         "cols": 1,
         "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "",
+        "showLegend": false,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "cluster_size"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "groupBy": [
+          "cluster_size"
+        ],
+        "figureWidth": 13,
+        "figureHeight": 5.2,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "cluster of {value}",
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT cluster_size, block_size, median_cycles, min_cycles, max_cycles\nFROM fence\nWHERE piece = 'fence.release.cluster'",
+            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.release.cluster'\nORDER BY cluster_size, block_size\n",
             "plotType": "line",
+            "chartTitle": "fence.release.cluster",
             "x": "block_size",
             "y": [
               "median_cycles"
             ],
-            "transformScript": "# Nothing to do: one row per (cluster size, block size).\n",
-            "layoutScript": "# One fence: cycles against the threads per block, one panel per cluster size.\nimport matplotlib as mpl\nHOUSE = {\n    \"font.size\": 16, \"axes.titlesize\": 17, \"axes.labelsize\": 16,\n    \"xtick.labelsize\": 13, \"ytick.labelsize\": 13, \"figure.titlesize\": 18,\n    \"axes.spines.right\": False, \"axes.spines.top\": False,\n    \"lines.linewidth\": 2.2, \"lines.markersize\": 7,\n}\nTITLE = \"fence.release.cluster: mean of 1000 iterations after warmup\"\nCOLOR = \"#1f77b4\"\n\n\ndef customize_matplotlib(fig, ax, config):\n    mpl.rcdefaults()\n    mpl.rcParams.update(HOUSE)\n    fig.clear()\n    fig.set_layout_engine(\"constrained\")\n    fig.set_size_inches(13, 6)\n    axes = fig.subplots(1, 2, sharey=True)\n    sizes = sorted(df[\"block_size\"].unique())\n    x = {s: i for i, s in enumerate(sizes)}   # equal steps: the sizes double\n    for axis, cluster_size in zip(axes, (1, 12)):\n        d = df[df[\"cluster_size\"] == cluster_size].sort_values(\"block_size\")\n        where = [x[s] for s in d[\"block_size\"]]\n        # The line is the median over the blocks; the bars are their min and max:\n        # in a cluster the blocks sit on different TPCs.\n        axis.errorbar(where, d[\"median_cycles\"],\n                      yerr=[d[\"median_cycles\"] - d[\"min_cycles\"], d[\"max_cycles\"] - d[\"median_cycles\"]],\n                      color=COLOR, marker=\"o\", capsize=4)\n        for i, top, value in zip(where, d[\"max_cycles\"], d[\"median_cycles\"]):\n            axis.annotate(f\"{value:.0f}\", (i, top), xytext=(0, 7), textcoords=\"offset points\",\n                          ha=\"center\", fontsize=12, color=\"0.25\")\n        axis.set_xticks(range(len(sizes)))\n        axis.set_xticklabels([str(int(s)) for s in sizes])\n        axis.set_xlabel(\"threads per block\")\n        axis.set_title(\"1 block\" if cluster_size == 1 else f\"cluster of {cluster_size} blocks\")\n        axis.grid(True, axis=\"y\", alpha=0.3)\n    axes[0].set_ylabel(\"cycles\")\n    axes[0].set_ylim(0, df[\"max_cycles\"].max() * 1.15)   # room for the labels\n    fig.suptitle(TITLE)\n\n# ---- reference latencies, added to every panel ----------------------------\n# The latency of one load from each memory level (random pointer chase, median\n# cycles), for the machine whose data this is ($MACHINE, as in parser.py).\n# Drawn only where they fall inside the panel's own y range.\nimport os as _os\n\nREFERENCE = {\n    \"dgx-spark\": [(\"SMEM\", 33), (\"DSMEM\", 200), (\"L2\", 340), (\"GMEM\", 966)],   # GB10\n    \"isarco\": [(\"SMEM\", 29), (\"DSMEM\", 210), (\"L2\", 283), (\"GMEM\", 662)],      # H200 NVL\n}\nREFERENCE_COLORS = {\"SMEM\": \"#2ca02c\", \"DSMEM\": \"#1f77b4\", \"L2\": \"#ff7f0e\", \"GMEM\": \"#d62728\"}\n\n\ndef reference_lines(axis):\n    lo, hi = axis.get_ylim()\n    shown = [(name, cycles) for name, cycles in REFERENCE[_os.environ.get(\"MACHINE\", \"dgx-spark\")]\n             if lo < cycles < hi]\n    label_y = -1.0   # the labels are spread out so that close lines stay readable\n    for name, cycles in shown:\n        axis.axhline(cycles, color=REFERENCE_COLORS[name], linestyle=\"--\", linewidth=1.2,\n                     alpha=0.7, zorder=0)\n        label_y = max((cycles - lo) / (hi - lo), label_y + 0.05)   # height as a fraction of the axis\n        axis.text(1.0, label_y, f\" {name} {cycles}\", transform=axis.transAxes,\n                  ha=\"left\", va=\"center\", fontsize=11, color=REFERENCE_COLORS[name])\n\n\n_draw_panels = customize_matplotlib\n\n\ndef customize_matplotlib(fig, ax, config):\n    _draw_panels(fig, ax, config)\n    for axis in fig.axes:\n        reference_lines(axis)\n"
+            "showLegend": false,
+            "transformScript": "",
+            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+            "errorStyle": "bars",
+            "xLabel": "threads per block",
+            "yLabel": "cycles (median of the blocks; bars: min and max)",
+            "xScale": "log2",
+            "yMin": 0,
+            "errorYLow": "below",
+            "errorYHigh": "above",
+            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "yLines": [
+              {
+                "value": 33,
+                "color": "#2ca02c",
+                "width": 1.2,
+                "linestyle": "dash",
+                "label": "SMEM 33",
+                "label_position": "end",
+                "label_orientation": "horizontal"
+              },
+              {
+                "value": 200,
+                "color": "#1f77b4",
+                "width": 1.2,
+                "linestyle": "dash",
+                "label": "DSMEM 200",
+                "label_position": "end",
+                "label_orientation": "horizontal"
+              }
+            ],
+            "legendPosition": "right"
           }
         ]
       }
@@ -215,34 +719,103 @@
     {
       "version": 3,
       "label": "fence.acquire.cluster: mean of 1000 iterations after warmup",
-      "mode": "grid",
+      "mode": "facet",
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT cluster_size, block_size, median_cycles, min_cycles, max_cycles\nFROM fence\nWHERE piece = 'fence.acquire.cluster'",
+        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acquire.cluster'\nORDER BY cluster_size, block_size\n",
         "plotType": "line",
+        "chartTitle": "fence.acquire.cluster",
         "x": "block_size",
         "y": [
           "median_cycles"
         ],
-        "transformScript": "# Nothing to do: one row per (cluster size, block size).\n",
-        "layoutScript": "# One fence: cycles against the threads per block, one panel per cluster size.\nimport matplotlib as mpl\nHOUSE = {\n    \"font.size\": 16, \"axes.titlesize\": 17, \"axes.labelsize\": 16,\n    \"xtick.labelsize\": 13, \"ytick.labelsize\": 13, \"figure.titlesize\": 18,\n    \"axes.spines.right\": False, \"axes.spines.top\": False,\n    \"lines.linewidth\": 2.2, \"lines.markersize\": 7,\n}\nTITLE = \"fence.acquire.cluster: mean of 1000 iterations after warmup\"\nCOLOR = \"#1f77b4\"\n\n\ndef customize_matplotlib(fig, ax, config):\n    mpl.rcdefaults()\n    mpl.rcParams.update(HOUSE)\n    fig.clear()\n    fig.set_layout_engine(\"constrained\")\n    fig.set_size_inches(13, 6)\n    axes = fig.subplots(1, 2, sharey=True)\n    sizes = sorted(df[\"block_size\"].unique())\n    x = {s: i for i, s in enumerate(sizes)}   # equal steps: the sizes double\n    for axis, cluster_size in zip(axes, (1, 12)):\n        d = df[df[\"cluster_size\"] == cluster_size].sort_values(\"block_size\")\n        where = [x[s] for s in d[\"block_size\"]]\n        # The line is the median over the blocks; the bars are their min and max:\n        # in a cluster the blocks sit on different TPCs.\n        axis.errorbar(where, d[\"median_cycles\"],\n                      yerr=[d[\"median_cycles\"] - d[\"min_cycles\"], d[\"max_cycles\"] - d[\"median_cycles\"]],\n                      color=COLOR, marker=\"o\", capsize=4)\n        for i, top, value in zip(where, d[\"max_cycles\"], d[\"median_cycles\"]):\n            axis.annotate(f\"{value:.0f}\", (i, top), xytext=(0, 7), textcoords=\"offset points\",\n                          ha=\"center\", fontsize=12, color=\"0.25\")\n        axis.set_xticks(range(len(sizes)))\n        axis.set_xticklabels([str(int(s)) for s in sizes])\n        axis.set_xlabel(\"threads per block\")\n        axis.set_title(\"1 block\" if cluster_size == 1 else f\"cluster of {cluster_size} blocks\")\n        axis.grid(True, axis=\"y\", alpha=0.3)\n    axes[0].set_ylabel(\"cycles\")\n    axes[0].set_ylim(0, df[\"max_cycles\"].max() * 1.15)   # room for the labels\n    fig.suptitle(TITLE)\n\n# ---- reference latencies, added to every panel ----------------------------\n# The latency of one load from each memory level (random pointer chase, median\n# cycles), for the machine whose data this is ($MACHINE, as in parser.py).\n# Drawn only where they fall inside the panel's own y range.\nimport os as _os\n\nREFERENCE = {\n    \"dgx-spark\": [(\"SMEM\", 33), (\"DSMEM\", 200), (\"L2\", 340), (\"GMEM\", 966)],   # GB10\n    \"isarco\": [(\"SMEM\", 29), (\"DSMEM\", 210), (\"L2\", 283), (\"GMEM\", 662)],      # H200 NVL\n}\nREFERENCE_COLORS = {\"SMEM\": \"#2ca02c\", \"DSMEM\": \"#1f77b4\", \"L2\": \"#ff7f0e\", \"GMEM\": \"#d62728\"}\n\n\ndef reference_lines(axis):\n    lo, hi = axis.get_ylim()\n    shown = [(name, cycles) for name, cycles in REFERENCE[_os.environ.get(\"MACHINE\", \"dgx-spark\")]\n             if lo < cycles < hi]\n    label_y = -1.0   # the labels are spread out so that close lines stay readable\n    for name, cycles in shown:\n        axis.axhline(cycles, color=REFERENCE_COLORS[name], linestyle=\"--\", linewidth=1.2,\n                     alpha=0.7, zorder=0)\n        label_y = max((cycles - lo) / (hi - lo), label_y + 0.05)   # height as a fraction of the axis\n        axis.text(1.0, label_y, f\" {name} {cycles}\", transform=axis.transAxes,\n                  ha=\"left\", va=\"center\", fontsize=11, color=REFERENCE_COLORS[name])\n\n\n_draw_panels = customize_matplotlib\n\n\ndef customize_matplotlib(fig, ax, config):\n    _draw_panels(fig, ax, config)\n    for axis in fig.axes:\n        reference_lines(axis)\n"
+        "showLegend": false,
+        "transformScript": "",
+        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+        "errorStyle": "bars",
+        "xLabel": "threads per block",
+        "yLabel": "cycles (median of the blocks; bars: min and max)",
+        "xScale": "log2",
+        "yMin": 0,
+        "errorYLow": "below",
+        "errorYHigh": "above",
+        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "yLines": [
+          {
+            "value": 33,
+            "color": "#2ca02c",
+            "width": 1.2,
+            "linestyle": "dash",
+            "label": "SMEM 33",
+            "label_position": "end",
+            "label_orientation": "horizontal"
+          }
+        ],
+        "legendPosition": "right"
       },
       "grid": {
         "rows": 1,
         "cols": 1,
         "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "",
+        "showLegend": false,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "cluster_size"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "groupBy": [
+          "cluster_size"
+        ],
+        "figureWidth": 13,
+        "figureHeight": 5.2,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "cluster of {value}",
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT cluster_size, block_size, median_cycles, min_cycles, max_cycles\nFROM fence\nWHERE piece = 'fence.acquire.cluster'",
+            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acquire.cluster'\nORDER BY cluster_size, block_size\n",
             "plotType": "line",
+            "chartTitle": "fence.acquire.cluster",
             "x": "block_size",
             "y": [
               "median_cycles"
             ],
-            "transformScript": "# Nothing to do: one row per (cluster size, block size).\n",
-            "layoutScript": "# One fence: cycles against the threads per block, one panel per cluster size.\nimport matplotlib as mpl\nHOUSE = {\n    \"font.size\": 16, \"axes.titlesize\": 17, \"axes.labelsize\": 16,\n    \"xtick.labelsize\": 13, \"ytick.labelsize\": 13, \"figure.titlesize\": 18,\n    \"axes.spines.right\": False, \"axes.spines.top\": False,\n    \"lines.linewidth\": 2.2, \"lines.markersize\": 7,\n}\nTITLE = \"fence.acquire.cluster: mean of 1000 iterations after warmup\"\nCOLOR = \"#1f77b4\"\n\n\ndef customize_matplotlib(fig, ax, config):\n    mpl.rcdefaults()\n    mpl.rcParams.update(HOUSE)\n    fig.clear()\n    fig.set_layout_engine(\"constrained\")\n    fig.set_size_inches(13, 6)\n    axes = fig.subplots(1, 2, sharey=True)\n    sizes = sorted(df[\"block_size\"].unique())\n    x = {s: i for i, s in enumerate(sizes)}   # equal steps: the sizes double\n    for axis, cluster_size in zip(axes, (1, 12)):\n        d = df[df[\"cluster_size\"] == cluster_size].sort_values(\"block_size\")\n        where = [x[s] for s in d[\"block_size\"]]\n        # The line is the median over the blocks; the bars are their min and max:\n        # in a cluster the blocks sit on different TPCs.\n        axis.errorbar(where, d[\"median_cycles\"],\n                      yerr=[d[\"median_cycles\"] - d[\"min_cycles\"], d[\"max_cycles\"] - d[\"median_cycles\"]],\n                      color=COLOR, marker=\"o\", capsize=4)\n        for i, top, value in zip(where, d[\"max_cycles\"], d[\"median_cycles\"]):\n            axis.annotate(f\"{value:.0f}\", (i, top), xytext=(0, 7), textcoords=\"offset points\",\n                          ha=\"center\", fontsize=12, color=\"0.25\")\n        axis.set_xticks(range(len(sizes)))\n        axis.set_xticklabels([str(int(s)) for s in sizes])\n        axis.set_xlabel(\"threads per block\")\n        axis.set_title(\"1 block\" if cluster_size == 1 else f\"cluster of {cluster_size} blocks\")\n        axis.grid(True, axis=\"y\", alpha=0.3)\n    axes[0].set_ylabel(\"cycles\")\n    axes[0].set_ylim(0, df[\"max_cycles\"].max() * 1.15)   # room for the labels\n    fig.suptitle(TITLE)\n\n# ---- reference latencies, added to every panel ----------------------------\n# The latency of one load from each memory level (random pointer chase, median\n# cycles), for the machine whose data this is ($MACHINE, as in parser.py).\n# Drawn only where they fall inside the panel's own y range.\nimport os as _os\n\nREFERENCE = {\n    \"dgx-spark\": [(\"SMEM\", 33), (\"DSMEM\", 200), (\"L2\", 340), (\"GMEM\", 966)],   # GB10\n    \"isarco\": [(\"SMEM\", 29), (\"DSMEM\", 210), (\"L2\", 283), (\"GMEM\", 662)],      # H200 NVL\n}\nREFERENCE_COLORS = {\"SMEM\": \"#2ca02c\", \"DSMEM\": \"#1f77b4\", \"L2\": \"#ff7f0e\", \"GMEM\": \"#d62728\"}\n\n\ndef reference_lines(axis):\n    lo, hi = axis.get_ylim()\n    shown = [(name, cycles) for name, cycles in REFERENCE[_os.environ.get(\"MACHINE\", \"dgx-spark\")]\n             if lo < cycles < hi]\n    label_y = -1.0   # the labels are spread out so that close lines stay readable\n    for name, cycles in shown:\n        axis.axhline(cycles, color=REFERENCE_COLORS[name], linestyle=\"--\", linewidth=1.2,\n                     alpha=0.7, zorder=0)\n        label_y = max((cycles - lo) / (hi - lo), label_y + 0.05)   # height as a fraction of the axis\n        axis.text(1.0, label_y, f\" {name} {cycles}\", transform=axis.transAxes,\n                  ha=\"left\", va=\"center\", fontsize=11, color=REFERENCE_COLORS[name])\n\n\n_draw_panels = customize_matplotlib\n\n\ndef customize_matplotlib(fig, ax, config):\n    _draw_panels(fig, ax, config)\n    for axis in fig.axes:\n        reference_lines(axis)\n"
+            "showLegend": false,
+            "transformScript": "",
+            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+            "errorStyle": "bars",
+            "xLabel": "threads per block",
+            "yLabel": "cycles (median of the blocks; bars: min and max)",
+            "xScale": "log2",
+            "yMin": 0,
+            "errorYLow": "below",
+            "errorYHigh": "above",
+            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "yLines": [
+              {
+                "value": 33,
+                "color": "#2ca02c",
+                "width": 1.2,
+                "linestyle": "dash",
+                "label": "SMEM 33",
+                "label_position": "end",
+                "label_orientation": "horizontal"
+              }
+            ],
+            "legendPosition": "right"
           }
         ]
       }
@@ -250,34 +823,103 @@
     {
       "version": 3,
       "label": "fence.release.sync_restrict::shared::cta.cluster: mean of 1000 iterations after warmup",
-      "mode": "grid",
+      "mode": "facet",
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT cluster_size, block_size, median_cycles, min_cycles, max_cycles\nFROM fence\nWHERE piece = 'fence.release.sync_restrict::shared::cta.cluster'",
+        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.release.sync_restrict::shared::cta.cluster'\nORDER BY cluster_size, block_size\n",
         "plotType": "line",
+        "chartTitle": "",
         "x": "block_size",
         "y": [
           "median_cycles"
         ],
-        "transformScript": "# Nothing to do: one row per (cluster size, block size).\n",
-        "layoutScript": "# One fence: cycles against the threads per block, one panel per cluster size.\nimport matplotlib as mpl\nHOUSE = {\n    \"font.size\": 16, \"axes.titlesize\": 17, \"axes.labelsize\": 16,\n    \"xtick.labelsize\": 13, \"ytick.labelsize\": 13, \"figure.titlesize\": 18,\n    \"axes.spines.right\": False, \"axes.spines.top\": False,\n    \"lines.linewidth\": 2.2, \"lines.markersize\": 7,\n}\nTITLE = \"fence.release.sync_restrict::shared::cta.cluster: mean of 1000 iterations after warmup\"\nCOLOR = \"#1f77b4\"\n\n\ndef customize_matplotlib(fig, ax, config):\n    mpl.rcdefaults()\n    mpl.rcParams.update(HOUSE)\n    fig.clear()\n    fig.set_layout_engine(\"constrained\")\n    fig.set_size_inches(13, 6)\n    axes = fig.subplots(1, 2, sharey=True)\n    sizes = sorted(df[\"block_size\"].unique())\n    x = {s: i for i, s in enumerate(sizes)}   # equal steps: the sizes double\n    for axis, cluster_size in zip(axes, (1, 12)):\n        d = df[df[\"cluster_size\"] == cluster_size].sort_values(\"block_size\")\n        where = [x[s] for s in d[\"block_size\"]]\n        # The line is the median over the blocks; the bars are their min and max:\n        # in a cluster the blocks sit on different TPCs.\n        axis.errorbar(where, d[\"median_cycles\"],\n                      yerr=[d[\"median_cycles\"] - d[\"min_cycles\"], d[\"max_cycles\"] - d[\"median_cycles\"]],\n                      color=COLOR, marker=\"o\", capsize=4)\n        for i, top, value in zip(where, d[\"max_cycles\"], d[\"median_cycles\"]):\n            axis.annotate(f\"{value:.0f}\", (i, top), xytext=(0, 7), textcoords=\"offset points\",\n                          ha=\"center\", fontsize=12, color=\"0.25\")\n        axis.set_xticks(range(len(sizes)))\n        axis.set_xticklabels([str(int(s)) for s in sizes])\n        axis.set_xlabel(\"threads per block\")\n        axis.set_title(\"1 block\" if cluster_size == 1 else f\"cluster of {cluster_size} blocks\")\n        axis.grid(True, axis=\"y\", alpha=0.3)\n    axes[0].set_ylabel(\"cycles\")\n    axes[0].set_ylim(0, df[\"max_cycles\"].max() * 1.15)   # room for the labels\n    fig.suptitle(TITLE)\n\n# ---- reference latencies, added to every panel ----------------------------\n# The latency of one load from each memory level (random pointer chase, median\n# cycles), for the machine whose data this is ($MACHINE, as in parser.py).\n# Drawn only where they fall inside the panel's own y range.\nimport os as _os\n\nREFERENCE = {\n    \"dgx-spark\": [(\"SMEM\", 33), (\"DSMEM\", 200), (\"L2\", 340), (\"GMEM\", 966)],   # GB10\n    \"isarco\": [(\"SMEM\", 29), (\"DSMEM\", 210), (\"L2\", 283), (\"GMEM\", 662)],      # H200 NVL\n}\nREFERENCE_COLORS = {\"SMEM\": \"#2ca02c\", \"DSMEM\": \"#1f77b4\", \"L2\": \"#ff7f0e\", \"GMEM\": \"#d62728\"}\n\n\ndef reference_lines(axis):\n    lo, hi = axis.get_ylim()\n    shown = [(name, cycles) for name, cycles in REFERENCE[_os.environ.get(\"MACHINE\", \"dgx-spark\")]\n             if lo < cycles < hi]\n    label_y = -1.0   # the labels are spread out so that close lines stay readable\n    for name, cycles in shown:\n        axis.axhline(cycles, color=REFERENCE_COLORS[name], linestyle=\"--\", linewidth=1.2,\n                     alpha=0.7, zorder=0)\n        label_y = max((cycles - lo) / (hi - lo), label_y + 0.05)   # height as a fraction of the axis\n        axis.text(1.0, label_y, f\" {name} {cycles}\", transform=axis.transAxes,\n                  ha=\"left\", va=\"center\", fontsize=11, color=REFERENCE_COLORS[name])\n\n\n_draw_panels = customize_matplotlib\n\n\ndef customize_matplotlib(fig, ax, config):\n    _draw_panels(fig, ax, config)\n    for axis in fig.axes:\n        reference_lines(axis)\n"
+        "showLegend": false,
+        "transformScript": "",
+        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+        "errorStyle": "bars",
+        "xLabel": "threads per block",
+        "yLabel": "cycles (median of the blocks; bars: min and max)",
+        "xScale": "log2",
+        "yMin": 0,
+        "errorYLow": "below",
+        "errorYHigh": "above",
+        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "yLines": [
+          {
+            "value": 33,
+            "color": "#2ca02c",
+            "width": 1.2,
+            "linestyle": "dash",
+            "label": "SMEM 33",
+            "label_position": "end",
+            "label_orientation": "horizontal"
+          }
+        ],
+        "legendPosition": "right"
       },
       "grid": {
         "rows": 1,
         "cols": 1,
         "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "",
+        "showLegend": false,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "cluster_size"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "groupBy": [
+          "cluster_size"
+        ],
+        "figureWidth": 13,
+        "figureHeight": 5.2,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "cluster of {value}",
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT cluster_size, block_size, median_cycles, min_cycles, max_cycles\nFROM fence\nWHERE piece = 'fence.release.sync_restrict::shared::cta.cluster'",
+            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.release.sync_restrict::shared::cta.cluster'\nORDER BY cluster_size, block_size\n",
             "plotType": "line",
+            "chartTitle": "",
             "x": "block_size",
             "y": [
               "median_cycles"
             ],
-            "transformScript": "# Nothing to do: one row per (cluster size, block size).\n",
-            "layoutScript": "# One fence: cycles against the threads per block, one panel per cluster size.\nimport matplotlib as mpl\nHOUSE = {\n    \"font.size\": 16, \"axes.titlesize\": 17, \"axes.labelsize\": 16,\n    \"xtick.labelsize\": 13, \"ytick.labelsize\": 13, \"figure.titlesize\": 18,\n    \"axes.spines.right\": False, \"axes.spines.top\": False,\n    \"lines.linewidth\": 2.2, \"lines.markersize\": 7,\n}\nTITLE = \"fence.release.sync_restrict::shared::cta.cluster: mean of 1000 iterations after warmup\"\nCOLOR = \"#1f77b4\"\n\n\ndef customize_matplotlib(fig, ax, config):\n    mpl.rcdefaults()\n    mpl.rcParams.update(HOUSE)\n    fig.clear()\n    fig.set_layout_engine(\"constrained\")\n    fig.set_size_inches(13, 6)\n    axes = fig.subplots(1, 2, sharey=True)\n    sizes = sorted(df[\"block_size\"].unique())\n    x = {s: i for i, s in enumerate(sizes)}   # equal steps: the sizes double\n    for axis, cluster_size in zip(axes, (1, 12)):\n        d = df[df[\"cluster_size\"] == cluster_size].sort_values(\"block_size\")\n        where = [x[s] for s in d[\"block_size\"]]\n        # The line is the median over the blocks; the bars are their min and max:\n        # in a cluster the blocks sit on different TPCs.\n        axis.errorbar(where, d[\"median_cycles\"],\n                      yerr=[d[\"median_cycles\"] - d[\"min_cycles\"], d[\"max_cycles\"] - d[\"median_cycles\"]],\n                      color=COLOR, marker=\"o\", capsize=4)\n        for i, top, value in zip(where, d[\"max_cycles\"], d[\"median_cycles\"]):\n            axis.annotate(f\"{value:.0f}\", (i, top), xytext=(0, 7), textcoords=\"offset points\",\n                          ha=\"center\", fontsize=12, color=\"0.25\")\n        axis.set_xticks(range(len(sizes)))\n        axis.set_xticklabels([str(int(s)) for s in sizes])\n        axis.set_xlabel(\"threads per block\")\n        axis.set_title(\"1 block\" if cluster_size == 1 else f\"cluster of {cluster_size} blocks\")\n        axis.grid(True, axis=\"y\", alpha=0.3)\n    axes[0].set_ylabel(\"cycles\")\n    axes[0].set_ylim(0, df[\"max_cycles\"].max() * 1.15)   # room for the labels\n    fig.suptitle(TITLE)\n\n# ---- reference latencies, added to every panel ----------------------------\n# The latency of one load from each memory level (random pointer chase, median\n# cycles), for the machine whose data this is ($MACHINE, as in parser.py).\n# Drawn only where they fall inside the panel's own y range.\nimport os as _os\n\nREFERENCE = {\n    \"dgx-spark\": [(\"SMEM\", 33), (\"DSMEM\", 200), (\"L2\", 340), (\"GMEM\", 966)],   # GB10\n    \"isarco\": [(\"SMEM\", 29), (\"DSMEM\", 210), (\"L2\", 283), (\"GMEM\", 662)],      # H200 NVL\n}\nREFERENCE_COLORS = {\"SMEM\": \"#2ca02c\", \"DSMEM\": \"#1f77b4\", \"L2\": \"#ff7f0e\", \"GMEM\": \"#d62728\"}\n\n\ndef reference_lines(axis):\n    lo, hi = axis.get_ylim()\n    shown = [(name, cycles) for name, cycles in REFERENCE[_os.environ.get(\"MACHINE\", \"dgx-spark\")]\n             if lo < cycles < hi]\n    label_y = -1.0   # the labels are spread out so that close lines stay readable\n    for name, cycles in shown:\n        axis.axhline(cycles, color=REFERENCE_COLORS[name], linestyle=\"--\", linewidth=1.2,\n                     alpha=0.7, zorder=0)\n        label_y = max((cycles - lo) / (hi - lo), label_y + 0.05)   # height as a fraction of the axis\n        axis.text(1.0, label_y, f\" {name} {cycles}\", transform=axis.transAxes,\n                  ha=\"left\", va=\"center\", fontsize=11, color=REFERENCE_COLORS[name])\n\n\n_draw_panels = customize_matplotlib\n\n\ndef customize_matplotlib(fig, ax, config):\n    _draw_panels(fig, ax, config)\n    for axis in fig.axes:\n        reference_lines(axis)\n"
+            "showLegend": false,
+            "transformScript": "",
+            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+            "errorStyle": "bars",
+            "xLabel": "threads per block",
+            "yLabel": "cycles (median of the blocks; bars: min and max)",
+            "xScale": "log2",
+            "yMin": 0,
+            "errorYLow": "below",
+            "errorYHigh": "above",
+            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "yLines": [
+              {
+                "value": 33,
+                "color": "#2ca02c",
+                "width": 1.2,
+                "linestyle": "dash",
+                "label": "SMEM 33",
+                "label_position": "end",
+                "label_orientation": "horizontal"
+              }
+            ],
+            "legendPosition": "right"
           }
         ]
       }
@@ -285,34 +927,83 @@
     {
       "version": 3,
       "label": "fence.acquire.sync_restrict::shared::cluster.cluster: mean of 1000 iterations after warmup",
-      "mode": "grid",
+      "mode": "facet",
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT cluster_size, block_size, median_cycles, min_cycles, max_cycles\nFROM fence\nWHERE piece = 'fence.acquire.sync_restrict::shared::cluster.cluster'",
+        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acquire.sync_restrict::shared::cluster.cluster'\nORDER BY cluster_size, block_size\n",
         "plotType": "line",
+        "chartTitle": "",
         "x": "block_size",
         "y": [
           "median_cycles"
         ],
-        "transformScript": "# Nothing to do: one row per (cluster size, block size).\n",
-        "layoutScript": "# One fence: cycles against the threads per block, one panel per cluster size.\nimport matplotlib as mpl\nHOUSE = {\n    \"font.size\": 16, \"axes.titlesize\": 17, \"axes.labelsize\": 16,\n    \"xtick.labelsize\": 13, \"ytick.labelsize\": 13, \"figure.titlesize\": 18,\n    \"axes.spines.right\": False, \"axes.spines.top\": False,\n    \"lines.linewidth\": 2.2, \"lines.markersize\": 7,\n}\nTITLE = \"fence.acquire.sync_restrict::shared::cluster.cluster: mean of 1000 iterations after warmup\"\nCOLOR = \"#1f77b4\"\n\n\ndef customize_matplotlib(fig, ax, config):\n    mpl.rcdefaults()\n    mpl.rcParams.update(HOUSE)\n    fig.clear()\n    fig.set_layout_engine(\"constrained\")\n    fig.set_size_inches(13, 6)\n    axes = fig.subplots(1, 2, sharey=True)\n    sizes = sorted(df[\"block_size\"].unique())\n    x = {s: i for i, s in enumerate(sizes)}   # equal steps: the sizes double\n    for axis, cluster_size in zip(axes, (1, 12)):\n        d = df[df[\"cluster_size\"] == cluster_size].sort_values(\"block_size\")\n        where = [x[s] for s in d[\"block_size\"]]\n        # The line is the median over the blocks; the bars are their min and max:\n        # in a cluster the blocks sit on different TPCs.\n        axis.errorbar(where, d[\"median_cycles\"],\n                      yerr=[d[\"median_cycles\"] - d[\"min_cycles\"], d[\"max_cycles\"] - d[\"median_cycles\"]],\n                      color=COLOR, marker=\"o\", capsize=4)\n        for i, top, value in zip(where, d[\"max_cycles\"], d[\"median_cycles\"]):\n            axis.annotate(f\"{value:.0f}\", (i, top), xytext=(0, 7), textcoords=\"offset points\",\n                          ha=\"center\", fontsize=12, color=\"0.25\")\n        axis.set_xticks(range(len(sizes)))\n        axis.set_xticklabels([str(int(s)) for s in sizes])\n        axis.set_xlabel(\"threads per block\")\n        axis.set_title(\"1 block\" if cluster_size == 1 else f\"cluster of {cluster_size} blocks\")\n        axis.grid(True, axis=\"y\", alpha=0.3)\n    axes[0].set_ylabel(\"cycles\")\n    axes[0].set_ylim(0, df[\"max_cycles\"].max() * 1.15)   # room for the labels\n    fig.suptitle(TITLE)\n\n# ---- reference latencies, added to every panel ----------------------------\n# The latency of one load from each memory level (random pointer chase, median\n# cycles), for the machine whose data this is ($MACHINE, as in parser.py).\n# Drawn only where they fall inside the panel's own y range.\nimport os as _os\n\nREFERENCE = {\n    \"dgx-spark\": [(\"SMEM\", 33), (\"DSMEM\", 200), (\"L2\", 340), (\"GMEM\", 966)],   # GB10\n    \"isarco\": [(\"SMEM\", 29), (\"DSMEM\", 210), (\"L2\", 283), (\"GMEM\", 662)],      # H200 NVL\n}\nREFERENCE_COLORS = {\"SMEM\": \"#2ca02c\", \"DSMEM\": \"#1f77b4\", \"L2\": \"#ff7f0e\", \"GMEM\": \"#d62728\"}\n\n\ndef reference_lines(axis):\n    lo, hi = axis.get_ylim()\n    shown = [(name, cycles) for name, cycles in REFERENCE[_os.environ.get(\"MACHINE\", \"dgx-spark\")]\n             if lo < cycles < hi]\n    label_y = -1.0   # the labels are spread out so that close lines stay readable\n    for name, cycles in shown:\n        axis.axhline(cycles, color=REFERENCE_COLORS[name], linestyle=\"--\", linewidth=1.2,\n                     alpha=0.7, zorder=0)\n        label_y = max((cycles - lo) / (hi - lo), label_y + 0.05)   # height as a fraction of the axis\n        axis.text(1.0, label_y, f\" {name} {cycles}\", transform=axis.transAxes,\n                  ha=\"left\", va=\"center\", fontsize=11, color=REFERENCE_COLORS[name])\n\n\n_draw_panels = customize_matplotlib\n\n\ndef customize_matplotlib(fig, ax, config):\n    _draw_panels(fig, ax, config)\n    for axis in fig.axes:\n        reference_lines(axis)\n"
+        "showLegend": false,
+        "transformScript": "",
+        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+        "errorStyle": "bars",
+        "xLabel": "threads per block",
+        "yLabel": "cycles (median of the blocks; bars: min and max)",
+        "xScale": "log2",
+        "yMin": 0,
+        "errorYLow": "below",
+        "errorYHigh": "above",
+        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "yLines": [],
+        "legendPosition": "right"
       },
       "grid": {
         "rows": 1,
         "cols": 1,
         "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "",
+        "showLegend": false,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "cluster_size"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "groupBy": [
+          "cluster_size"
+        ],
+        "figureWidth": 13,
+        "figureHeight": 5.2,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "cluster of {value}",
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT cluster_size, block_size, median_cycles, min_cycles, max_cycles\nFROM fence\nWHERE piece = 'fence.acquire.sync_restrict::shared::cluster.cluster'",
+            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acquire.sync_restrict::shared::cluster.cluster'\nORDER BY cluster_size, block_size\n",
             "plotType": "line",
+            "chartTitle": "",
             "x": "block_size",
             "y": [
               "median_cycles"
             ],
-            "transformScript": "# Nothing to do: one row per (cluster size, block size).\n",
-            "layoutScript": "# One fence: cycles against the threads per block, one panel per cluster size.\nimport matplotlib as mpl\nHOUSE = {\n    \"font.size\": 16, \"axes.titlesize\": 17, \"axes.labelsize\": 16,\n    \"xtick.labelsize\": 13, \"ytick.labelsize\": 13, \"figure.titlesize\": 18,\n    \"axes.spines.right\": False, \"axes.spines.top\": False,\n    \"lines.linewidth\": 2.2, \"lines.markersize\": 7,\n}\nTITLE = \"fence.acquire.sync_restrict::shared::cluster.cluster: mean of 1000 iterations after warmup\"\nCOLOR = \"#1f77b4\"\n\n\ndef customize_matplotlib(fig, ax, config):\n    mpl.rcdefaults()\n    mpl.rcParams.update(HOUSE)\n    fig.clear()\n    fig.set_layout_engine(\"constrained\")\n    fig.set_size_inches(13, 6)\n    axes = fig.subplots(1, 2, sharey=True)\n    sizes = sorted(df[\"block_size\"].unique())\n    x = {s: i for i, s in enumerate(sizes)}   # equal steps: the sizes double\n    for axis, cluster_size in zip(axes, (1, 12)):\n        d = df[df[\"cluster_size\"] == cluster_size].sort_values(\"block_size\")\n        where = [x[s] for s in d[\"block_size\"]]\n        # The line is the median over the blocks; the bars are their min and max:\n        # in a cluster the blocks sit on different TPCs.\n        axis.errorbar(where, d[\"median_cycles\"],\n                      yerr=[d[\"median_cycles\"] - d[\"min_cycles\"], d[\"max_cycles\"] - d[\"median_cycles\"]],\n                      color=COLOR, marker=\"o\", capsize=4)\n        for i, top, value in zip(where, d[\"max_cycles\"], d[\"median_cycles\"]):\n            axis.annotate(f\"{value:.0f}\", (i, top), xytext=(0, 7), textcoords=\"offset points\",\n                          ha=\"center\", fontsize=12, color=\"0.25\")\n        axis.set_xticks(range(len(sizes)))\n        axis.set_xticklabels([str(int(s)) for s in sizes])\n        axis.set_xlabel(\"threads per block\")\n        axis.set_title(\"1 block\" if cluster_size == 1 else f\"cluster of {cluster_size} blocks\")\n        axis.grid(True, axis=\"y\", alpha=0.3)\n    axes[0].set_ylabel(\"cycles\")\n    axes[0].set_ylim(0, df[\"max_cycles\"].max() * 1.15)   # room for the labels\n    fig.suptitle(TITLE)\n\n# ---- reference latencies, added to every panel ----------------------------\n# The latency of one load from each memory level (random pointer chase, median\n# cycles), for the machine whose data this is ($MACHINE, as in parser.py).\n# Drawn only where they fall inside the panel's own y range.\nimport os as _os\n\nREFERENCE = {\n    \"dgx-spark\": [(\"SMEM\", 33), (\"DSMEM\", 200), (\"L2\", 340), (\"GMEM\", 966)],   # GB10\n    \"isarco\": [(\"SMEM\", 29), (\"DSMEM\", 210), (\"L2\", 283), (\"GMEM\", 662)],      # H200 NVL\n}\nREFERENCE_COLORS = {\"SMEM\": \"#2ca02c\", \"DSMEM\": \"#1f77b4\", \"L2\": \"#ff7f0e\", \"GMEM\": \"#d62728\"}\n\n\ndef reference_lines(axis):\n    lo, hi = axis.get_ylim()\n    shown = [(name, cycles) for name, cycles in REFERENCE[_os.environ.get(\"MACHINE\", \"dgx-spark\")]\n             if lo < cycles < hi]\n    label_y = -1.0   # the labels are spread out so that close lines stay readable\n    for name, cycles in shown:\n        axis.axhline(cycles, color=REFERENCE_COLORS[name], linestyle=\"--\", linewidth=1.2,\n                     alpha=0.7, zorder=0)\n        label_y = max((cycles - lo) / (hi - lo), label_y + 0.05)   # height as a fraction of the axis\n        axis.text(1.0, label_y, f\" {name} {cycles}\", transform=axis.transAxes,\n                  ha=\"left\", va=\"center\", fontsize=11, color=REFERENCE_COLORS[name])\n\n\n_draw_panels = customize_matplotlib\n\n\ndef customize_matplotlib(fig, ax, config):\n    _draw_panels(fig, ax, config)\n    for axis in fig.axes:\n        reference_lines(axis)\n"
+            "showLegend": false,
+            "transformScript": "",
+            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+            "errorStyle": "bars",
+            "xLabel": "threads per block",
+            "yLabel": "cycles (median of the blocks; bars: min and max)",
+            "xScale": "log2",
+            "yMin": 0,
+            "errorYLow": "below",
+            "errorYHigh": "above",
+            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "yLines": [],
+            "legendPosition": "right"
           }
         ]
       }
@@ -320,34 +1011,103 @@
     {
       "version": 3,
       "label": "fence.proxy.async.shared::cluster: mean of 1000 iterations after warmup",
-      "mode": "grid",
+      "mode": "facet",
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT cluster_size, block_size, median_cycles, min_cycles, max_cycles\nFROM fence\nWHERE piece = 'fence.proxy.async.shared::cluster'",
+        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.proxy.async.shared::cluster'\nORDER BY cluster_size, block_size\n",
         "plotType": "line",
+        "chartTitle": "",
         "x": "block_size",
         "y": [
           "median_cycles"
         ],
-        "transformScript": "# Nothing to do: one row per (cluster size, block size).\n",
-        "layoutScript": "# One fence: cycles against the threads per block, one panel per cluster size.\nimport matplotlib as mpl\nHOUSE = {\n    \"font.size\": 16, \"axes.titlesize\": 17, \"axes.labelsize\": 16,\n    \"xtick.labelsize\": 13, \"ytick.labelsize\": 13, \"figure.titlesize\": 18,\n    \"axes.spines.right\": False, \"axes.spines.top\": False,\n    \"lines.linewidth\": 2.2, \"lines.markersize\": 7,\n}\nTITLE = \"fence.proxy.async.shared::cluster: mean of 1000 iterations after warmup\"\nCOLOR = \"#1f77b4\"\n\n\ndef customize_matplotlib(fig, ax, config):\n    mpl.rcdefaults()\n    mpl.rcParams.update(HOUSE)\n    fig.clear()\n    fig.set_layout_engine(\"constrained\")\n    fig.set_size_inches(13, 6)\n    axes = fig.subplots(1, 2, sharey=True)\n    sizes = sorted(df[\"block_size\"].unique())\n    x = {s: i for i, s in enumerate(sizes)}   # equal steps: the sizes double\n    for axis, cluster_size in zip(axes, (1, 12)):\n        d = df[df[\"cluster_size\"] == cluster_size].sort_values(\"block_size\")\n        where = [x[s] for s in d[\"block_size\"]]\n        # The line is the median over the blocks; the bars are their min and max:\n        # in a cluster the blocks sit on different TPCs.\n        axis.errorbar(where, d[\"median_cycles\"],\n                      yerr=[d[\"median_cycles\"] - d[\"min_cycles\"], d[\"max_cycles\"] - d[\"median_cycles\"]],\n                      color=COLOR, marker=\"o\", capsize=4)\n        for i, top, value in zip(where, d[\"max_cycles\"], d[\"median_cycles\"]):\n            axis.annotate(f\"{value:.0f}\", (i, top), xytext=(0, 7), textcoords=\"offset points\",\n                          ha=\"center\", fontsize=12, color=\"0.25\")\n        axis.set_xticks(range(len(sizes)))\n        axis.set_xticklabels([str(int(s)) for s in sizes])\n        axis.set_xlabel(\"threads per block\")\n        axis.set_title(\"1 block\" if cluster_size == 1 else f\"cluster of {cluster_size} blocks\")\n        axis.grid(True, axis=\"y\", alpha=0.3)\n    axes[0].set_ylabel(\"cycles\")\n    axes[0].set_ylim(0, df[\"max_cycles\"].max() * 1.15)   # room for the labels\n    fig.suptitle(TITLE)\n\n# ---- reference latencies, added to every panel ----------------------------\n# The latency of one load from each memory level (random pointer chase, median\n# cycles), for the machine whose data this is ($MACHINE, as in parser.py).\n# Drawn only where they fall inside the panel's own y range.\nimport os as _os\n\nREFERENCE = {\n    \"dgx-spark\": [(\"SMEM\", 33), (\"DSMEM\", 200), (\"L2\", 340), (\"GMEM\", 966)],   # GB10\n    \"isarco\": [(\"SMEM\", 29), (\"DSMEM\", 210), (\"L2\", 283), (\"GMEM\", 662)],      # H200 NVL\n}\nREFERENCE_COLORS = {\"SMEM\": \"#2ca02c\", \"DSMEM\": \"#1f77b4\", \"L2\": \"#ff7f0e\", \"GMEM\": \"#d62728\"}\n\n\ndef reference_lines(axis):\n    lo, hi = axis.get_ylim()\n    shown = [(name, cycles) for name, cycles in REFERENCE[_os.environ.get(\"MACHINE\", \"dgx-spark\")]\n             if lo < cycles < hi]\n    label_y = -1.0   # the labels are spread out so that close lines stay readable\n    for name, cycles in shown:\n        axis.axhline(cycles, color=REFERENCE_COLORS[name], linestyle=\"--\", linewidth=1.2,\n                     alpha=0.7, zorder=0)\n        label_y = max((cycles - lo) / (hi - lo), label_y + 0.05)   # height as a fraction of the axis\n        axis.text(1.0, label_y, f\" {name} {cycles}\", transform=axis.transAxes,\n                  ha=\"left\", va=\"center\", fontsize=11, color=REFERENCE_COLORS[name])\n\n\n_draw_panels = customize_matplotlib\n\n\ndef customize_matplotlib(fig, ax, config):\n    _draw_panels(fig, ax, config)\n    for axis in fig.axes:\n        reference_lines(axis)\n"
+        "showLegend": false,
+        "transformScript": "",
+        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+        "errorStyle": "bars",
+        "xLabel": "threads per block",
+        "yLabel": "cycles (median of the blocks; bars: min and max)",
+        "xScale": "log2",
+        "yMin": 0,
+        "errorYLow": "below",
+        "errorYHigh": "above",
+        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "yLines": [
+          {
+            "value": 33,
+            "color": "#2ca02c",
+            "width": 1.2,
+            "linestyle": "dash",
+            "label": "SMEM 33",
+            "label_position": "end",
+            "label_orientation": "horizontal"
+          }
+        ],
+        "legendPosition": "right"
       },
       "grid": {
         "rows": 1,
         "cols": 1,
         "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "",
+        "showLegend": false,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "cluster_size"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "groupBy": [
+          "cluster_size"
+        ],
+        "figureWidth": 13,
+        "figureHeight": 5.2,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "cluster of {value}",
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT cluster_size, block_size, median_cycles, min_cycles, max_cycles\nFROM fence\nWHERE piece = 'fence.proxy.async.shared::cluster'",
+            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.proxy.async.shared::cluster'\nORDER BY cluster_size, block_size\n",
             "plotType": "line",
+            "chartTitle": "",
             "x": "block_size",
             "y": [
               "median_cycles"
             ],
-            "transformScript": "# Nothing to do: one row per (cluster size, block size).\n",
-            "layoutScript": "# One fence: cycles against the threads per block, one panel per cluster size.\nimport matplotlib as mpl\nHOUSE = {\n    \"font.size\": 16, \"axes.titlesize\": 17, \"axes.labelsize\": 16,\n    \"xtick.labelsize\": 13, \"ytick.labelsize\": 13, \"figure.titlesize\": 18,\n    \"axes.spines.right\": False, \"axes.spines.top\": False,\n    \"lines.linewidth\": 2.2, \"lines.markersize\": 7,\n}\nTITLE = \"fence.proxy.async.shared::cluster: mean of 1000 iterations after warmup\"\nCOLOR = \"#1f77b4\"\n\n\ndef customize_matplotlib(fig, ax, config):\n    mpl.rcdefaults()\n    mpl.rcParams.update(HOUSE)\n    fig.clear()\n    fig.set_layout_engine(\"constrained\")\n    fig.set_size_inches(13, 6)\n    axes = fig.subplots(1, 2, sharey=True)\n    sizes = sorted(df[\"block_size\"].unique())\n    x = {s: i for i, s in enumerate(sizes)}   # equal steps: the sizes double\n    for axis, cluster_size in zip(axes, (1, 12)):\n        d = df[df[\"cluster_size\"] == cluster_size].sort_values(\"block_size\")\n        where = [x[s] for s in d[\"block_size\"]]\n        # The line is the median over the blocks; the bars are their min and max:\n        # in a cluster the blocks sit on different TPCs.\n        axis.errorbar(where, d[\"median_cycles\"],\n                      yerr=[d[\"median_cycles\"] - d[\"min_cycles\"], d[\"max_cycles\"] - d[\"median_cycles\"]],\n                      color=COLOR, marker=\"o\", capsize=4)\n        for i, top, value in zip(where, d[\"max_cycles\"], d[\"median_cycles\"]):\n            axis.annotate(f\"{value:.0f}\", (i, top), xytext=(0, 7), textcoords=\"offset points\",\n                          ha=\"center\", fontsize=12, color=\"0.25\")\n        axis.set_xticks(range(len(sizes)))\n        axis.set_xticklabels([str(int(s)) for s in sizes])\n        axis.set_xlabel(\"threads per block\")\n        axis.set_title(\"1 block\" if cluster_size == 1 else f\"cluster of {cluster_size} blocks\")\n        axis.grid(True, axis=\"y\", alpha=0.3)\n    axes[0].set_ylabel(\"cycles\")\n    axes[0].set_ylim(0, df[\"max_cycles\"].max() * 1.15)   # room for the labels\n    fig.suptitle(TITLE)\n\n# ---- reference latencies, added to every panel ----------------------------\n# The latency of one load from each memory level (random pointer chase, median\n# cycles), for the machine whose data this is ($MACHINE, as in parser.py).\n# Drawn only where they fall inside the panel's own y range.\nimport os as _os\n\nREFERENCE = {\n    \"dgx-spark\": [(\"SMEM\", 33), (\"DSMEM\", 200), (\"L2\", 340), (\"GMEM\", 966)],   # GB10\n    \"isarco\": [(\"SMEM\", 29), (\"DSMEM\", 210), (\"L2\", 283), (\"GMEM\", 662)],      # H200 NVL\n}\nREFERENCE_COLORS = {\"SMEM\": \"#2ca02c\", \"DSMEM\": \"#1f77b4\", \"L2\": \"#ff7f0e\", \"GMEM\": \"#d62728\"}\n\n\ndef reference_lines(axis):\n    lo, hi = axis.get_ylim()\n    shown = [(name, cycles) for name, cycles in REFERENCE[_os.environ.get(\"MACHINE\", \"dgx-spark\")]\n             if lo < cycles < hi]\n    label_y = -1.0   # the labels are spread out so that close lines stay readable\n    for name, cycles in shown:\n        axis.axhline(cycles, color=REFERENCE_COLORS[name], linestyle=\"--\", linewidth=1.2,\n                     alpha=0.7, zorder=0)\n        label_y = max((cycles - lo) / (hi - lo), label_y + 0.05)   # height as a fraction of the axis\n        axis.text(1.0, label_y, f\" {name} {cycles}\", transform=axis.transAxes,\n                  ha=\"left\", va=\"center\", fontsize=11, color=REFERENCE_COLORS[name])\n\n\n_draw_panels = customize_matplotlib\n\n\ndef customize_matplotlib(fig, ax, config):\n    _draw_panels(fig, ax, config)\n    for axis in fig.axes:\n        reference_lines(axis)\n"
+            "showLegend": false,
+            "transformScript": "",
+            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+            "errorStyle": "bars",
+            "xLabel": "threads per block",
+            "yLabel": "cycles (median of the blocks; bars: min and max)",
+            "xScale": "log2",
+            "yMin": 0,
+            "errorYLow": "below",
+            "errorYHigh": "above",
+            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "yLines": [
+              {
+                "value": 33,
+                "color": "#2ca02c",
+                "width": 1.2,
+                "linestyle": "dash",
+                "label": "SMEM 33",
+                "label_position": "end",
+                "label_orientation": "horizontal"
+              }
+            ],
+            "legendPosition": "right"
           }
         ]
       }
@@ -355,40 +1115,111 @@
     {
       "version": 3,
       "label": "cost by TPC position, for each GPC",
-      "mode": "grid",
+      "mode": "facet",
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT f.piece, f.cycles, t.gpc, t.tpc_pos\nFROM fence_placement f JOIN l2_topology t ON f.sm = t.smid\nUNION ALL\nSELECT 'L2 load', median, gpc, tpc_pos FROM l2_topology",
+        "sql": "SELECT f.piece AS quantity, printf('GPC %2d', t.gpc) AS gpc, t.tpc_pos,\n       AVG(f.cycles) AS cycles          -- a TPC is two SMs: their mean\nFROM fence_placement f JOIN l2_topology t ON f.sm = t.smid\nGROUP BY f.piece, t.gpc, t.tpc_pos\nUNION ALL\nSELECT 'L2 load', printf('GPC %2d', gpc), tpc_pos, AVG(median)\nFROM l2_topology\nGROUP BY gpc, tpc_pos\nORDER BY 1, 2, 3\n",
         "plotType": "line",
+        "chartTitle": "",
         "x": "tpc_pos",
         "y": [
           "cycles"
         ],
-        "transformScript": "# One point per (quantity, GPC, TPC position): the mean of the TPC's two SMs.\ndf = df.groupby(['piece', 'gpc', 'tpc_pos'], as_index=False)['cycles'].mean()",
-        "layoutScript": "# Slide \"cost by TPC position, for each GPC\" as a plot: one panel per\n# quantity, the TPC positions on x (from the farthest to the closest TPC, i.e.\n# from the most expensive cluster.sync() to the cheapest), one line per GPC.\nimport matplotlib as mpl\n\nHOUSE = {\n    \"font.size\": 16, \"axes.titlesize\": 17, \"axes.labelsize\": 16,\n    \"xtick.labelsize\": 13, \"ytick.labelsize\": 13, \"legend.fontsize\": 13, \"figure.titlesize\": 18,\n    \"axes.spines.right\": False, \"axes.spines.top\": False,\n    \"lines.linewidth\": 2.2, \"lines.markersize\": 7,\n}\nPANELS = [(\"cluster.sync()\", \"cluster.sync()\"), (\"relaxed arrive + wait\", \"relaxed barrier\"),\n          (\"fence.acq_rel.gpu\", \"GPU fence\"), (\"L2 load\", \"L2 load\")]\nCOLORS = [\"#1f77b4\", \"#ff7f0e\", \"#2ca02c\", \"#d62728\", \"#9467bd\", \"#8c564b\", \"#e377c2\", \"#7f7f7f\"]\n\n\ndef customize_matplotlib(fig, ax, config):\n    mpl.rcdefaults()\n    mpl.rcParams.update(HOUSE)\n    fig.clear()\n    fig.set_layout_engine(\"constrained\")\n    fig.set_size_inches(20, 5.8)\n    axes = fig.subplots(1, len(PANELS))\n    # x order: positions from the most expensive cluster.sync() to the cheapest\n    sync = df[df[\"piece\"] == \"cluster.sync()\"].groupby(\"tpc_pos\")[\"cycles\"].mean()\n    order = list(sync.sort_values(ascending=False).index)\n    x = {p: i for i, p in enumerate(order)}\n    for axis, (piece, title) in zip(axes, PANELS):\n        part = df[df[\"piece\"] == piece]\n        # GPCs with exactly the same values share one line (they would hide each other)\n        same = {}\n        for g in sorted(part[\"gpc\"].unique()):\n            line = part[part[\"gpc\"] == g].sort_values(\"tpc_pos\", key=lambda s: s.map(x))\n            key = tuple(zip(line[\"tpc_pos\"], line[\"cycles\"].round(1)))\n            same.setdefault(key, []).append(g)\n        n_gpcs = part[\"gpc\"].nunique()\n        for key, gpcs in same.items():\n            label = f\"all {n_gpcs} GPCs\" if len(gpcs) == n_gpcs else \"GPC \" + \", \".join(map(str, gpcs))\n            color = \"black\" if len(gpcs) == n_gpcs else COLORS[gpcs[0] % len(COLORS)]\n            axis.plot([x[p] for p, _ in key], [c for _, c in key], marker=\"o\", color=color, label=label)\n        axis.legend(frameon=False, fontsize=12)\n        axis.set_xticks(range(len(order)))\n        axis.set_xticklabels([str(int(p)) for p in order])\n        axis.set_xlabel(\"TPC position\")\n        axis.set_title(title)\n        axis.grid(True, alpha=0.3)\n        lo, hi = part[\"cycles\"].min(), part[\"cycles\"].max()\n        pad = max(5, 0.15 * (hi - lo))\n        axis.set_ylim(lo - pad, hi + pad)\n    axes[0].set_ylabel(\"cycles\")\n    fig.suptitle(\"Cost by TPC position, for each GPC (farthest TPC on the left)\")\n\n# ---- reference latencies, added to every panel ----------------------------\n# The latency of one load from each memory level (random pointer chase, median\n# cycles), for the machine whose data this is ($MACHINE, as in parser.py).\n# Drawn only where they fall inside the panel's own y range.\nimport os as _os\n\nREFERENCE = {\n    \"dgx-spark\": [(\"SMEM\", 33), (\"DSMEM\", 200), (\"L2\", 340), (\"GMEM\", 966)],   # GB10\n    \"isarco\": [(\"SMEM\", 29), (\"DSMEM\", 210), (\"L2\", 283), (\"GMEM\", 662)],      # H200 NVL\n}\nREFERENCE_COLORS = {\"SMEM\": \"#2ca02c\", \"DSMEM\": \"#1f77b4\", \"L2\": \"#ff7f0e\", \"GMEM\": \"#d62728\"}\n\n\ndef reference_lines(axis):\n    lo, hi = axis.get_ylim()\n    shown = [(name, cycles) for name, cycles in REFERENCE[_os.environ.get(\"MACHINE\", \"dgx-spark\")]\n             if lo < cycles < hi]\n    label_y = -1.0   # the labels are spread out so that close lines stay readable\n    for name, cycles in shown:\n        axis.axhline(cycles, color=REFERENCE_COLORS[name], linestyle=\"--\", linewidth=1.2,\n                     alpha=0.7, zorder=0)\n        label_y = max((cycles - lo) / (hi - lo), label_y + 0.05)   # height as a fraction of the axis\n        axis.text(1.0, label_y, f\" {name} {cycles}\", transform=axis.transAxes,\n                  ha=\"left\", va=\"center\", fontsize=11, color=REFERENCE_COLORS[name])\n\n\n_draw_panels = customize_matplotlib\n\n\ndef customize_matplotlib(fig, ax, config):\n    _draw_panels(fig, ax, config)\n    for axis in fig.axes:\n        reference_lines(axis)\n"
+        "showLegend": true,
+        "transformScript": "",
+        "layoutScript": "",
+        "errorStyle": "bars",
+        "group": [
+          "gpc"
+        ],
+        "xLabel": "TPC position inside the GPC",
+        "yLabel": "cycles",
+        "legendPosition": "right"
       },
       "grid": {
         "rows": 1,
         "cols": 1,
         "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "label",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "",
+        "showLegend": true,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "quantity"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 4,
+        "groupBy": [
+          "quantity"
+        ],
+        "figureWidth": 18,
+        "figureHeight": 4.8,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "{value}",
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT f.piece, f.cycles, t.gpc, t.tpc_pos\nFROM fence_placement f JOIN l2_topology t ON f.sm = t.smid\nUNION ALL\nSELECT 'L2 load', median, gpc, tpc_pos FROM l2_topology",
+            "sql": "SELECT f.piece AS quantity, printf('GPC %2d', t.gpc) AS gpc, t.tpc_pos,\n       AVG(f.cycles) AS cycles          -- a TPC is two SMs: their mean\nFROM fence_placement f JOIN l2_topology t ON f.sm = t.smid\nGROUP BY f.piece, t.gpc, t.tpc_pos\nUNION ALL\nSELECT 'L2 load', printf('GPC %2d', gpc), tpc_pos, AVG(median)\nFROM l2_topology\nGROUP BY gpc, tpc_pos\nORDER BY 1, 2, 3\n",
             "plotType": "line",
+            "chartTitle": "",
             "x": "tpc_pos",
             "y": [
               "cycles"
             ],
-            "transformScript": "# One point per (quantity, GPC, TPC position): the mean of the TPC's two SMs.\ndf = df.groupby(['piece', 'gpc', 'tpc_pos'], as_index=False)['cycles'].mean()",
-            "layoutScript": "# Slide \"cost by TPC position, for each GPC\" as a plot: one panel per\n# quantity, the TPC positions on x (from the farthest to the closest TPC, i.e.\n# from the most expensive cluster.sync() to the cheapest), one line per GPC.\nimport matplotlib as mpl\n\nHOUSE = {\n    \"font.size\": 16, \"axes.titlesize\": 17, \"axes.labelsize\": 16,\n    \"xtick.labelsize\": 13, \"ytick.labelsize\": 13, \"legend.fontsize\": 13, \"figure.titlesize\": 18,\n    \"axes.spines.right\": False, \"axes.spines.top\": False,\n    \"lines.linewidth\": 2.2, \"lines.markersize\": 7,\n}\nPANELS = [(\"cluster.sync()\", \"cluster.sync()\"), (\"relaxed arrive + wait\", \"relaxed barrier\"),\n          (\"fence.acq_rel.gpu\", \"GPU fence\"), (\"L2 load\", \"L2 load\")]\nCOLORS = [\"#1f77b4\", \"#ff7f0e\", \"#2ca02c\", \"#d62728\", \"#9467bd\", \"#8c564b\", \"#e377c2\", \"#7f7f7f\"]\n\n\ndef customize_matplotlib(fig, ax, config):\n    mpl.rcdefaults()\n    mpl.rcParams.update(HOUSE)\n    fig.clear()\n    fig.set_layout_engine(\"constrained\")\n    fig.set_size_inches(20, 5.8)\n    axes = fig.subplots(1, len(PANELS))\n    # x order: positions from the most expensive cluster.sync() to the cheapest\n    sync = df[df[\"piece\"] == \"cluster.sync()\"].groupby(\"tpc_pos\")[\"cycles\"].mean()\n    order = list(sync.sort_values(ascending=False).index)\n    x = {p: i for i, p in enumerate(order)}\n    for axis, (piece, title) in zip(axes, PANELS):\n        part = df[df[\"piece\"] == piece]\n        # GPCs with exactly the same values share one line (they would hide each other)\n        same = {}\n        for g in sorted(part[\"gpc\"].unique()):\n            line = part[part[\"gpc\"] == g].sort_values(\"tpc_pos\", key=lambda s: s.map(x))\n            key = tuple(zip(line[\"tpc_pos\"], line[\"cycles\"].round(1)))\n            same.setdefault(key, []).append(g)\n        n_gpcs = part[\"gpc\"].nunique()\n        for key, gpcs in same.items():\n            label = f\"all {n_gpcs} GPCs\" if len(gpcs) == n_gpcs else \"GPC \" + \", \".join(map(str, gpcs))\n            color = \"black\" if len(gpcs) == n_gpcs else COLORS[gpcs[0] % len(COLORS)]\n            axis.plot([x[p] for p, _ in key], [c for _, c in key], marker=\"o\", color=color, label=label)\n        axis.legend(frameon=False, fontsize=12)\n        axis.set_xticks(range(len(order)))\n        axis.set_xticklabels([str(int(p)) for p in order])\n        axis.set_xlabel(\"TPC position\")\n        axis.set_title(title)\n        axis.grid(True, alpha=0.3)\n        lo, hi = part[\"cycles\"].min(), part[\"cycles\"].max()\n        pad = max(5, 0.15 * (hi - lo))\n        axis.set_ylim(lo - pad, hi + pad)\n    axes[0].set_ylabel(\"cycles\")\n    fig.suptitle(\"Cost by TPC position, for each GPC (farthest TPC on the left)\")\n\n# ---- reference latencies, added to every panel ----------------------------\n# The latency of one load from each memory level (random pointer chase, median\n# cycles), for the machine whose data this is ($MACHINE, as in parser.py).\n# Drawn only where they fall inside the panel's own y range.\nimport os as _os\n\nREFERENCE = {\n    \"dgx-spark\": [(\"SMEM\", 33), (\"DSMEM\", 200), (\"L2\", 340), (\"GMEM\", 966)],   # GB10\n    \"isarco\": [(\"SMEM\", 29), (\"DSMEM\", 210), (\"L2\", 283), (\"GMEM\", 662)],      # H200 NVL\n}\nREFERENCE_COLORS = {\"SMEM\": \"#2ca02c\", \"DSMEM\": \"#1f77b4\", \"L2\": \"#ff7f0e\", \"GMEM\": \"#d62728\"}\n\n\ndef reference_lines(axis):\n    lo, hi = axis.get_ylim()\n    shown = [(name, cycles) for name, cycles in REFERENCE[_os.environ.get(\"MACHINE\", \"dgx-spark\")]\n             if lo < cycles < hi]\n    label_y = -1.0   # the labels are spread out so that close lines stay readable\n    for name, cycles in shown:\n        axis.axhline(cycles, color=REFERENCE_COLORS[name], linestyle=\"--\", linewidth=1.2,\n                     alpha=0.7, zorder=0)\n        label_y = max((cycles - lo) / (hi - lo), label_y + 0.05)   # height as a fraction of the axis\n        axis.text(1.0, label_y, f\" {name} {cycles}\", transform=axis.transAxes,\n                  ha=\"left\", va=\"center\", fontsize=11, color=REFERENCE_COLORS[name])\n\n\n_draw_panels = customize_matplotlib\n\n\ndef customize_matplotlib(fig, ax, config):\n    _draw_panels(fig, ax, config)\n    for axis in fig.axes:\n        reference_lines(axis)\n"
+            "showLegend": true,
+            "transformScript": "",
+            "layoutScript": "",
+            "errorStyle": "bars",
+            "group": [
+              "gpc"
+            ],
+            "xLabel": "TPC position inside the GPC",
+            "yLabel": "cycles",
+            "legendPosition": "right"
           }
         ]
       }
     }
   ],
   "style": {
-    "dpi": 160
-  }
+    "dpi": 160,
+    "font_family": "DejaVu Sans",
+    "title_size": 16,
+    "label_size": 15,
+    "tick_size": 12,
+    "legend_size": 12,
+    "line_width": 2.2,
+    "marker_size": 6,
+    "mirror": false,
+    "grid": true,
+    "palette": [
+      "#1f77b4",
+      "#ff7f0e",
+      "#2ca02c",
+      "#d62728",
+      "#9467bd",
+      "#8c564b",
+      "#e377c2",
+      "#7f7f7f",
+      "#bcbd22",
+      "#17becf",
+      "#000000",
+      "#aec7e8"
+    ]
+  },
+  "script_paths": [
+    "tools",
+    "../../tools",
+    "../../../tools"
+  ]
 }
