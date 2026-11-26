@@ -71,19 +71,21 @@ MACHINE=isarco sbatchman visualize     # the H200 jobs
 
 This runs `parser.py` over the jobs of that machine, writes
 `SbatchMan/data.sqlite`, and opens the plot builder; open a workspace there
-(`--presets dgx-spark/barriers/plots-naive.json`, or "Import workspace" in the
+(`--presets dgx-spark/barriers/gb10/plots-naive.json`, or "Import workspace" in the
 app). The tabs use the app's own controls (x, y, group, facets, error bars,
 reference lines); the little Python they share is in `tools/plot_helpers.py`,
 which the app finds through the `script_paths` of the workspace.
 
 Two machines, one set of workspaces. Only the reference lines are numbers of
-one machine, so the seven workspaces that draw them have an H200 copy in an
-`h200/` folder, written by `python3 tools/make_h200_workspaces.py`.
+one machine, so the eight workspaces that draw them come in two copies, one in
+a `gb10/` folder and one in an `h200/` folder next to it; the H200 copy is
+written from the GB10 one by `python3 tools/make_h200_workspaces.py`. The
+workspaces without such lines sit at the top of their folder and serve both.
 
 To write every tab of a workspace as a PNG without opening the browser:
 
 ```sh
 PY=$(head -1 $(which sbatchman) | sed 's/^#!//')
-$PY tools/export_images.py SbatchMan/data.sqlite dgx-spark/barriers/plots-naive.json \
+$PY tools/export_images.py SbatchMan/data.sqlite dgx-spark/barriers/gb10/plots-naive.json \
     slides/dgx-spark/images/barriers
 ```

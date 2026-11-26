@@ -35,7 +35,7 @@
 
 #include <cooperative_groups.h>
 
-#include "barriers_host.cuh"   // arrive_time[][], and the host side: flags, launches, CSV
+#include "barriers.cuh"   // arrive_time[][], and the host side: flags, launches, CSV
 
 // 1 GiB of 4-byte words: far larger than L2 (24 MiB on GB10, 60 MiB on H200).
 constexpr size_t BUFFER_WORDS = size_t(1) << 28;
@@ -117,10 +117,10 @@ __global__ void grid_sync_kernel(const unsigned* buf, unsigned seed) {
 }
 
 int main(int argc, char** argv) {
-    BarrierRun run = barrier_setup(argc, argv, "barriers-gmem", (const void*)barrier_kernel,
-                                   (const void*)cluster_sync_kernel,
-                                   (const void*)cluster_relaxed_kernel,
-                                   (const void*)grid_sync_kernel);
+    BarrierRun run = barrier_setup(argc, argv, "barriers-gmem",
+                                   {(const void*)barrier_kernel, (const void*)cluster_sync_kernel,
+                                    (const void*)cluster_relaxed_kernel,
+                                    (const void*)grid_sync_kernel});
     unsigned* buf;
     CUDA_CHECK(cudaMalloc(&buf, BUFFER_WORDS * sizeof(unsigned)));
     CUDA_CHECK(cudaMemset(buf, 0, BUFFER_WORDS * sizeof(unsigned)));

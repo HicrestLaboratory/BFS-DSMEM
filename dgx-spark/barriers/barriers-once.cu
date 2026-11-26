@@ -1,9 +1,10 @@
-// barriers.cu — how long each thread waits in ONE barrier. The kernels are
-// those of paper-benchmark/paper-barriers-naive.cu (plus cluster-relaxed); only
-// the host side changes: flags instead of a fixed sweep, and one CSV row per
-// thread per launch.
+// barriers-once.cu — how long each thread waits in ONE barrier. The kernels
+// are those of paper-benchmark/paper-barriers-naive.cu (plus cluster-relaxed);
+// only the host side changes: flags instead of a fixed sweep, and one CSV row
+// per thread per launch. The steady state, many barriers back to back, is
+// barriers-warmed.cu.
 //
-// plots-naive.json shows every thread. plots-warp0.json shows only the threads of
+// gb10/plots-naive.json shows every thread. gb10/plots-warp0.json shows only the threads of
 // warp 0 (thread < 32): warp 0 does the work of the barrier (e.g. in
 // grid.sync() it is warp 0 that does the atomic in global memory and spins on
 // it), so its clock read comes after the barrier is really over. The other
@@ -35,12 +36,12 @@
 //   other warps, which in fact wait just as long. barriers-shared.cu adds a
 //   shared-memory load after the barrier to fix this.
 //
-// Build: make barriers
-// Run:   build/barriers --barrier grid --blocks 12 --block-size 128 --reps 11
+// Build: make barriers-once
+// Run:   build/barriers-once --barrier grid --blocks 12 --block-size 128 --reps 11
 
 #include <cooperative_groups.h>
 
-#include "barriers_host.cuh"   // arrive_time[][], and the host side: flags, launches, CSV
+#include "barriers.cuh"   // arrive_time[][], and the host side: flags, launches, CSV
 
 __global__ void barrier_kernel() {
     long long start = clock64();
@@ -83,10 +84,10 @@ __global__ void grid_sync_kernel() {
 }
 
 int main(int argc, char** argv) {
-    BarrierRun run = barrier_setup(argc, argv, "barriers", (const void*)barrier_kernel,
-                                   (const void*)cluster_sync_kernel,
-                                   (const void*)cluster_relaxed_kernel,
-                                   (const void*)grid_sync_kernel);
+    BarrierRun run = barrier_setup(argc, argv, "barriers-once",
+                                   {(const void*)barrier_kernel, (const void*)cluster_sync_kernel,
+                                    (const void*)cluster_relaxed_kernel,
+                                    (const void*)grid_sync_kernel});
     for (int w = 0; w < run.a.warmup; w++) barrier_launch(run, nullptr);
     for (int rep = 0; rep < run.a.reps; rep++) {
         barrier_launch(run, nullptr);

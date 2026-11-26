@@ -33,7 +33,7 @@
 
 #include <cooperative_groups.h>
 
-#include "barriers_host.cuh"   // arrive_time[][], and the host side: flags, launches, CSV
+#include "barriers.cuh"   // arrive_time[][], and the host side: flags, launches, CSV
 
 __device__ unsigned l2_word;   // the word every thread loads
 // Loads the word once, before the first clock read: L2 does not keep it from one
@@ -114,10 +114,10 @@ __global__ void grid_sync_kernel() {
 }
 
 int main(int argc, char** argv) {
-    BarrierRun run = barrier_setup(argc, argv, "barriers-l2", (const void*)barrier_kernel,
-                                   (const void*)cluster_sync_kernel,
-                                   (const void*)cluster_relaxed_kernel,
-                                   (const void*)grid_sync_kernel);
+    BarrierRun run = barrier_setup(argc, argv, "barriers-l2",
+                                   {(const void*)barrier_kernel, (const void*)cluster_sync_kernel,
+                                    (const void*)cluster_relaxed_kernel,
+                                    (const void*)grid_sync_kernel});
     for (int w = 0; w < run.a.warmup; w++) barrier_launch(run, nullptr);
     for (int rep = 0; rep < run.a.reps; rep++) {
         barrier_launch(run, nullptr);

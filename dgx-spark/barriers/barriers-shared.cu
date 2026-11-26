@@ -22,7 +22,7 @@
 //
 //   Why the load? A barrier compiles to BAR.SYNC.DEFER_BLOCKING: the warp is
 //   not stopped AT the barrier but a few instructions later. A clock read is
-//   not a memory access, so in barriers.cu it can execute before the
+//   not a memory access, so in barriers-once.cu it can execute before the
 //   barrier is over. A load can not: it has to see the writes made before
 //   the barrier, so it waits for the release, and the warp issues in order,
 //   so the clock read behind it waits too. The price is the load itself:
@@ -34,7 +34,7 @@
 
 #include <cooperative_groups.h>
 
-#include "barriers_host.cuh"   // arrive_time[][], and the host side: flags, launches, CSV
+#include "barriers.cuh"   // arrive_time[][], and the host side: flags, launches, CSV
 
 __global__ void barrier_kernel() {
     __shared__ unsigned word;
@@ -102,10 +102,10 @@ __global__ void grid_sync_kernel() {
 }
 
 int main(int argc, char** argv) {
-    BarrierRun run = barrier_setup(argc, argv, "barriers-shared", (const void*)barrier_kernel,
-                                   (const void*)cluster_sync_kernel,
-                                   (const void*)cluster_relaxed_kernel,
-                                   (const void*)grid_sync_kernel);
+    BarrierRun run = barrier_setup(argc, argv, "barriers-shared",
+                                   {(const void*)barrier_kernel, (const void*)cluster_sync_kernel,
+                                    (const void*)cluster_relaxed_kernel,
+                                    (const void*)grid_sync_kernel});
     for (int w = 0; w < run.a.warmup; w++) barrier_launch(run, nullptr);
     for (int rep = 0; rep < run.a.reps; rep++) {
         barrier_launch(run, nullptr);

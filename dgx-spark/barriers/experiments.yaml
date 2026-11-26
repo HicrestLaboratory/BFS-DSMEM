@@ -1,26 +1,30 @@
-# SbatchMan batch definition: how long one barrier takes (barriers.cu,
-# barriers-shared.cu, barriers-l2.cu and barriers-gmem.cu).
+# SbatchMan batch definition: how long one barrier takes (barriers-once.cu,
+# barriers-warmed.cu, barriers-shared.cu, barriers-l2.cu and barriers-gmem.cu).
 #
 # Run from THIS directory (the job's working directory is where you launch):
 #     sbatchman launch -f experiments.yaml
 # and look at the results with
-#     sbatchman visualize --presets plots-naive.json    # or plots-warp0, plots-shared,
-#                                                       # plots-l2, plots-gmem, plots-fence
+#     sbatchman visualize --presets gb10/plots-naive.json    # or plots-warp0, plots-shared,
+#                                                            # plots-l2, plots-gmem, plots-warmed,
+#                                                            # plots-fence
+#     (the H200 copies of the workspaces are in h200/)
 #
 # SbatchMan takes the cartesian product of the `variables` used by a command
 # and substitutes {name}. Tags become directory names under
 # SbatchMan/experiments/<cluster>/<config>/<tag>/<timestamp>/, so each tag
 # carries the parameters that identify the job.
 #
-# The programs run the same sweep and time the same thing, end - start
-# around ONE barrier, with one CSV row per thread per launch:
-#   barriers         the paper's method. plots-naive.json shows every thread,
-#                    plots-warp0.json only warp 0 (thread < 32): warp 0 does the work
+# The programs run the same sweep, with one CSV row per thread per launch.
+# All but barriers-warmed time end - start around ONE barrier:
+#   barriers-once    the paper's method. gb10/plots-naive.json shows every thread,
+#                    gb10/plots-warp0.json only warp 0 (thread < 32): warp 0 does the work
 #                    of the barrier, so its clock read is not early;
 #   barriers-shared  + a shared-memory load after the barrier so the clock
 #                    read cannot run early;
 #   barriers-l2      the same with a load from L2;
-#   barriers-gmem    the same with a load that misses L2 and goes to DRAM.
+#   barriers-gmem    the same with a load that misses L2 and goes to DRAM;
+#   barriers-warmed  the steady state: the mean of 1000 back-to-back barriers
+#                    per thread (gb10/plots-warmed.json).
 # 5 launches: a job with 12 blocks x 1024 threads is already 61440 rows.
 
 sequential: True
@@ -33,7 +37,7 @@ configs:
 
 
 variables:
-  program: [barriers, barriers-shared, barriers-l2, barriers-gmem]
+  program: [barriers-once, barriers-warmed, barriers-shared, barriers-l2, barriers-gmem]
   reps: [5]
   block_size: [32, 64, 128, 256, 512, 1024]
 
@@ -54,7 +58,7 @@ jobs:
       blocks: [2, 12]
     command: "../../build/{program} --barrier {barrier} --blocks {blocks} --block-size {block_size} --reps {reps}"
 
-  # Every piece of cluster.sync() and every fence (plots-fence.json).
+  # Every piece of cluster.sync() and every fence (gb10/plots-fence.json).
   - config: local
     tag: "fence_parts_cluster_size_{cluster_size}_block_size_{block_size}"
     variables:

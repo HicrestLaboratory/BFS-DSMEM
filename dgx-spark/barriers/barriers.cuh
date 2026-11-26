@@ -1,7 +1,8 @@
-// barriers_host.cuh — the host side of barriers.cu, barriers-shared.cu,
-// barriers-l2.cu and barriers-gmem.cu. The four programs differ only in their
-// kernels (what comes after the barrier, before the second clock read);
-// everything else is here: the flags, the launches and the CSV.
+// barriers.cuh — the host side of barriers-once.cu, barriers-warmed.cu,
+// barriers-shared.cu, barriers-l2.cu and barriers-gmem.cu. The five programs
+// differ only in their kernels (how the barrier is timed, and what comes after
+// it before the second clock read); everything else is here: the flags, the
+// launches and the CSV.
 //
 // FLAGS
 //   --barrier B       syncthreads | cluster | cluster-relaxed | grid
@@ -32,18 +33,25 @@ __managed__ long long arrive_time[MAX_BLOCKS][MAX_THREADS];
 // One run of one program: what was asked for, and the kernel that does it.
 struct BarrierRun {
     Args a;
-    const char* program;       // "barriers", "barriers-shared", ...
+    const char* program;       // "barriers-once", "barriers-warmed", "barriers-shared", ...
     const char* barrier;       // the value of --barrier
     const void* kernel;        // the kernel of that barrier
     bool grid;                 // grid.sync(): launched cooperatively
     std::vector<double> all;   // every measurement, for the summary
 };
 
+// The kernels of a program, one per value of --barrier.
+struct BarrierKernels {
+    const void* syncthreads;
+    const void* cluster;
+    const void* cluster_relaxed;
+    const void* grid;
+};
+
 // Read the flags, check them, pick the kernel of --barrier among the
 // program's four, and print the '#' lines and the CSV header.
 inline BarrierRun barrier_setup(int argc, char** argv, const char* program,
-                                const void* syncthreads_kernel, const void* cluster_kernel,
-                                const void* cluster_relaxed_kernel, const void* grid_kernel) {
+                                const BarrierKernels& k) {
     BarrierRun run;
     run.program = program;
     run.a.blocks = 1;
@@ -60,10 +68,10 @@ inline BarrierRun barrier_setup(int argc, char** argv, const char* program,
 
     run.barrier = a.barrier ? a.barrier : "cluster";
     run.kernel = nullptr;
-    if (strcmp(run.barrier, "syncthreads") == 0)     run.kernel = syncthreads_kernel;
-    if (strcmp(run.barrier, "cluster") == 0)         run.kernel = cluster_kernel;
-    if (strcmp(run.barrier, "cluster-relaxed") == 0) run.kernel = cluster_relaxed_kernel;
-    if (strcmp(run.barrier, "grid") == 0)            run.kernel = grid_kernel;
+    if (strcmp(run.barrier, "syncthreads") == 0)     run.kernel = k.syncthreads;
+    if (strcmp(run.barrier, "cluster") == 0)         run.kernel = k.cluster;
+    if (strcmp(run.barrier, "cluster-relaxed") == 0) run.kernel = k.cluster_relaxed;
+    if (strcmp(run.barrier, "grid") == 0)            run.kernel = k.grid;
     if (!run.kernel) {
         fprintf(stderr, "%s: --barrier must be syncthreads, cluster, cluster-relaxed or grid\n",
                 program);
@@ -74,7 +82,7 @@ inline BarrierRun barrier_setup(int argc, char** argv, const char* program,
                 MAX_THREADS, MAX_BLOCKS);
         exit(1);
     }
-    run.grid = (run.kernel == grid_kernel);
+    run.grid = (run.kernel == k.grid);
     if (!run.grid) allow_big_clusters(run.kernel);
 
     char extra[200];

@@ -4,7 +4,7 @@
 #     sbatchman launch -f experiments.yaml
 #     sbatchman launch -f experiments.yaml -t 'dsmem*'     # only the DSMEM jobs
 # and look at the results with
-#     sbatchman visualize --presets plots.json
+#     sbatchman visualize --presets gb10/plots.json     # h200/plots.json for the H200
 #
 # SbatchMan takes the cartesian product of the `variables` used by a command
 # and substitutes {name}. Tags become directory names under

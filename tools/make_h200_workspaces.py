@@ -3,23 +3,26 @@ reference lines.
 
 The reference lines of a tab (the app's "Horizontal lines" / "Vertical lines")
 are numbers measured on one machine: the latency of a load from each memory
-level, and the sizes of the caches. The workspaces in dgx-spark/ hold the GB10
-numbers; this script writes a copy of each one with the H200 numbers into an
-h200/ folder next to it. Everything else in the copies is identical, so edit
-the GB10 workspace and run this script again:
+level, and the sizes of the caches. Each of these workspaces lives in a gb10/
+folder with the GB10 numbers; this script writes a copy with the H200 numbers
+into the h200/ folder next to it. Everything else in the copies is identical,
+so edit the GB10 workspace and run this script again:
 
     python3 tools/make_h200_workspaces.py
 
-Workspaces without reference lines work for both machines as they are.
+Workspaces without machine-specific reference lines work for both machines as
+they are, and stay at the top of their folder.
 """
 import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent / "dgx-spark"
 
-WORKSPACES = ["barriers/plots-naive.json", "barriers/plots-warp0.json", "barriers/plots-shared.json",
-              "barriers/plots-l2.json", "barriers/plots-gmem.json", "barriers/plots-fence.json",
-              "latency/plots.json"]
+# The GB10 originals, in <folder>/gb10/; the copies go to <folder>/h200/.
+WORKSPACES = ["barriers/gb10/plots-naive.json", "barriers/gb10/plots-warp0.json",
+              "barriers/gb10/plots-shared.json", "barriers/gb10/plots-l2.json",
+              "barriers/gb10/plots-gmem.json", "barriers/gb10/plots-warmed.json",
+              "barriers/gb10/plots-fence.json", "latency/gb10/plots.json"]
 
 # GB10 value -> (H200 value, H200 label).
 HORIZONTAL = {   # latency of one load, in cycles (latency/experiments.yaml on each machine)
@@ -47,7 +50,7 @@ for name in WORKSPACES:
         for panel in [tab["single"]] + tab["grid"]["panels"]:
             translate(panel.get("yLines", []), HORIZONTAL)
             translate(panel.get("xLines", []), VERTICAL)
-    target = ROOT / Path(name).parent / "h200" / Path(name).name
+    target = ROOT / Path(name).parent.parent / "h200" / Path(name).name
     target.parent.mkdir(exist_ok=True)
     json.dump(workspace, open(target, "w"), indent=2)
     print(target.relative_to(ROOT.parent))

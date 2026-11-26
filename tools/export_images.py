@@ -5,7 +5,7 @@ opening the browser. One file per tab: <out_dir>/<workspace>_<tab>.png
 Run from the root of the repository, with the Python of sbatchman:
 
     PY=$(head -1 $(which sbatchman) | sed 's/^#!//')
-    $PY tools/export_images.py SbatchMan/data.sqlite dgx-spark/barriers/plots-naive.json \
+    $PY tools/export_images.py SbatchMan/data.sqlite dgx-spark/barriers/gb10/plots-naive.json \
         slides/dgx-spark/images/barriers
 
 The database is the one `sbatchman visualize` builds with parser.py; for the

@@ -64,7 +64,7 @@ an SM's own shared memory, one block per SM on every SM)
   gbps_chip      all blocks' bytes over the slowest block's time.
 
 Tables `barriers`, `barriers_shared`, `barriers_l2` and `barriers_gmem`
-(dgx-spark/barriers/barriers.cu, barriers-shared.cu, barriers-l2.cu and
+(dgx-spark/barriers/barriers-once.cu, barriers-shared.cu, barriers-l2.cu and
 barriers-gmem.cu: how long each thread waits in ONE barrier)
   tag, barrier (syncthreads | cluster | cluster-relaxed | grid), block_size,
   blocks (cluster: the cluster size), seed, rep (the launch)
@@ -72,6 +72,11 @@ barriers-gmem.cu: how long each thread waits in ONE barrier)
                  the only warp whose clock read is surely not early
   cycles         end - start around the barrier; except in barriers it also
                  holds the load after the barrier (from shared memory, L2 or DRAM)
+
+Table `barriers_warmed` (dgx-spark/barriers/barriers-warmed.cu: the steady
+state, as fence.cu times its pieces) has the same columns, but
+  cycles         the mean of 1000 back-to-back barriers after 100 untimed ones,
+                 timed by each thread with one clock pair around the loop
 
 Table `fence` (dgx-spark/barriers/fence.cu parts: what each fence and each piece
 of cluster.sync() costs, the mean of 1000 back-to-back executions)
@@ -146,7 +151,16 @@ TABLES = {
     "op", "width", "stride_bytes", "block_size", "blocks", "steps", "seed", "rep",
     "bytes_per_block", "cycles", "ns", "bytes_per_cycle_per_sm", "gbps_per_sm", "gbps_chip",
   ]),
+  "barriers-once": ("barriers", [
+    "barrier", "block_size", "blocks", "seed", "rep", "block", "thread", "cycles",
+  ]),
+  # The name barriers-once.cu had before the split (barriers.cu). Only the H200
+  # jobs (cluster isarco) still write it: drop this entry once they are rerun
+  # with barriers-once and the old ones archived.
   "barriers": ("barriers", [
+    "barrier", "block_size", "blocks", "seed", "rep", "block", "thread", "cycles",
+  ]),
+  "barriers-warmed": ("barriers_warmed", [
     "barrier", "block_size", "blocks", "seed", "rep", "block", "thread", "cycles",
   ]),
   "barriers-shared": ("barriers_shared", [

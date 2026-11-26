@@ -39,11 +39,27 @@
 #include "../common/cluster.cuh"   // cluster_config(), allow_big_clusters()
 #include "../common/gpu.cuh"       // CUDA_CHECK, smid(), spin()
 #include "../common/output.cuh"    // median()
-#include "pieces.cuh"      // full_sync(), relaxed_sync(), fence_gpu(), ITERS, WARM
 
 namespace cg = cooperative_groups;
 
 constexpr int FLOOD_BLOCK_SIZE = 256;   // threads per block, measuring and flooding
+
+// The pieces measured here, the same PTX as in fence.cu (which explains what
+// cluster.sync() compiles to and what a fence is), with the same ITERS / WARM.
+constexpr int ITERS = 1000;   // timed executions of a piece
+constexpr int WARM = 100;     // untimed executions before them
+
+__device__ __forceinline__ void full_sync() {   // = cluster.sync()
+    asm volatile("barrier.cluster.arrive.release.aligned;\n\t"
+                 "barrier.cluster.wait.acquire.aligned;" ::: "memory");
+}
+__device__ __forceinline__ void relaxed_sync() {   // the same without the release fence
+    asm volatile("barrier.cluster.arrive.relaxed.aligned;\n\t"
+                 "barrier.cluster.wait.acquire.aligned;" ::: "memory");
+}
+__device__ __forceinline__ void fence_gpu() {
+    asm volatile("fence.acq_rel.gpu;" ::: "memory");
+}
 
 // What one block measured.
 struct Out {

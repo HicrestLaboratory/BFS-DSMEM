@@ -1,7 +1,20 @@
 // fence.cu — take cluster.sync() apart: what each piece costs and where the
 // barrier signal goes. (Whether it travels through L2: l2-dependency.cu.)
-// The pieces themselves are in pieces.cuh, which also explains what
-// cluster.sync() compiles to.
+//
+// WHAT cluster.sync() IS
+//   PTX:  barrier.cluster.arrive (release) + barrier.cluster.wait (acquire).
+//   SASS: MEMBAR.ALL.GPU; ERRBAR; CGAERRBAR   the release: a GPU-scope fence
+//         UCGABAR_ARV                         the arrive (dedicated instruction)
+//         UCGABAR_WAIT                        the wait
+//         CCTL.IVALL                          the acquire: invalidate L1
+//
+// WHAT A FENCE IS
+//   A fence orders memory accesses: after a RELEASE fence, the writes this
+//   thread made before it are visible to the other threads of the fence's
+//   scope (cta = my block, cluster, gpu); after an ACQUIRE fence, this thread
+//   sees the writes the others released. acq_rel does both.
+//   fence.acq_rel.cluster compiles to the same SASS as fence.acq_rel.gpu:
+//   there is no cluster-scope fence in the instruction set.
 //
 // THE EXPERIMENTS (first argument)
 //   parts            every piece (barriers, and fences of every scope,
@@ -20,12 +33,20 @@
 //   Each piece has its own kernel, written out by hand, so the timed loop has
 //   no branch: a choice made inside the loop would be timed with the piece. A
 //   barrier in this steady state is cheaper than the first barrier of a kernel,
-//   which is what barriers.cu measures.
+//   which is what barriers-once.cu measures (barriers-warmed.cu measures the
+//   steady state of every barrier, as here).
 //
 //   One clock pair around the whole loop, not one per execution: a wait can
 //   finish after the clock read that follows it (the early-read problem of
-//   barriers.cu), and with a pair per execution that time could fall between
+//   barriers-once.cu), and with a pair per execution that time could fall between
 //   two windows and be lost.
+//
+//   Every kernel is also launched --warmup times (default 1) untimed before
+//   the launch that is reported. The WARM executions inside the kernel do not
+//   cover the first launch of a process: the relaxed barrier, launched first,
+//   costs 171-194 cycles instead of 112 (12 blocks x 256 threads), and once in
+//   a while ~130 even here, where an allocation precedes it. The cause is not
+//   known; one untimed launch removes it.
 //
 //   WARNING: the SASS of a barrier depends on the code around it. With a
 //   printf in the same kernel, ptxas adds a MEMBAR.ALL.CTA before every
@@ -46,7 +67,57 @@
 #include "../common/cluster.cuh"   // cluster_config(), allow_big_clusters()
 #include "../common/gpu.cuh"       // CUDA_CHECK, smid(), spin()
 #include "../common/output.cuh"    // median()
-#include "pieces.cuh"      // the pieces, ITERS, WARM
+
+constexpr int ITERS = 1000;   // timed executions of a piece
+constexpr int WARM = 100;     // untimed executions before them
+
+// ---------------------------------------------------------------- the pieces
+// Each piece is one small function written in PTX (the assembly language
+// nvcc compiles CUDA to).
+
+__device__ __forceinline__ void full_sync() {   // = cluster.sync()
+    asm volatile("barrier.cluster.arrive.release.aligned;\n\t"
+                 "barrier.cluster.wait.acquire.aligned;" ::: "memory");
+}
+__device__ __forceinline__ void relaxed_sync() {   // the same without the release fence
+    asm volatile("barrier.cluster.arrive.relaxed.aligned;\n\t"
+                 "barrier.cluster.wait.acquire.aligned;" ::: "memory");
+}
+// The release done by hand: a cluster fence, then the relaxed barrier.
+__device__ __forceinline__ void fence_then_relaxed_sync() {
+    asm volatile("fence.acq_rel.cluster;\n\t"
+                 "barrier.cluster.arrive.relaxed.aligned;\n\t"
+                 "barrier.cluster.wait.acquire.aligned;" ::: "memory");
+}
+
+__device__ __forceinline__ void fence_cta() {
+    asm volatile("fence.acq_rel.cta;" ::: "memory");
+}
+__device__ __forceinline__ void fence_cluster() {
+    asm volatile("fence.acq_rel.cluster;" ::: "memory");
+}
+__device__ __forceinline__ void fence_gpu() {
+    asm volatile("fence.acq_rel.gpu;" ::: "memory");
+}
+__device__ __forceinline__ void fence_release_cluster() {
+    asm volatile("fence.release.cluster;" ::: "memory");
+}
+__device__ __forceinline__ void fence_acquire_cluster() {
+    asm volatile("fence.acquire.cluster;" ::: "memory");
+}
+// Fences restricted to shared memory (PTX 8.6): they promise to order only
+// shared-memory accesses, so the release needs no GPU-scope fence.
+__device__ __forceinline__ void fence_release_restricted() {
+    asm volatile("fence.release.sync_restrict::shared::cta.cluster;" ::: "memory");
+}
+__device__ __forceinline__ void fence_acquire_restricted() {
+    asm volatile("fence.acquire.sync_restrict::shared::cluster.cluster;" ::: "memory");
+}
+// Orders ordinary accesses against the async proxy (the copy engine: TMA, bulk
+// copies); not a cheaper cluster fence.
+__device__ __forceinline__ void fence_proxy_async() {
+    asm volatile("fence.proxy.async.shared::cluster;" ::: "memory");
+}
 
 // What one block measured.
 struct Out {
@@ -192,34 +263,37 @@ const Piece PIECES[] = {
     {"fence.acquire.sync_restrict::shared::cluster.cluster", time_fence_acquire_restricted},
     {"fence.proxy.async.shared::cluster", time_fence_proxy_async},
 };
-const int N_PIECES = 11;
 
-// One launch of `blocks` blocks in clusters of `cluster_size`, waited for.
-// Stops the program if the cluster cannot be scheduled.
-void launch(void (*kernel)(Out*), int blocks, int threads, int cluster_size, Out* out) {
+// `warmup` untimed launches, then one more that the caller reads: `blocks`
+// blocks in clusters of `cluster_size`, waited for. Stops the program if the
+// cluster cannot be scheduled.
+void launch(void (*kernel)(Out*), int blocks, int threads, int cluster_size, int warmup,
+            Out* out) {
     cudaLaunchAttribute attr;
     cudaLaunchConfig_t cfg = cluster_config(blocks, threads, cluster_size, &attr);
     allow_big_clusters((const void*)kernel);
-    if (cudaLaunchKernelEx(&cfg, kernel, out) != cudaSuccess) {
-        fprintf(stderr, "fence: clusters of %d cannot be scheduled\n", cluster_size);
-        exit(1);
+    for (int w = 0; w <= warmup; w++) {
+        if (cudaLaunchKernelEx(&cfg, kernel, out) != cudaSuccess) {
+            fprintf(stderr, "fence: clusters of %d cannot be scheduled\n", cluster_size);
+            exit(1);
+        }
+        CUDA_CHECK(cudaDeviceSynchronize());
     }
-    CUDA_CHECK(cudaDeviceSynchronize());
 }
 
 // parts: every piece on one cluster; one row per piece.
 void run_parts(const Args& a, Out* out) {
     printf("benchmark,piece,cluster_size,block_size,median_cycles,min_cycles,max_cycles,median_wait\n");
-    for (int p = 0; p < N_PIECES; p++) {
-        launch(PIECES[p].kernel, a.cluster_size, a.block_size, a.cluster_size, out);
+    for (const Piece& piece : PIECES) {
+        launch(piece.kernel, a.cluster_size, a.block_size, a.cluster_size, a.warmup, out);
         std::vector<double> cycles;
         for (int b = 0; b < a.cluster_size; b++) cycles.push_back((double)out[b].cycles);
-        printf("fence,%s,%d,%d,%.0f,%.0f,%.0f,\n", PIECES[p].name, a.cluster_size, a.block_size,
+        printf("fence,%s,%d,%d,%.0f,%.0f,%.0f,\n", piece.name, a.cluster_size, a.block_size,
                median(cycles), *std::min_element(cycles.begin(), cycles.end()),
                *std::max_element(cycles.begin(), cycles.end()));
     }
     // The split piece has two numbers: the arrive alone, and the wait.
-    launch(time_split, a.cluster_size, a.block_size, a.cluster_size, out);
+    launch(time_split, a.cluster_size, a.block_size, a.cluster_size, a.warmup, out);
     std::vector<double> arrive, wait;
     for (int b = 0; b < a.cluster_size; b++) {
         arrive.push_back((double)out[b].cycles);
@@ -238,7 +312,7 @@ void run_placement(const Args& a, Out* out) {
     const int measured[] = {0, 1, 4};   // indices into PIECES
     printf("benchmark,piece,cluster_size,block_size,block,cluster,sm,cycles\n");
     for (int p : measured) {
-        launch(PIECES[p].kernel, sms, a.block_size, a.cluster_size, out);
+        launch(PIECES[p].kernel, sms, a.block_size, a.cluster_size, a.warmup, out);
         for (int b = 0; b < sms; b++)
             printf("fence,%s,%d,%d,%d,%d,%u,%lld\n", PIECES[p].name, a.cluster_size, a.block_size,
                    b, b / a.cluster_size, out[b].sm, out[b].cycles);
@@ -246,7 +320,7 @@ void run_placement(const Args& a, Out* out) {
 }
 
 int main(int argc, char** argv) {
-    const char* usage = "usage: fence parts | placement [--cluster-size N] [--block-size N]\n";
+    const char* usage = "usage: fence parts | placement [--cluster-size N] [--block-size N] [--warmup N]\n";
     if (argc < 2) {
         fputs(usage, stderr);
         return 1;

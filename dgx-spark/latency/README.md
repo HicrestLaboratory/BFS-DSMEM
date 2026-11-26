@@ -14,7 +14,7 @@ per memory, all measured the same way: the pointer chase of
 
 Build, run and plot as described in the [README](../../README.md) of the
 repository: `make latency`, `sbatchman launch -f experiments.yaml` from this
-folder, and the workspace `plots.json` (`h200/plots.json` for the H200).
+folder, and the workspace `gb10/plots.json` (`h200/plots.json` for the H200).
 
 ```sh
 ../../build/dsmem --cluster-size 4 --reps 11
