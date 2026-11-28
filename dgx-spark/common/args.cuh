@@ -48,6 +48,9 @@ struct Args {
     // barriers/barriers*.cu:
     const char* barrier = nullptr; // syncthreads | cluster | cluster-relaxed | grid
     int blocks = 0;                // blocks, 1..12
+    // atomics/stencil.cu:
+    int tile = 64;                 // cells per side of a block's tile: 8 | 16 | 32 | 64
+    int sync_every_pass = 0;       // 1 = cluster.sync() after every pass
 };
 
 // --method of throughput.cu and p2p.cu: the ways to move bytes from one
@@ -105,6 +108,8 @@ inline void parse_args(int argc, char** argv, Args* a, const char* prog,
         else if (strcmp(f, "--distance") == 0)      a->distance = atoi(v);
         else if (strcmp(f, "--barrier") == 0)       a->barrier = v;
         else if (strcmp(f, "--blocks") == 0)        a->blocks = atoi(v);
+        else if (strcmp(f, "--tile") == 0)          a->tile = atoi(v);
+        else if (strcmp(f, "--sync-every-pass") == 0) a->sync_every_pass = atoi(v);
         else if (strcmp(f, "--method") == 0) {
             a->method = -1;
             for (int m = 0; m < N_TRANSFER_METHODS; m++)

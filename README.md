@@ -46,12 +46,14 @@ says what it measures, how, and what its columns are.
 ## Run the experiments
 
 The experiments are run with [SbatchMan](https://sbatchman.readthedocs.io/),
-one folder at a time, from that folder:
+always from the root of the repository, like `make`: a job runs in the
+directory `sbatchman launch` was started in, and the commands of every
+`experiments.yaml` (`build/<program>`, `dgx-spark/throughput/traces/...`) are
+relative to the root.
 
 ```sh
-cd dgx-spark/barriers
-sbatchman launch -f experiments.yaml                  # every job of this folder
-sbatchman launch -f experiments.yaml -t 'fence*'      # a subset, by tag
+sbatchman launch -f dgx-spark/barriers/experiments.yaml                  # every job of a folder
+sbatchman launch -f dgx-spark/barriers/experiments.yaml -t 'fence*'      # a subset, by tag
 sbatchman status
 ```
 

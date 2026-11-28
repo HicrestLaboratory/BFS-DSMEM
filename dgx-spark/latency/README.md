@@ -13,13 +13,14 @@ per memory, all measured the same way: the pointer chase of
 | `dram` | global memory that is in no cache |
 
 Build, run and plot as described in the [README](../../README.md) of the
-repository: `make latency`, `sbatchman launch -f experiments.yaml` from this
-folder, and the workspace `gb10/plots.json` (`h200/plots.json` for the H200).
+repository, from its root: `make latency`,
+`sbatchman launch -f dgx-spark/latency/experiments.yaml`, and the workspace
+`dgx-spark/latency/gb10/plots.json` (`dgx-spark/latency/h200/plots.json` for the H200).
 
 ```sh
-../../build/dsmem --cluster-size 4 --reps 11
-../../build/l2 --buffer-kib 6144 --stride 64
-../../build/l2 --help
+build/dsmem --cluster-size 4 --reps 11
+build/l2 --buffer-kib 6144 --stride 64
+build/l2 --help
 ```
 
 ## The flags

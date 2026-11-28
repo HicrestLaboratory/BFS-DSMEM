@@ -2,7 +2,7 @@
 """Synthetic traces for a2av.cu: the simple, balanced patterns of transfer.cu
 and cluster.cu, in the same file format as the axccl traces next to this script.
 
-    python make_synthetic_traces.py        (run from this directory)
+    python3 dgx-spark/throughput/traces/make_synthetic_traces.py    (from the repository root)
 
 writes four files, for a cluster of 12 blocks (ranks):
 
@@ -32,6 +32,8 @@ selects, and what the plots put on the x axis.
 Columns (the axccl `_pairs.log` format):
     nranks,iteration,avg_msgsize,avgoverallbuffersize,src_rank,dst_rank,sendsize,recvsize
 """
+
+from pathlib import Path
 
 NRANKS = 12
 SIZES = [16 << i for i in range(11)]   # 16 B ... 16 KiB
@@ -74,6 +76,7 @@ def write_trace(filename, sends):
 
 
 if __name__ == "__main__":
+    here = Path(__file__).resolve().parent   # the traces are written next to this script
     for filename, sends in PATTERNS.items():
-        write_trace(filename, sends)
-        print(f"wrote {filename}")
+        write_trace(here / filename, sends)
+        print(f"wrote {here / filename}")

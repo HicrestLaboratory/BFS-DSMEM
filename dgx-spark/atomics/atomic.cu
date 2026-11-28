@@ -9,22 +9,22 @@
 //   on WHERE those threads are: in my block, or in other blocks.
 //
 // THROUGHPUT (--mode throughput)
-//   One cluster of 12 blocks. Ranks 1..8 are the WORKERS: 8 blocks x 512
-//   threads = 4096 threads, each doing --steps atomics on one word, with the
+//   One cluster of 12 blocks. Ranks 1..8 are the WORKERS: 8 blocks x 128
+//   threads = 1024 threads, each doing --steps atomics on one word, with the
 //   result never used. --contention x makes x threads share each word (x = 1:
-//   nobody collides). There are always 4096 / x words in use, neighbouring
+//   nobody collides). There are always 1024 / x words in use, neighbouring
 //   words of a 16 KiB buffer (SBUF = 4096 words), and a warp's lanes always
 //   hit neighbouring words, ONE cache line. --scope says which threads share
 //   a word:
 //     intra   intra-block contention: the x threads of a word are neighbours
-//             in ONE block (x <= 512), so up to 32 of them are lanes of the
+//             in ONE block (x <= 128), so up to 32 of them are lanes of the
 //             same warp. In shared memory the hardware merges those
 //             (ATOMS.POPC.INC: one update per word per warp); in DSMEM and
 //             global memory it does not, they are applied one by one.
 //     inter   inter-block contention: the x threads of a word are spread over
 //             min(x, 8) different blocks, x / min(x, 8) neighbours from each
 //             (x = 2: the same thread of blocks 0 and 1; x = 8: the same
-//             thread of all 8 blocks; x = 4096: everybody). The collisions
+//             thread of all 8 blocks; x = 1024: everybody). The collisions
 //             come from different SMs; within a warp only x / min(x, 8)
 //             lanes share a word.
 //   Where the buffer is (--memory):
@@ -517,7 +517,7 @@ static bool check(int buffer_rank, int op, int scope, int contention, int block_
 
 int main(int argc, char** argv) {
     Args a;
-    a.block_size = 512;
+    a.block_size = 128;
     a.steps = 1024;
     parse_args(argc, argv, &a, "atomic",
                "  --mode M          throughput | latency                  (default latency)\n"
@@ -528,7 +528,7 @@ int main(int argc, char** argv) {
                "  --contention x    throughput: threads per word, a power of two (default 1)\n"
                "  --distance D      dsmem latency: target rank            (default 1)\n"
                "  --steps N         atomics per thread                    (default 1024)\n"
-               "  --block-size N    throughput: threads per worker block  (default 512)\n");
+               "  --block-size N    throughput: threads per worker block  (default 128)\n");
 
     // ---- check the arguments
     const bool throughput = (a.mode == 1);

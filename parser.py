@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Parser for `sbatchman visualize`: every job, as raw rows.
 
-Run from this directory (it picks up ./parser.py by default):
+Run from the root of the repository, where this file is (it picks up ./parser.py by default):
 
     sbatchman visualize
 
@@ -75,7 +75,7 @@ barriers-gmem.cu: how long each thread waits in ONE barrier)
 
 Table `barriers_warmed` (dgx-spark/barriers/barriers-warmed.cu: the steady
 state, as fence.cu times its pieces) has the same columns, but
-  cycles         the mean of 1000 back-to-back barriers after 100 untimed ones,
+  cycles         the mean of 101 back-to-back barriers after 10 untimed ones,
                  timed by each thread with one clock pair around the loop
 
 Table `fence` (dgx-spark/barriers/fence.cu parts: what each fence and each piece
@@ -118,6 +118,17 @@ Table `atomic` (dgx-spark/atomics/atomic.cu: atomicOr / atomicAdd / atomicCAS)
   atomics        how many were done in total
   ns, cycles     latency: the chain; throughput: first start to last end
   ns_per_atomic, cycles_per_atomic (latency only), gatomics_per_s
+
+Table `atomic_stencil` (dgx-spark/atomics/stencil.cu: a 2D stencil on a 3 x 4
+torus of 12 ranks, every cell pushes one atomic to each of its 4 neighbours)
+  tag, memory (dsmem | global | smem-gmem-halo: where the edge atomics go),
+  op (or | add | cas), tile (cells per side of a rank's tile), cluster_rows,
+  cluster_cols, sync_every_pass (1 = cluster.sync() after every pass),
+  block_size, steps (timed passes), seed, rep
+  atomics_local, atomics_remote   atomics inside the tiles / across their
+                 edges, all ranks, timed passes
+  ns             first block's start to last block's end; cycles: the slowest block
+  gatomics_per_s, remote_gatomics_per_s   (local + remote) / ns, remote / ns
 """
 
 import io
@@ -193,6 +204,11 @@ TABLES = {
     "memory", "mode", "op", "contention", "scope", "distance",
     "block_size", "workers", "steps", "seed", "rep",
     "atomics", "ns", "cycles", "ns_per_atomic", "cycles_per_atomic", "gatomics_per_s",
+  ]),
+  "stencil": ("atomic_stencil", [
+    "memory", "op", "tile", "cluster_rows", "cluster_cols", "sync_every_pass",
+    "block_size", "steps", "seed", "rep", "atomics_local", "atomics_remote",
+    "ns", "cycles", "gatomics_per_s", "remote_gatomics_per_s",
   ]),
 }
 

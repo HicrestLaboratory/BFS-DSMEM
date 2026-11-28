@@ -517,7 +517,7 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT reader, target, cycles_per_load\nFROM latency\nWHERE component = 'dsmem' AND cluster_size = 12 AND stride_bytes = 0\n  AND reader != target   -- the diagonal is a rank reading its own memory: not a hop\n",
+        "sql": "WITH runs AS (\n  -- every repetition of every (reader, target) pair of the largest cluster measured:\n  -- 12 on GB10, 8 or 16 on the H200 (the first group of SMs has 8)\n  SELECT reader, target, cycles_per_load,\n         ROW_NUMBER() OVER (PARTITION BY reader, target ORDER BY cycles_per_load) AS i,\n         COUNT(*) OVER (PARTITION BY reader, target) AS n\n  FROM latency\n  WHERE component = 'dsmem' AND stride_bytes = 0\n    AND cluster_size = (SELECT MAX(cluster_size) FROM latency WHERE component = 'dsmem')\n    AND reader != target)   -- the diagonal is a rank reading its own memory: not a hop\n-- one cell per pair, the median repetition, computed here: the app keeps at most\n-- 10 000 rows of a query, fewer than 16 x 16 pairs x 101 repetitions\nSELECT reader, target, cycles_per_load FROM runs WHERE i = (n + 1) / 2\n",
         "plotType": "heatmap",
         "chartTitle": "every pair, one reader at a time",
         "x": "target",
@@ -525,7 +525,7 @@
           "reader"
         ],
         "showLegend": false,
-        "transformScript": "# One cell per (reader, target): the median over the repetitions.\ndf = agg.summarize(df, ['reader', 'target'], 'cycles_per_load', center='median', err='none')\n",
+        "transformScript": "",
         "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
         "errorStyle": "bars",
         "z": "cycles_per_load",
@@ -533,6 +533,7 @@
         "yLabel": "reader rank",
         "xScale": "category",
         "yScale": "category",
+        "yReversed": true,
         "extra": {
           "z": "cycles_per_load",
           "z_label": "cycles per load"
@@ -567,7 +568,7 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT reader, target, cycles_per_load\nFROM latency\nWHERE component = 'dsmem' AND cluster_size = 12 AND stride_bytes = 0\n  AND reader != target   -- the diagonal is a rank reading its own memory: not a hop\n",
+            "sql": "WITH runs AS (\n  -- every repetition of every (reader, target) pair of the largest cluster measured:\n  -- 12 on GB10, 8 or 16 on the H200 (the first group of SMs has 8)\n  SELECT reader, target, cycles_per_load,\n         ROW_NUMBER() OVER (PARTITION BY reader, target ORDER BY cycles_per_load) AS i,\n         COUNT(*) OVER (PARTITION BY reader, target) AS n\n  FROM latency\n  WHERE component = 'dsmem' AND stride_bytes = 0\n    AND cluster_size = (SELECT MAX(cluster_size) FROM latency WHERE component = 'dsmem')\n    AND reader != target)   -- the diagonal is a rank reading its own memory: not a hop\n-- one cell per pair, the median repetition, computed here: the app keeps at most\n-- 10 000 rows of a query, fewer than 16 x 16 pairs x 101 repetitions\nSELECT reader, target, cycles_per_load FROM runs WHERE i = (n + 1) / 2\n",
             "plotType": "heatmap",
             "chartTitle": "every pair, one reader at a time",
             "x": "target",
@@ -575,7 +576,7 @@
               "reader"
             ],
             "showLegend": false,
-            "transformScript": "# One cell per (reader, target): the median over the repetitions.\ndf = agg.summarize(df, ['reader', 'target'], 'cycles_per_load', center='median', err='none')\n",
+            "transformScript": "",
             "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
             "errorStyle": "bars",
             "z": "cycles_per_load",
@@ -583,6 +584,7 @@
             "yLabel": "reader rank",
             "xScale": "category",
             "yScale": "category",
+            "yReversed": true,
             "extra": {
               "z": "cycles_per_load",
               "z_label": "cycles per load"
@@ -610,8 +612,6 @@
     ]
   },
   "script_paths": [
-    "tools",
-    "../../tools",
-    "../../../tools"
+    "tools"
   ]
 }

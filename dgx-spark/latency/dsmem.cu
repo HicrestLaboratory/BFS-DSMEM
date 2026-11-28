@@ -14,7 +14,11 @@
 //
 // WHICH GPC. As many clusters as GPCs are launched. A first launch, in which
 // nobody chases, finds the cluster that landed on GPC --gpc; that cluster is
-// the one measured, the others only fill their shared memory and wait.
+// the one measured, the others only fill their shared memory and wait. The
+// scheduler does not always place the clusters the same way (on the H200 the
+// probe launch and the following ones differ), so every launch checks where
+// the measured cluster ran: if not on GPC --gpc, the launch is discarded and
+// the cluster that did land there is measured from then on.
 //
 // OUTPUT. stdout: one CSV row per (reader, target) pair and repetition.
 // stderr: the rank -> SM map, the matrix of medians, and three summaries of it
@@ -57,6 +61,18 @@ __global__ void matrix_chase(const unsigned* __restrict__ perm, int reader,
     }
 
     cluster.sync();   // keep the target alive while its memory is read
+}
+
+// The cluster of the last launch whose blocks all ran on GPC `gpc`, or -1.
+static int cluster_on_gpc(const unsigned* smids, int clusters, int cs, const Topology& topo,
+                          int gpc) {
+    for (int c = 0; c < clusters; c++) {
+        bool all = true;
+        for (int k = 0; k < cs; k++)
+            if (topo.gpc_of_sm[smids[(size_t)c * cs + k]] != gpc) all = false;
+        if (all) return c;
+    }
+    return -1;
 }
 
 int main(int argc, char** argv) {
@@ -104,13 +120,12 @@ int main(int argc, char** argv) {
     CUDA_CHECK(cudaLaunchKernelEx(&cfg, matrix_chase, (const unsigned*)dperm, 0, 0, a.warmup,
                                   a.steps, out, smids, -1));
     CUDA_CHECK(cudaDeviceSynchronize());
-    int measured = -1;
-    for (int c = 0; c < clusters && measured < 0; c++)
-        if (topo.gpc_of_sm[smids[(size_t)c * cs]] == a.gpc) measured = c;
+    int measured = cluster_on_gpc(smids, clusters, cs, topo, a.gpc);
     if (measured < 0) {
         fprintf(stderr, "dsmem: no cluster of %d landed on GPC %d\n", cs, a.gpc);
         return 1;
     }
+    int misplaced = 0;   // launches discarded because the measured cluster left GPC --gpc
 
     std::vector<double> med(cs * cs, 0.0);
     std::vector<int> smid_of(cs, -1);
@@ -120,12 +135,21 @@ int main(int argc, char** argv) {
         for (int target = 0; target < cs; target++) {
             std::vector<double> v;
             int sr = -1, st = -1;
-            for (int rep = 0; rep < a.reps; rep++) {
+            for (int rep = 0; rep < a.reps;) {
                 CUDA_CHECK(cudaLaunchKernelEx(&cfg, matrix_chase,
                                               (const unsigned*)dperm, reader,
                                               target, a.warmup, a.steps, out, smids,
                                               measured));
                 CUDA_CHECK(cudaDeviceSynchronize());
+                const int here = cluster_on_gpc(smids, clusters, cs, topo, a.gpc);
+                if (here != measured) {   // measured somewhere else: discard, follow GPC --gpc
+                    if (here < 0 || ++misplaced > 1000) {
+                        fprintf(stderr, "dsmem: the cluster on GPC %d keeps moving\n", a.gpc);
+                        return 1;
+                    }
+                    measured = here;
+                    continue;
+                }
                 const unsigned* mine = smids + (size_t)measured * cs;
                 sr = (int)mine[reader];   st = (int)mine[target];
                 // Is the rank -> SM assignment stable across launches?
@@ -139,14 +163,16 @@ int main(int argc, char** argv) {
                        cs, reader, target, sr, st, a.block_size, a.steps, a.stride_bytes,
                        a.seed, rep, out->cycles, out->ns, cpl, npl, cpl / npl);
                 v.push_back((double)out->cycles / a.steps);
+                rep++;
             }
             med[reader * cs + target] = median(v);
         }
     }
 
     // ---- human-readable summary on stderr ----
-    fprintf(stderr, "measured GPC %d of %d (cluster %d of %d)\n", a.gpc, topo.num_gpcs,
-            measured, clusters);
+    fprintf(stderr, "measured GPC %d of %d (cluster %d of %d; %d launches discarded because\n"
+                    "the measured cluster ran on another GPC)\n",
+            a.gpc, topo.num_gpcs, measured, clusters, misplaced);
     fprintf(stderr, "rank -> SM map (stable across launches: %s)\n",
             smid_changes ? "NO" : "yes");
     fprintf(stderr, "  rank:"); for (int k = 0; k < cs; k++) fprintf(stderr, "%5d", k);

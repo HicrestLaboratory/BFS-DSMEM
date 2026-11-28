@@ -77,7 +77,7 @@
 // table a2av).
 //
 // Build: make throughput
-// Run:   build/throughput --trace traces/ALL2ALLV_HEAVYTAIL_pairs.log --avg-msgsize 1024 --method dsmem-push
+// Run:   build/throughput --trace dgx-spark/throughput/traces/ALL2ALLV_HEAVYTAIL_pairs.log --avg-msgsize 1024 --method dsmem-push
 
 #include <cooperative_groups.h>
 

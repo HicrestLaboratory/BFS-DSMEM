@@ -1,10 +1,11 @@
 # SbatchMan batch definition: the full latency sweep.
 #
-# Run from THIS directory (the job's working directory is where you launch):
-#     sbatchman launch -f experiments.yaml
-#     sbatchman launch -f experiments.yaml -t 'dsmem*'     # only the DSMEM jobs
+# Run from the repository root (the job's working directory is where you launch):
+#     sbatchman launch -f dgx-spark/latency/experiments.yaml [-t '<tag glob>']
+#     sbatchman launch -f dgx-spark/latency/experiments.yaml -t 'dsmem*'     # only the DSMEM jobs
 # and look at the results with
-#     sbatchman visualize --presets gb10/plots.json     # h200/plots.json for the H200
+#     sbatchman visualize --presets dgx-spark/latency/gb10/plots.json
+#     (dgx-spark/latency/h200/plots.json for the H200)
 #
 # SbatchMan takes the cartesian product of the `variables` used by a command
 # and substitutes {name}. Tags become directory names under
@@ -27,7 +28,7 @@ variables:
 jobs:
   - config: local
     tag: smem
-    command: "../../build/smem --reps {reps} --steps {steps}"
+    command: "build/smem --reps {reps} --steps {steps}"
 
   # L1 at several working-set sizes: flat while it fits (~88 KiB on GB10), then L2.
   - config: local
@@ -35,21 +36,21 @@ jobs:
     category: l1
     variables:
         buffer_kib: [1, 2, 4, 8, 16, 32, 64, 80, 88, 96, 112, 128]
-    command: "../../build/l1 --reps {reps} --steps {steps} --buffer-kib {buffer_kib}"
+    command: "build/l1 --reps {reps} --steps {steps} --buffer-kib {buffer_kib}"
 
   # L2 at several working-set sizes: almost flat while it fits (24 MiB on GB10), then DRAM.
   - config: local
     tag: l2_buffer_kib_{buffer_kib}
     variables:
         buffer_kib: [192, 256, 384, 512, 768, 1024, 1536, 2048, 3072, 4096, 6144, 8192, 12288, 16384, 20480, 24576]
-    command: "../../build/l2 --reps {reps} --steps {steps} --buffer-kib {buffer_kib}"
+    command: "build/l2 --reps {reps} --steps {steps} --buffer-kib {buffer_kib}"
   
   # DRAM at several working-set sizes
   - config: local
     tag: dram_buffer_kib_{buffer_kib}
     variables:
         buffer_kib: [28672, 32768, 49152, 65536, 98304, 131072, 262144, 524288, 1048576, 2097152]
-    command: "../../build/dram --reps {reps} --steps {steps} --buffer-kib {buffer_kib}"
+    command: "build/dram --reps {reps} --steps {steps} --buffer-kib {buffer_kib}"
 
   # DSMEM: every rank reading every rank's shared memory, for every cluster size.
   - config: local
@@ -57,7 +58,7 @@ jobs:
     variables:
         reps: [21]
         cluster_size: [2, 4, 8, 12]
-    command: "../../build/dsmem --cluster-size {cluster_size} --reps {reps} --steps {steps}"
+    command: "build/dsmem --cluster-size {cluster_size} --reps {reps} --steps {steps}"
 
   # Access pattern (--stride) at one representative configuration per kind
   # of memory. The sweeps above stay random-only: the question here is "does
@@ -67,12 +68,12 @@ jobs:
         stride: [4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048]
     config_jobs:
       - tag: smem_stride_{stride}
-        command: "../../build/smem --stride {stride} --reps {reps} --steps {steps}"
+        command: "build/smem --stride {stride} --reps {reps} --steps {steps}"
       - tag: dsmem_cluster_size_2_stride_{stride}
-        command: "../../build/dsmem --cluster-size 2 --stride {stride} --reps {reps} --steps {steps}"
+        command: "build/dsmem --cluster-size 2 --stride {stride} --reps {reps} --steps {steps}"
       - tag: l1_stride_{stride}
-        command: "../../build/l1 --stride {stride} --reps {reps} --steps {steps}"
+        command: "build/l1 --stride {stride} --reps {reps} --steps {steps}"
       - tag: l2_stride_{stride}
-        command: "../../build/l2 --stride {stride} --reps {reps} --steps {steps}"
+        command: "build/l2 --stride {stride} --reps {reps} --steps {steps}"
       - tag: dram_stride_{stride}
-        command: "../../build/dram --stride {stride} --reps {reps} --steps {steps}"
+        command: "build/dram --stride {stride} --reps {reps} --steps {steps}"

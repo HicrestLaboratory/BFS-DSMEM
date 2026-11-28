@@ -15,8 +15,8 @@ A tab uses them with one line:
     Layout script:    from plot_helpers import label_values as customize_matplotlib
 
 SbatchMan finds this file through the "script_paths" of the workspace, which
-are relative to the directory `sbatchman visualize` is started in: "tools"
-from the root of the repository, "../../tools" from the folder of a workspace.
+are relative to the directory `sbatchman visualize` is started in: "tools",
+so it has to be started from the root of the repository.
 """
 import numpy as np
 

@@ -525,8 +525,6 @@
     ]
   },
   "script_paths": [
-    "tools",
-    "../../tools",
-    "../../../tools"
+    "tools"
   ]
 }
