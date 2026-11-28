@@ -74,14 +74,20 @@ __global__ void grid_sync_kernel() {
 }
 
 int main(int argc, char** argv) {
-    BarrierRun run = barrier_setup(argc, argv, "barriers-warmed",
-                                   {(const void*)barrier_kernel, (const void*)cluster_sync_kernel,
-                                    (const void*)cluster_relaxed_kernel,
-                                    (const void*)grid_sync_kernel});
-    for (int w = 0; w < run.a.warmup; w++) barrier_launch(run, nullptr);
-    for (int rep = 0; rep < run.a.reps; rep++) {
-        barrier_launch(run, nullptr);
-        barrier_print_rows(run, rep);
+    Args a;
+    a.blocks = 1;
+    a.reps = 101;
+    a.warmup = 10;
+    parse_args(argc, argv, &a, "barriers-warmed", BARRIER_USAGE);
+    const char* barrier = a.barrier ? a.barrier : "cluster";
+    const void* kernel = nullptr;
+    if (strcmp(barrier, "syncthreads") == 0)     kernel = (const void*)barrier_kernel;
+    if (strcmp(barrier, "cluster") == 0)         kernel = (const void*)cluster_sync_kernel;
+    if (strcmp(barrier, "cluster-relaxed") == 0) kernel = (const void*)cluster_relaxed_kernel;
+    if (strcmp(barrier, "grid") == 0)            kernel = (const void*)grid_sync_kernel;
+    if (!kernel) {
+        fprintf(stderr, "barriers-warmed: --barrier must be syncthreads, cluster, cluster-relaxed or grid\n");
+        return 1;
     }
     if (a.block_size < 1 || a.block_size > MAX_THREADS || a.blocks < 1 || a.blocks > MAX_BLOCKS) {
         fprintf(stderr, "barriers-warmed: --block-size must be 1..%d and --blocks 1..%d\n", MAX_THREADS,

@@ -78,7 +78,7 @@ static int cluster_on_gpc(const unsigned* smids, int clusters, int cs, const Top
 int main(int argc, char** argv) {
     Args a;
     parse_args(argc, argv, &a, "dsmem",
-               "  --cluster-size N  blocks per cluster, 2..12              (default 2)\n"
+               "  --cluster-size N  blocks per cluster\n"
                "  --gpc N           which GPC is measured (see build/gpc)   (default 0)\n");
     const Topology topo = discover_topology();
     if (a.gpc < 0 || a.gpc >= topo.num_gpcs) {
