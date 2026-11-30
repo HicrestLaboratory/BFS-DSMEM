@@ -78,11 +78,13 @@ app). The tabs use the app's own controls (x, y, group, facets, error bars,
 reference lines); the little Python they share is in `tools/plot_helpers.py`,
 which the app finds through the `script_paths` of the workspace.
 
-Two machines, one set of workspaces. Only the reference lines are numbers of
-one machine, so the eight workspaces that draw them come in two copies, one in
-a `gb10/` folder and one in an `h200/` folder next to it; the H200 copy is
-written from the GB10 one by `python3 tools/make_h200_workspaces.py`. The
-workspaces without such lines sit at the top of their folder and serve both.
+Two machines. The reference lines and the y-axis maximum ("Y max") of a tab are
+numbers of one machine, so the eight workspaces that need them come in one copy
+per machine: a `gb10/` folder and an `h200/` folder next to it. Each copy is an
+ordinary workspace, edited in the app on its own; a change common to both (a
+query, a title) is made in each. For another GPU, copy a folder and change its
+numbers. The workspaces without such lines sit at the top of their folder and
+serve both machines (their Y max fits both).
 
 To write every tab of a workspace as a PNG without opening the browser:
 

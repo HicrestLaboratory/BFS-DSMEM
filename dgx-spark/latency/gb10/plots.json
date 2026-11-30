@@ -123,26 +123,33 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "WITH runs AS (\n  SELECT stride_bytes, cycles_per_load\n  FROM latency\n  WHERE component = 'smem')\nSELECT 'fixed stride' AS pattern, stride_bytes, cycles_per_load\nFROM runs\nWHERE stride_bytes > 0\nUNION ALL\n-- the run without --stride (a random cycle), drawn across the whole axis\nSELECT 'random cycle', ends.stride_bytes, runs.cycles_per_load\nFROM runs, (SELECT 4 AS stride_bytes UNION ALL SELECT 2048) ends\nWHERE runs.stride_bytes = 0\n",
+        "sql": "SELECT stride_bytes, cycles_per_load\nFROM latency\nWHERE component = 'smem' AND stride_bytes > 0\n",
         "plotType": "line",
         "chartTitle": "shared memory",
         "x": "stride_bytes",
         "y": [
           "cycles_per_load"
         ],
-        "showLegend": true,
-        "transformScript": "# One point per stride: the median over the repetitions.\ndf = agg.summarize(df, ['pattern', 'stride_bytes'], 'cycles_per_load', center='median', err='none')\n",
+        "showLegend": false,
+        "transformScript": "# One point per stride: the median over the repetitions.\ndf = agg.summarize(df, 'stride_bytes', 'cycles_per_load', center='median', err='none')\n",
         "layoutScript": "",
         "errorStyle": "bars",
-        "group": [
-          "pattern"
-        ],
-        "dashBy": "pattern",
         "xLabel": "stride (bytes)",
         "yLabel": "latency (cycles per load)",
         "xScale": "log2",
         "tickFormatter": "from plot_helpers import plain as format_tick",
-        "legendPosition": "inside-bottom-right"
+        "yMax": 34,
+        "yLines": [
+          {
+            "value": 32.9397,
+            "color": "#7f7f7f",
+            "width": 1.6,
+            "linestyle": "dash",
+            "label": "random cycle 32.9",
+            "label_position": "start",
+            "label_orientation": "horizontal"
+          }
+        ]
       },
       "grid": {
         "rows": 1,
@@ -158,7 +165,7 @@
         "facetByGroup": false,
         "legendPosition": "inside-bottom-right",
         "legendTitle": "",
-        "showLegend": true,
+        "showLegend": false,
         "shareLegend": false,
         "facetGroupCols": [],
         "facetAxis": "cols",
@@ -172,26 +179,33 @@
         "panels": [
           {
             "database": "data",
-            "sql": "WITH runs AS (\n  SELECT stride_bytes, cycles_per_load\n  FROM latency\n  WHERE component = 'smem')\nSELECT 'fixed stride' AS pattern, stride_bytes, cycles_per_load\nFROM runs\nWHERE stride_bytes > 0\nUNION ALL\n-- the run without --stride (a random cycle), drawn across the whole axis\nSELECT 'random cycle', ends.stride_bytes, runs.cycles_per_load\nFROM runs, (SELECT 4 AS stride_bytes UNION ALL SELECT 2048) ends\nWHERE runs.stride_bytes = 0\n",
+            "sql": "SELECT stride_bytes, cycles_per_load\nFROM latency\nWHERE component = 'smem' AND stride_bytes > 0\n",
             "plotType": "line",
             "chartTitle": "shared memory",
             "x": "stride_bytes",
             "y": [
               "cycles_per_load"
             ],
-            "showLegend": true,
-            "transformScript": "# One point per stride: the median over the repetitions.\ndf = agg.summarize(df, ['pattern', 'stride_bytes'], 'cycles_per_load', center='median', err='none')\n",
+            "showLegend": false,
+            "transformScript": "# One point per stride: the median over the repetitions.\ndf = agg.summarize(df, 'stride_bytes', 'cycles_per_load', center='median', err='none')\n",
             "layoutScript": "",
             "errorStyle": "bars",
-            "group": [
-              "pattern"
-            ],
-            "dashBy": "pattern",
             "xLabel": "stride (bytes)",
             "yLabel": "latency (cycles per load)",
             "xScale": "log2",
             "tickFormatter": "from plot_helpers import plain as format_tick",
-            "legendPosition": "inside-bottom-right"
+            "yMax": 34,
+            "yLines": [
+              {
+                "value": 32.9397,
+                "color": "#7f7f7f",
+                "width": 1.6,
+                "linestyle": "dash",
+                "label": "random cycle 32.9",
+                "label_position": "start",
+                "label_orientation": "horizontal"
+              }
+            ]
           }
         ]
       }
@@ -203,26 +217,33 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "WITH runs AS (\n  SELECT stride_bytes, cycles_per_load\n  FROM latency\n  WHERE component = 'dsmem' AND cluster_size = 2 AND reader = 0 AND target = 1)\nSELECT 'fixed stride' AS pattern, stride_bytes, cycles_per_load\nFROM runs\nWHERE stride_bytes > 0\nUNION ALL\n-- the run without --stride (a random cycle), drawn across the whole axis\nSELECT 'random cycle', ends.stride_bytes, runs.cycles_per_load\nFROM runs, (SELECT 4 AS stride_bytes UNION ALL SELECT 2048) ends\nWHERE runs.stride_bytes = 0\n",
+        "sql": "SELECT stride_bytes, cycles_per_load\nFROM latency\nWHERE component = 'dsmem' AND stride_bytes > 0 AND cluster_size = 2 AND reader = 0 AND target = 1\n",
         "plotType": "line",
         "chartTitle": "DSMEM",
         "x": "stride_bytes",
         "y": [
           "cycles_per_load"
         ],
-        "showLegend": true,
-        "transformScript": "# One point per stride: the median over the repetitions.\ndf = agg.summarize(df, ['pattern', 'stride_bytes'], 'cycles_per_load', center='median', err='none')\n",
+        "showLegend": false,
+        "transformScript": "# One point per stride: the median over the repetitions.\ndf = agg.summarize(df, 'stride_bytes', 'cycles_per_load', center='median', err='none')\n",
         "layoutScript": "",
         "errorStyle": "bars",
-        "group": [
-          "pattern"
-        ],
-        "dashBy": "pattern",
         "xLabel": "stride (bytes)",
         "yLabel": "latency (cycles per load)",
         "xScale": "log2",
         "tickFormatter": "from plot_helpers import plain as format_tick",
-        "legendPosition": "inside-bottom-right"
+        "yMax": 215,
+        "yLines": [
+          {
+            "value": 210.9,
+            "color": "#7f7f7f",
+            "width": 1.6,
+            "linestyle": "dash",
+            "label": "random cycle 210.9",
+            "label_position": "start",
+            "label_orientation": "horizontal"
+          }
+        ]
       },
       "grid": {
         "rows": 1,
@@ -238,7 +259,7 @@
         "facetByGroup": false,
         "legendPosition": "inside-bottom-right",
         "legendTitle": "",
-        "showLegend": true,
+        "showLegend": false,
         "shareLegend": false,
         "facetGroupCols": [],
         "facetAxis": "cols",
@@ -252,26 +273,33 @@
         "panels": [
           {
             "database": "data",
-            "sql": "WITH runs AS (\n  SELECT stride_bytes, cycles_per_load\n  FROM latency\n  WHERE component = 'dsmem' AND cluster_size = 2 AND reader = 0 AND target = 1)\nSELECT 'fixed stride' AS pattern, stride_bytes, cycles_per_load\nFROM runs\nWHERE stride_bytes > 0\nUNION ALL\n-- the run without --stride (a random cycle), drawn across the whole axis\nSELECT 'random cycle', ends.stride_bytes, runs.cycles_per_load\nFROM runs, (SELECT 4 AS stride_bytes UNION ALL SELECT 2048) ends\nWHERE runs.stride_bytes = 0\n",
+            "sql": "SELECT stride_bytes, cycles_per_load\nFROM latency\nWHERE component = 'dsmem' AND stride_bytes > 0 AND cluster_size = 2 AND reader = 0 AND target = 1\n",
             "plotType": "line",
             "chartTitle": "DSMEM",
             "x": "stride_bytes",
             "y": [
               "cycles_per_load"
             ],
-            "showLegend": true,
-            "transformScript": "# One point per stride: the median over the repetitions.\ndf = agg.summarize(df, ['pattern', 'stride_bytes'], 'cycles_per_load', center='median', err='none')\n",
+            "showLegend": false,
+            "transformScript": "# One point per stride: the median over the repetitions.\ndf = agg.summarize(df, 'stride_bytes', 'cycles_per_load', center='median', err='none')\n",
             "layoutScript": "",
             "errorStyle": "bars",
-            "group": [
-              "pattern"
-            ],
-            "dashBy": "pattern",
             "xLabel": "stride (bytes)",
             "yLabel": "latency (cycles per load)",
             "xScale": "log2",
             "tickFormatter": "from plot_helpers import plain as format_tick",
-            "legendPosition": "inside-bottom-right"
+            "yMax": 215,
+            "yLines": [
+              {
+                "value": 210.9,
+                "color": "#7f7f7f",
+                "width": 1.6,
+                "linestyle": "dash",
+                "label": "random cycle 210.9",
+                "label_position": "start",
+                "label_orientation": "horizontal"
+              }
+            ]
           }
         ]
       }
@@ -283,26 +311,33 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "WITH runs AS (\n  SELECT stride_bytes, cycles_per_load\n  FROM latency\n  WHERE component = 'l2'\n  -- the buffer the --stride runs used (a quarter of L2)\n  AND buffer_kib = (SELECT MAX(buffer_kib) FROM latency WHERE component = 'l2' AND stride_bytes > 0))\nSELECT 'fixed stride' AS pattern, stride_bytes, cycles_per_load\nFROM runs\nWHERE stride_bytes > 0\nUNION ALL\n-- the run without --stride (a random cycle), drawn across the whole axis\nSELECT 'random cycle', ends.stride_bytes, runs.cycles_per_load\nFROM runs, (SELECT 4 AS stride_bytes UNION ALL SELECT 2048) ends\nWHERE runs.stride_bytes = 0\n",
+        "sql": "SELECT stride_bytes, cycles_per_load\nFROM latency\nWHERE component = 'l2' AND stride_bytes > 0\n",
         "plotType": "line",
         "chartTitle": "L2 cache",
         "x": "stride_bytes",
         "y": [
           "cycles_per_load"
         ],
-        "showLegend": true,
-        "transformScript": "# One point per stride: the median over the repetitions.\ndf = agg.summarize(df, ['pattern', 'stride_bytes'], 'cycles_per_load', center='median', err='none')\n",
+        "showLegend": false,
+        "transformScript": "# One point per stride: the median over the repetitions.\ndf = agg.summarize(df, 'stride_bytes', 'cycles_per_load', center='median', err='none')\n",
         "layoutScript": "",
         "errorStyle": "bars",
-        "group": [
-          "pattern"
-        ],
-        "dashBy": "pattern",
         "xLabel": "stride (bytes)",
         "yLabel": "latency (cycles per load)",
         "xScale": "log2",
         "tickFormatter": "from plot_helpers import plain as format_tick",
-        "legendPosition": "inside-bottom-right"
+        "yMax": 400,
+        "yLines": [
+          {
+            "value": 340.1,
+            "color": "#7f7f7f",
+            "width": 1.6,
+            "linestyle": "dash",
+            "label": "random cycle 340.1",
+            "label_position": "start",
+            "label_orientation": "horizontal"
+          }
+        ]
       },
       "grid": {
         "rows": 1,
@@ -318,7 +353,7 @@
         "facetByGroup": false,
         "legendPosition": "inside-bottom-right",
         "legendTitle": "",
-        "showLegend": true,
+        "showLegend": false,
         "shareLegend": false,
         "facetGroupCols": [],
         "facetAxis": "cols",
@@ -332,26 +367,33 @@
         "panels": [
           {
             "database": "data",
-            "sql": "WITH runs AS (\n  SELECT stride_bytes, cycles_per_load\n  FROM latency\n  WHERE component = 'l2'\n  -- the buffer the --stride runs used (a quarter of L2)\n  AND buffer_kib = (SELECT MAX(buffer_kib) FROM latency WHERE component = 'l2' AND stride_bytes > 0))\nSELECT 'fixed stride' AS pattern, stride_bytes, cycles_per_load\nFROM runs\nWHERE stride_bytes > 0\nUNION ALL\n-- the run without --stride (a random cycle), drawn across the whole axis\nSELECT 'random cycle', ends.stride_bytes, runs.cycles_per_load\nFROM runs, (SELECT 4 AS stride_bytes UNION ALL SELECT 2048) ends\nWHERE runs.stride_bytes = 0\n",
+            "sql": "SELECT stride_bytes, cycles_per_load\nFROM latency\nWHERE component = 'l2' AND stride_bytes > 0\n",
             "plotType": "line",
             "chartTitle": "L2 cache",
             "x": "stride_bytes",
             "y": [
               "cycles_per_load"
             ],
-            "showLegend": true,
-            "transformScript": "# One point per stride: the median over the repetitions.\ndf = agg.summarize(df, ['pattern', 'stride_bytes'], 'cycles_per_load', center='median', err='none')\n",
+            "showLegend": false,
+            "transformScript": "# One point per stride: the median over the repetitions.\ndf = agg.summarize(df, 'stride_bytes', 'cycles_per_load', center='median', err='none')\n",
             "layoutScript": "",
             "errorStyle": "bars",
-            "group": [
-              "pattern"
-            ],
-            "dashBy": "pattern",
             "xLabel": "stride (bytes)",
             "yLabel": "latency (cycles per load)",
             "xScale": "log2",
             "tickFormatter": "from plot_helpers import plain as format_tick",
-            "legendPosition": "inside-bottom-right"
+            "yMax": 400,
+            "yLines": [
+              {
+                "value": 340.1,
+                "color": "#7f7f7f",
+                "width": 1.6,
+                "linestyle": "dash",
+                "label": "random cycle 340.1",
+                "label_position": "start",
+                "label_orientation": "horizontal"
+              }
+            ]
           }
         ]
       }
@@ -363,26 +405,33 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "WITH runs AS (\n  SELECT stride_bytes, cycles_per_load\n  FROM latency\n  WHERE component = 'dram' AND buffer_kib = 1048576)\nSELECT 'fixed stride' AS pattern, stride_bytes, cycles_per_load\nFROM runs\nWHERE stride_bytes > 0\nUNION ALL\n-- the run without --stride (a random cycle), drawn across the whole axis\nSELECT 'random cycle', ends.stride_bytes, runs.cycles_per_load\nFROM runs, (SELECT 4 AS stride_bytes UNION ALL SELECT 2048) ends\nWHERE runs.stride_bytes = 0\n",
+        "sql": "SELECT stride_bytes, cycles_per_load\nFROM latency\nWHERE component = 'dram' AND stride_bytes > 0\n",
         "plotType": "line",
         "chartTitle": "DRAM",
         "x": "stride_bytes",
         "y": [
           "cycles_per_load"
         ],
-        "showLegend": true,
-        "transformScript": "# One point per stride: the median over the repetitions.\ndf = agg.summarize(df, ['pattern', 'stride_bytes'], 'cycles_per_load', center='median', err='none')\n",
+        "showLegend": false,
+        "transformScript": "# One point per stride: the median over the repetitions.\ndf = agg.summarize(df, 'stride_bytes', 'cycles_per_load', center='median', err='none')\n",
         "layoutScript": "",
         "errorStyle": "bars",
-        "group": [
-          "pattern"
-        ],
-        "dashBy": "pattern",
         "xLabel": "stride (bytes)",
         "yLabel": "latency (cycles per load)",
         "xScale": "log2",
         "tickFormatter": "from plot_helpers import plain as format_tick",
-        "legendPosition": "inside-bottom-right"
+        "yMax": 1200,
+        "yLines": [
+          {
+            "value": 965.5,
+            "color": "#7f7f7f",
+            "width": 1.6,
+            "linestyle": "dash",
+            "label": "random cycle 965.5",
+            "label_position": "start",
+            "label_orientation": "horizontal"
+          }
+        ]
       },
       "grid": {
         "rows": 1,
@@ -398,7 +447,7 @@
         "facetByGroup": false,
         "legendPosition": "inside-bottom-right",
         "legendTitle": "",
-        "showLegend": true,
+        "showLegend": false,
         "shareLegend": false,
         "facetGroupCols": [],
         "facetAxis": "cols",
@@ -412,26 +461,33 @@
         "panels": [
           {
             "database": "data",
-            "sql": "WITH runs AS (\n  SELECT stride_bytes, cycles_per_load\n  FROM latency\n  WHERE component = 'dram' AND buffer_kib = 1048576)\nSELECT 'fixed stride' AS pattern, stride_bytes, cycles_per_load\nFROM runs\nWHERE stride_bytes > 0\nUNION ALL\n-- the run without --stride (a random cycle), drawn across the whole axis\nSELECT 'random cycle', ends.stride_bytes, runs.cycles_per_load\nFROM runs, (SELECT 4 AS stride_bytes UNION ALL SELECT 2048) ends\nWHERE runs.stride_bytes = 0\n",
+            "sql": "SELECT stride_bytes, cycles_per_load\nFROM latency\nWHERE component = 'dram' AND stride_bytes > 0\n",
             "plotType": "line",
             "chartTitle": "DRAM",
             "x": "stride_bytes",
             "y": [
               "cycles_per_load"
             ],
-            "showLegend": true,
-            "transformScript": "# One point per stride: the median over the repetitions.\ndf = agg.summarize(df, ['pattern', 'stride_bytes'], 'cycles_per_load', center='median', err='none')\n",
+            "showLegend": false,
+            "transformScript": "# One point per stride: the median over the repetitions.\ndf = agg.summarize(df, 'stride_bytes', 'cycles_per_load', center='median', err='none')\n",
             "layoutScript": "",
             "errorStyle": "bars",
-            "group": [
-              "pattern"
-            ],
-            "dashBy": "pattern",
             "xLabel": "stride (bytes)",
             "yLabel": "latency (cycles per load)",
             "xScale": "log2",
             "tickFormatter": "from plot_helpers import plain as format_tick",
-            "legendPosition": "inside-bottom-right"
+            "yMax": 1200,
+            "yLines": [
+              {
+                "value": 965.5,
+                "color": "#7f7f7f",
+                "width": 1.6,
+                "linestyle": "dash",
+                "label": "random cycle 965.5",
+                "label_position": "start",
+                "label_orientation": "horizontal"
+              }
+            ]
           }
         ]
       }
@@ -457,7 +513,8 @@
         "xScale": "category",
         "xLabel": "target rank d (0: its own memory)",
         "yLabel": "rank 0 reads rank d (cycles per load)",
-        "legendPosition": "right"
+        "legendPosition": "right",
+        "yMax": 250
       },
       "grid": {
         "rows": 1,
@@ -505,7 +562,8 @@
             "xScale": "category",
             "xLabel": "target rank d (0: its own memory)",
             "yLabel": "rank 0 reads rank d (cycles per load)",
-            "legendPosition": "right"
+            "legendPosition": "right",
+            "yMax": 250
           }
         ]
       }

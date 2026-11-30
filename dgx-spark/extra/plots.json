@@ -20,6 +20,7 @@
         "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['version', 'hist_kib'], 'ms', center='median', err='minmax')\n",
         "layoutScript": "",
         "errorStyle": "bars",
+        "legendFieldFormat": "{value}",
         "group": [
           "version"
         ],
@@ -71,6 +72,7 @@
             "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['version', 'hist_kib'], 'ms', center='median', err='minmax')\n",
             "layoutScript": "",
             "errorStyle": "bars",
+            "legendFieldFormat": "{value}",
             "group": [
               "version"
             ],
@@ -96,6 +98,7 @@
             "transformScript": "# The median time of every version, divided by the median time of the global\n# atomics at the same histogram size.\ndf = agg.summarize(df, ['version', 'hist_kib'], 'ms', center='median', err='none')\nglobal_ms = df[df['version'] == 'global atomics'].set_index('hist_kib')['ms']\ndf['ratio'] = df['ms'] / df['hist_kib'].map(global_ms)\ndf = df[df['version'] != 'global atomics']   # it is the line at 1\n",
             "layoutScript": "",
             "errorStyle": "bars",
+            "legendFieldFormat": "{value}",
             "group": [
               "version"
             ],
@@ -138,6 +141,7 @@
         "transformScript": "",
         "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
         "errorStyle": "bars",
+        "legendFieldFormat": "{value}",
         "group": [
           "blocks_per_cluster"
         ],
@@ -147,7 +151,8 @@
         "yScale": "log",
         "yMin": 10,
         "legendPosition": "top",
-        "legendTitle": "blocks per cluster"
+        "legendTitle": "blocks per cluster",
+        "yMax": 10000
       },
       "grid": {
         "rows": 1,
@@ -188,6 +193,7 @@
             "transformScript": "",
             "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
             "errorStyle": "bars",
+            "legendFieldFormat": "{value}",
             "group": [
               "blocks_per_cluster"
             ],
@@ -197,7 +203,8 @@
             "yScale": "log",
             "yMin": 10,
             "legendPosition": "top",
-            "legendTitle": "blocks per cluster"
+            "legendTitle": "blocks per cluster",
+            "yMax": 10000
           },
           {
             "database": "data",
@@ -212,6 +219,7 @@
             "transformScript": "",
             "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
             "errorStyle": "bars",
+            "legendFieldFormat": "{value}",
             "group": [
               "blocks_per_cluster"
             ],
@@ -221,7 +229,8 @@
             "yScale": "log",
             "yMin": 10,
             "legendPosition": "top",
-            "legendTitle": "blocks per cluster"
+            "legendTitle": "blocks per cluster",
+            "yMax": 10000
           }
         ]
       }

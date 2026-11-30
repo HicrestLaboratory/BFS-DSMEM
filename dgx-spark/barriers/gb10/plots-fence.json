@@ -56,7 +56,8 @@
             "label_orientation": "horizontal"
           }
         ],
-        "legendPosition": "right"
+        "legendPosition": "right",
+        "yMax": 700
       },
       "grid": {
         "rows": 1,
@@ -137,7 +138,8 @@
                 "label_orientation": "horizontal"
               }
             ],
-            "legendPosition": "right"
+            "legendPosition": "right",
+            "yMax": 700
           }
         ]
       }
@@ -178,7 +180,8 @@
             "label_orientation": "horizontal"
           }
         ],
-        "legendPosition": "right"
+        "legendPosition": "right",
+        "yMax": 200
       },
       "grid": {
         "rows": 1,
@@ -241,7 +244,8 @@
                 "label_orientation": "horizontal"
               }
             ],
-            "legendPosition": "right"
+            "legendPosition": "right",
+            "yMax": 200
           }
         ]
       }
@@ -282,7 +286,8 @@
             "label_orientation": "horizontal"
           }
         ],
-        "legendPosition": "right"
+        "legendPosition": "right",
+        "yMax": 70
       },
       "grid": {
         "rows": 1,
@@ -345,7 +350,8 @@
                 "label_orientation": "horizontal"
               }
             ],
-            "legendPosition": "right"
+            "legendPosition": "right",
+            "yMax": 70
           }
         ]
       }
@@ -395,7 +401,8 @@
             "label_orientation": "horizontal"
           }
         ],
-        "legendPosition": "right"
+        "legendPosition": "right",
+        "yMax": 400
       },
       "grid": {
         "rows": 1,
@@ -467,7 +474,8 @@
                 "label_orientation": "horizontal"
               }
             ],
-            "legendPosition": "right"
+            "legendPosition": "right",
+            "yMax": 400
           }
         ]
       }
@@ -517,7 +525,8 @@
             "label_orientation": "horizontal"
           }
         ],
-        "legendPosition": "right"
+        "legendPosition": "right",
+        "yMax": 400
       },
       "grid": {
         "rows": 1,
@@ -589,7 +598,8 @@
                 "label_orientation": "horizontal"
               }
             ],
-            "legendPosition": "right"
+            "legendPosition": "right",
+            "yMax": 400
           }
         ]
       }
@@ -639,7 +649,8 @@
             "label_orientation": "horizontal"
           }
         ],
-        "legendPosition": "right"
+        "legendPosition": "right",
+        "yMax": 400
       },
       "grid": {
         "rows": 1,
@@ -711,7 +722,8 @@
                 "label_orientation": "horizontal"
               }
             ],
-            "legendPosition": "right"
+            "legendPosition": "right",
+            "yMax": 400
           }
         ]
       }
@@ -752,7 +764,8 @@
             "label_orientation": "horizontal"
           }
         ],
-        "legendPosition": "right"
+        "legendPosition": "right",
+        "yMax": 120
       },
       "grid": {
         "rows": 1,
@@ -815,7 +828,8 @@
                 "label_orientation": "horizontal"
               }
             ],
-            "legendPosition": "right"
+            "legendPosition": "right",
+            "yMax": 120
           }
         ]
       }
@@ -856,7 +870,8 @@
             "label_orientation": "horizontal"
           }
         ],
-        "legendPosition": "right"
+        "legendPosition": "right",
+        "yMax": 200
       },
       "grid": {
         "rows": 1,
@@ -919,7 +934,8 @@
                 "label_orientation": "horizontal"
               }
             ],
-            "legendPosition": "right"
+            "legendPosition": "right",
+            "yMax": 200
           }
         ]
       }
@@ -950,7 +966,8 @@
         "errorYHigh": "above",
         "tickFormatter": "from plot_helpers import plain as format_tick",
         "yLines": [],
-        "legendPosition": "right"
+        "legendPosition": "right",
+        "yMax": 4.5
       },
       "grid": {
         "rows": 1,
@@ -1003,7 +1020,8 @@
             "errorYHigh": "above",
             "tickFormatter": "from plot_helpers import plain as format_tick",
             "yLines": [],
-            "legendPosition": "right"
+            "legendPosition": "right",
+            "yMax": 4.5
           }
         ]
       }
@@ -1044,7 +1062,8 @@
             "label_orientation": "horizontal"
           }
         ],
-        "legendPosition": "right"
+        "legendPosition": "right",
+        "yMax": 225
       },
       "grid": {
         "rows": 1,
@@ -1107,7 +1126,8 @@
                 "label_orientation": "horizontal"
               }
             ],
-            "legendPosition": "right"
+            "legendPosition": "right",
+            "yMax": 225
           }
         ]
       }
@@ -1130,6 +1150,7 @@
         "transformScript": "",
         "layoutScript": "",
         "errorStyle": "bars",
+        "legendFieldFormat": "{value}",
         "group": [
           "gpc"
         ],
@@ -1180,6 +1201,7 @@
             "transformScript": "",
             "layoutScript": "",
             "errorStyle": "bars",
+            "legendFieldFormat": "{value}",
             "group": [
               "gpc"
             ],

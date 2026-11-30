@@ -23,7 +23,8 @@
         "xScale": "category",
         "yLabel": "cycles per atomic (median)",
         "xLabel": "memory (dsmem: all target ranks)",
-        "legendPosition": "right"
+        "legendPosition": "right",
+        "yMax": 600
       },
       "grid": {
         "rows": 1,
@@ -67,7 +68,8 @@
             "xScale": "category",
             "yLabel": "cycles per atomic (median)",
             "xLabel": "memory (dsmem: all target ranks)",
-            "legendPosition": "right"
+            "legendPosition": "right",
+            "yMax": 600
           },
           {
             "database": "data",
@@ -85,7 +87,8 @@
             "xScale": "category",
             "yLabel": "cycles per atomic (median)",
             "xLabel": "target rank (rank 0 does the atomics)",
-            "legendPosition": "right"
+            "legendPosition": "right",
+            "yMax": 600
           }
         ]
       }
@@ -203,7 +206,8 @@
         "xScale": "category",
         "yLabel": "cycles per atomic (median)",
         "xLabel": "memory (dsmem: all target ranks)",
-        "legendPosition": "right"
+        "legendPosition": "right",
+        "yMax": 600
       },
       "grid": {
         "rows": 1,
@@ -247,7 +251,8 @@
             "xScale": "category",
             "yLabel": "cycles per atomic (median)",
             "xLabel": "memory (dsmem: all target ranks)",
-            "legendPosition": "right"
+            "legendPosition": "right",
+            "yMax": 600
           },
           {
             "database": "data",
@@ -265,7 +270,8 @@
             "xScale": "category",
             "yLabel": "cycles per atomic (median)",
             "xLabel": "target rank (rank 0 does the atomics)",
-            "legendPosition": "right"
+            "legendPosition": "right",
+            "yMax": 600
           }
         ]
       }
@@ -383,7 +389,8 @@
         "xScale": "category",
         "yLabel": "cycles per atomic (median)",
         "xLabel": "memory (dsmem: all target ranks)",
-        "legendPosition": "right"
+        "legendPosition": "right",
+        "yMax": 600
       },
       "grid": {
         "rows": 1,
@@ -427,7 +434,8 @@
             "xScale": "category",
             "yLabel": "cycles per atomic (median)",
             "xLabel": "memory (dsmem: all target ranks)",
-            "legendPosition": "right"
+            "legendPosition": "right",
+            "yMax": 600
           },
           {
             "database": "data",
@@ -445,7 +453,8 @@
             "xScale": "category",
             "yLabel": "cycles per atomic (median)",
             "xLabel": "target rank (rank 0 does the atomics)",
-            "legendPosition": "right"
+            "legendPosition": "right",
+            "yMax": 600
           }
         ]
       }

@@ -9,8 +9,7 @@ Run from the root of the repository, with the Python of sbatchman:
         slides/dgx-spark/images/barriers
 
 The database is the one `sbatchman visualize` builds with parser.py; for the
-H200 build it with MACHINE=isarco and use the workspaces in the h200/ folders
-(tools/make_h200_workspaces.py).
+H200 build it with MACHINE=isarco and use the workspaces in the h200/ folders.
 """
 import json
 import re

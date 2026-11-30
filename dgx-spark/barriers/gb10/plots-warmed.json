@@ -38,7 +38,8 @@
             "label_orientation": "horizontal"
           }
         ],
-        "legendPosition": "right"
+        "legendPosition": "right",
+        "yMax": 90
       },
       "grid": {
         "rows": 1,
@@ -101,7 +102,8 @@
                 "label_orientation": "horizontal"
               }
             ],
-            "legendPosition": "right"
+            "legendPosition": "right",
+            "yMax": 90
           }
         ]
       }
@@ -160,7 +162,8 @@
             "label_orientation": "horizontal"
           }
         ],
-        "legendPosition": "right"
+        "legendPosition": "right",
+        "yMax": 700
       },
       "grid": {
         "rows": 1,
@@ -241,7 +244,8 @@
                 "label_orientation": "horizontal"
               }
             ],
-            "legendPosition": "right"
+            "legendPosition": "right",
+            "yMax": 700
           }
         ]
       }
@@ -291,7 +295,8 @@
             "label_orientation": "horizontal"
           }
         ],
-        "legendPosition": "right"
+        "legendPosition": "right",
+        "yMax": 220
       },
       "grid": {
         "rows": 1,
@@ -363,7 +368,8 @@
                 "label_orientation": "horizontal"
               }
             ],
-            "legendPosition": "right"
+            "legendPosition": "right",
+            "yMax": 220
           }
         ]
       }
@@ -422,7 +428,8 @@
             "label_orientation": "horizontal"
           }
         ],
-        "legendPosition": "right"
+        "legendPosition": "right",
+        "yMax": 1800
       },
       "grid": {
         "rows": 1,
@@ -503,7 +510,8 @@
                 "label_orientation": "horizontal"
               }
             ],
-            "legendPosition": "right"
+            "legendPosition": "right",
+            "yMax": 1800
           }
         ]
       }
