@@ -92,33 +92,35 @@
     },
     {
       "version": 3,
-      "label": "atomicAdd: throughput",
+      "label": "atomicAdd: stencil throughput",
       "mode": "facet",
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT scope || '-block contention' AS scope,\n       CASE memory WHEN 'smem' THEN 'smem (own buffer)'\n                   WHEN 'dsmem-rank0' THEN 'dsmem, hotspot rank 0'\n                   WHEN 'dsmem-rank10' THEN 'dsmem, hotspot rank 10'\n                   ELSE 'global (L2)' END AS memory,\n       contention, gatomics_per_s\nFROM atomic\nWHERE op = 'add' AND mode = 'throughput'\nORDER BY scope DESC\n",
+        "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE op = 'add'\nORDER BY sync_every_pass, memory\n",
         "plotType": "line",
-        "chartTitle": "atomicAdd",
-        "x": "contention",
+        "chartTitle": "atomicAdd, 3 x 4 torus of 12 blocks",
+        "x": "tile",
         "y": [
           "gatomics_per_s"
         ],
         "showLegend": true,
-        "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['scope', 'memory', 'contention'], 'gatomics_per_s', center='median', err='minmax')\ndf = df.sort_values('scope', ascending=False)   # intra-block first\n",
+        "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['sync', 'memory', 'tile'], 'gatomics_per_s', center='median', err='minmax')\ndf = df.sort_values('sync', ascending=False)   # back to back first\n",
         "layoutScript": "",
         "errorStyle": "bars",
         "group": [
           "memory"
         ],
-        "xLabel": "threads hitting the same word (1 = no collision)",
-        "yLabel": "G atomics / s (median)",
+        "xLabel": "tile side T (T x T cells per block; remote fraction 1/T)",
+        "yLabel": "G atomics / s, all blocks (median)",
         "xScale": "log2",
-        "yScale": "log",
+        "yScale": "linear",
         "tickFormatter": "from plot_helpers import plain as format_tick",
         "errorYLow": "gatomics_per_s_err_low",
         "errorYHigh": "gatomics_per_s_err_high",
-        "legendPosition": "top"
+        "legendPosition": "top",
+        "yMin": 0,
+        "legendFieldFormat": "{value}"
       },
       "grid": {
         "rows": 1,
@@ -137,12 +139,12 @@
         "showLegend": true,
         "shareLegend": true,
         "facetGroupCols": [
-          "scope"
+          "sync"
         ],
         "facetAxis": "cols",
         "facetCount": 2,
         "groupBy": [
-          "scope"
+          "sync"
         ],
         "figureWidth": 16,
         "figureHeight": 5.6,
@@ -152,28 +154,30 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT scope || '-block contention' AS scope,\n       CASE memory WHEN 'smem' THEN 'smem (own buffer)'\n                   WHEN 'dsmem-rank0' THEN 'dsmem, hotspot rank 0'\n                   WHEN 'dsmem-rank10' THEN 'dsmem, hotspot rank 10'\n                   ELSE 'global (L2)' END AS memory,\n       contention, gatomics_per_s\nFROM atomic\nWHERE op = 'add' AND mode = 'throughput'\nORDER BY scope DESC\n",
+            "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE op = 'add'\nORDER BY sync_every_pass, memory\n",
             "plotType": "line",
-            "chartTitle": "atomicAdd",
-            "x": "contention",
+            "chartTitle": "atomicAdd, 3 x 4 torus of 12 blocks",
+            "x": "tile",
             "y": [
               "gatomics_per_s"
             ],
             "showLegend": true,
-            "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['scope', 'memory', 'contention'], 'gatomics_per_s', center='median', err='minmax')\ndf = df.sort_values('scope', ascending=False)   # intra-block first\n",
+            "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['sync', 'memory', 'tile'], 'gatomics_per_s', center='median', err='minmax')\ndf = df.sort_values('sync', ascending=False)   # back to back first\n",
             "layoutScript": "",
             "errorStyle": "bars",
             "group": [
               "memory"
             ],
-            "xLabel": "threads hitting the same word (1 = no collision)",
-            "yLabel": "G atomics / s (median)",
+            "xLabel": "tile side T (T x T cells per block; remote fraction 1/T)",
+            "yLabel": "G atomics / s, all blocks (median)",
             "xScale": "log2",
-            "yScale": "log",
+            "yScale": "linear",
             "tickFormatter": "from plot_helpers import plain as format_tick",
             "errorYLow": "gatomics_per_s_err_low",
             "errorYHigh": "gatomics_per_s_err_high",
-            "legendPosition": "top"
+            "legendPosition": "top",
+            "yMin": 0,
+            "legendFieldFormat": "{value}"
           }
         ]
       }
@@ -268,33 +272,35 @@
     },
     {
       "version": 3,
-      "label": "atomicOr: throughput",
+      "label": "atomicOr: stencil throughput",
       "mode": "facet",
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT scope || '-block contention' AS scope,\n       CASE memory WHEN 'smem' THEN 'smem (own buffer)'\n                   WHEN 'dsmem-rank0' THEN 'dsmem, hotspot rank 0'\n                   WHEN 'dsmem-rank10' THEN 'dsmem, hotspot rank 10'\n                   ELSE 'global (L2)' END AS memory,\n       contention, gatomics_per_s\nFROM atomic\nWHERE op = 'or' AND mode = 'throughput'\nORDER BY scope DESC\n",
+        "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE op = 'or'\nORDER BY sync_every_pass, memory\n",
         "plotType": "line",
-        "chartTitle": "atomicOr",
-        "x": "contention",
+        "chartTitle": "atomicOr, 3 x 4 torus of 12 blocks",
+        "x": "tile",
         "y": [
           "gatomics_per_s"
         ],
         "showLegend": true,
-        "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['scope', 'memory', 'contention'], 'gatomics_per_s', center='median', err='minmax')\ndf = df.sort_values('scope', ascending=False)   # intra-block first\n",
+        "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['sync', 'memory', 'tile'], 'gatomics_per_s', center='median', err='minmax')\ndf = df.sort_values('sync', ascending=False)   # back to back first\n",
         "layoutScript": "",
         "errorStyle": "bars",
         "group": [
           "memory"
         ],
-        "xLabel": "threads hitting the same word (1 = no collision)",
-        "yLabel": "G atomics / s (median)",
+        "xLabel": "tile side T (T x T cells per block; remote fraction 1/T)",
+        "yLabel": "G atomics / s, all blocks (median)",
         "xScale": "log2",
-        "yScale": "log",
+        "yScale": "linear",
         "tickFormatter": "from plot_helpers import plain as format_tick",
         "errorYLow": "gatomics_per_s_err_low",
         "errorYHigh": "gatomics_per_s_err_high",
-        "legendPosition": "top"
+        "legendPosition": "top",
+        "yMin": 0,
+        "legendFieldFormat": "{value}"
       },
       "grid": {
         "rows": 1,
@@ -313,12 +319,12 @@
         "showLegend": true,
         "shareLegend": true,
         "facetGroupCols": [
-          "scope"
+          "sync"
         ],
         "facetAxis": "cols",
         "facetCount": 2,
         "groupBy": [
-          "scope"
+          "sync"
         ],
         "figureWidth": 16,
         "figureHeight": 5.6,
@@ -328,28 +334,30 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT scope || '-block contention' AS scope,\n       CASE memory WHEN 'smem' THEN 'smem (own buffer)'\n                   WHEN 'dsmem-rank0' THEN 'dsmem, hotspot rank 0'\n                   WHEN 'dsmem-rank10' THEN 'dsmem, hotspot rank 10'\n                   ELSE 'global (L2)' END AS memory,\n       contention, gatomics_per_s\nFROM atomic\nWHERE op = 'or' AND mode = 'throughput'\nORDER BY scope DESC\n",
+            "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE op = 'or'\nORDER BY sync_every_pass, memory\n",
             "plotType": "line",
-            "chartTitle": "atomicOr",
-            "x": "contention",
+            "chartTitle": "atomicOr, 3 x 4 torus of 12 blocks",
+            "x": "tile",
             "y": [
               "gatomics_per_s"
             ],
             "showLegend": true,
-            "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['scope', 'memory', 'contention'], 'gatomics_per_s', center='median', err='minmax')\ndf = df.sort_values('scope', ascending=False)   # intra-block first\n",
+            "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['sync', 'memory', 'tile'], 'gatomics_per_s', center='median', err='minmax')\ndf = df.sort_values('sync', ascending=False)   # back to back first\n",
             "layoutScript": "",
             "errorStyle": "bars",
             "group": [
               "memory"
             ],
-            "xLabel": "threads hitting the same word (1 = no collision)",
-            "yLabel": "G atomics / s (median)",
+            "xLabel": "tile side T (T x T cells per block; remote fraction 1/T)",
+            "yLabel": "G atomics / s, all blocks (median)",
             "xScale": "log2",
-            "yScale": "log",
+            "yScale": "linear",
             "tickFormatter": "from plot_helpers import plain as format_tick",
             "errorYLow": "gatomics_per_s_err_low",
             "errorYHigh": "gatomics_per_s_err_high",
-            "legendPosition": "top"
+            "legendPosition": "top",
+            "yMin": 0,
+            "legendFieldFormat": "{value}"
           }
         ]
       }
@@ -444,33 +452,35 @@
     },
     {
       "version": 3,
-      "label": "atomicCAS: throughput",
+      "label": "atomicCAS: stencil throughput",
       "mode": "facet",
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT scope || '-block contention' AS scope,\n       CASE memory WHEN 'smem' THEN 'smem (own buffer)'\n                   WHEN 'dsmem-rank0' THEN 'dsmem, hotspot rank 0'\n                   WHEN 'dsmem-rank10' THEN 'dsmem, hotspot rank 10'\n                   ELSE 'global (L2)' END AS memory,\n       contention, gatomics_per_s\nFROM atomic\nWHERE op = 'cas' AND mode = 'throughput'\nORDER BY scope DESC\n",
+        "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE op = 'cas'\nORDER BY sync_every_pass, memory\n",
         "plotType": "line",
-        "chartTitle": "atomicCAS",
-        "x": "contention",
+        "chartTitle": "atomicCAS, 3 x 4 torus of 12 blocks",
+        "x": "tile",
         "y": [
           "gatomics_per_s"
         ],
         "showLegend": true,
-        "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['scope', 'memory', 'contention'], 'gatomics_per_s', center='median', err='minmax')\ndf = df.sort_values('scope', ascending=False)   # intra-block first\n",
+        "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['sync', 'memory', 'tile'], 'gatomics_per_s', center='median', err='minmax')\ndf = df.sort_values('sync', ascending=False)   # back to back first\n",
         "layoutScript": "",
         "errorStyle": "bars",
         "group": [
           "memory"
         ],
-        "xLabel": "threads hitting the same word (1 = no collision)",
-        "yLabel": "G atomics / s (median)",
+        "xLabel": "tile side T (T x T cells per block; remote fraction 1/T)",
+        "yLabel": "G atomics / s, all blocks (median)",
         "xScale": "log2",
-        "yScale": "log",
+        "yScale": "linear",
         "tickFormatter": "from plot_helpers import plain as format_tick",
         "errorYLow": "gatomics_per_s_err_low",
         "errorYHigh": "gatomics_per_s_err_high",
-        "legendPosition": "top"
+        "legendPosition": "top",
+        "yMin": 0,
+        "legendFieldFormat": "{value}"
       },
       "grid": {
         "rows": 1,
@@ -489,12 +499,12 @@
         "showLegend": true,
         "shareLegend": true,
         "facetGroupCols": [
-          "scope"
+          "sync"
         ],
         "facetAxis": "cols",
         "facetCount": 2,
         "groupBy": [
-          "scope"
+          "sync"
         ],
         "figureWidth": 16,
         "figureHeight": 5.6,
@@ -504,28 +514,30 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT scope || '-block contention' AS scope,\n       CASE memory WHEN 'smem' THEN 'smem (own buffer)'\n                   WHEN 'dsmem-rank0' THEN 'dsmem, hotspot rank 0'\n                   WHEN 'dsmem-rank10' THEN 'dsmem, hotspot rank 10'\n                   ELSE 'global (L2)' END AS memory,\n       contention, gatomics_per_s\nFROM atomic\nWHERE op = 'cas' AND mode = 'throughput'\nORDER BY scope DESC\n",
+            "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE op = 'cas'\nORDER BY sync_every_pass, memory\n",
             "plotType": "line",
-            "chartTitle": "atomicCAS",
-            "x": "contention",
+            "chartTitle": "atomicCAS, 3 x 4 torus of 12 blocks",
+            "x": "tile",
             "y": [
               "gatomics_per_s"
             ],
             "showLegend": true,
-            "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['scope', 'memory', 'contention'], 'gatomics_per_s', center='median', err='minmax')\ndf = df.sort_values('scope', ascending=False)   # intra-block first\n",
+            "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['sync', 'memory', 'tile'], 'gatomics_per_s', center='median', err='minmax')\ndf = df.sort_values('sync', ascending=False)   # back to back first\n",
             "layoutScript": "",
             "errorStyle": "bars",
             "group": [
               "memory"
             ],
-            "xLabel": "threads hitting the same word (1 = no collision)",
-            "yLabel": "G atomics / s (median)",
+            "xLabel": "tile side T (T x T cells per block; remote fraction 1/T)",
+            "yLabel": "G atomics / s, all blocks (median)",
             "xScale": "log2",
-            "yScale": "log",
+            "yScale": "linear",
             "tickFormatter": "from plot_helpers import plain as format_tick",
             "errorYLow": "gatomics_per_s_err_low",
             "errorYHigh": "gatomics_per_s_err_high",
-            "legendPosition": "top"
+            "legendPosition": "top",
+            "yMin": 0,
+            "legendFieldFormat": "{value}"
           }
         ]
       }
