@@ -16,18 +16,13 @@ dgx-spark/extra/cluster_cap_cause.cu
 dgx-spark/extra/carveout_occupancy.cu
 dgx-spark/extra/cluster_cap_cause.cu
 resources/
-slides/b1.log
-slides/build.log
-slides/slides-blx.bib
-slides/slides.aux
-slides/slides.log
-slides/slides.nav
-slides/slides.out
-slides/slides.run.xml
-slides/slides.snm
-slides/slides.toc
-slides/_minted
-slides/slides.vrb
+# slides/: only the sources and what they show (.tex, .pdf, .png); LaTeX's build files stay out
+slides/**
+!slides/**/
+!slides/**/*.tex
+!slides/**/*.pdf
+!slides/**/*.png
+slides/_minted*/
 slides/slides-h200*
 cuda_micro_bench/
 build/
