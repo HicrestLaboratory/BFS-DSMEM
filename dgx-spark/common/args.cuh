@@ -38,13 +38,10 @@ struct Args {
     size_t avg_msgsize = 0;        // throughput.cu: which of its message sizes
     // throughput/smem_bandwidth.cu:
     int width = 16;                // bytes per access: 4 | 8 | 16
-    // atomics/atomic.cu (--op also: smem_bandwidth.cu, read | write):
+    // atomics/atomic-latency.cu and stencil.cu (--op also: smem_bandwidth.cu, read | write):
     const char* op = nullptr;      // or | add | cas
     const char* memory = nullptr;  // where the atomics go
-    const char* scope = nullptr;   // intra | inter (-block contention)
-    int mode = 0;                  // 0 = latency, 1 = throughput
-    int contention = 1;            // threads that hit the same word
-    int distance = 1;              // latency on DSMEM: the target rank
+    int distance = 1;              // atomic-latency.cu, DSMEM: the target rank
     // barriers/barriers*.cu:
     const char* barrier = nullptr; // syncthreads | cluster | cluster-relaxed | grid
     int blocks = 0;                // blocks, 1..12
@@ -103,8 +100,6 @@ inline void parse_args(int argc, char** argv, Args* a, const char* prog,
         else if (strcmp(f, "--width") == 0)         a->width = atoi(v);
         else if (strcmp(f, "--op") == 0)            a->op = v;
         else if (strcmp(f, "--memory") == 0)        a->memory = v;
-        else if (strcmp(f, "--scope") == 0)         a->scope = v;
-        else if (strcmp(f, "--contention") == 0)    a->contention = atoi(v);
         else if (strcmp(f, "--distance") == 0)      a->distance = atoi(v);
         else if (strcmp(f, "--barrier") == 0)       a->barrier = v;
         else if (strcmp(f, "--blocks") == 0)        a->blocks = atoi(v);
@@ -119,11 +114,6 @@ inline void parse_args(int argc, char** argv, Args* a, const char* prog,
                                 "gmem-ldst, gmem-tma, cluster-sync\n", prog);
                 exit(1);
             }
-        }
-        else if (strcmp(f, "--mode") == 0) {
-            if (strcmp(v, "latency") == 0)         a->mode = 0;
-            else if (strcmp(v, "throughput") == 0) a->mode = 1;
-            else { fprintf(stderr, "%s: --mode must be latency or throughput\n", prog); exit(1); }
         }
         else if (strcmp(f, "--access") == 0) {
             if (strcmp(v, "random") == 0)         a->access = 0;

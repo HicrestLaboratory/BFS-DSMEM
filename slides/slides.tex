@@ -1405,54 +1405,95 @@ cluster.sync();
   {\footnotesize About 5 cycles more everywhere: 44 / 204 / 344 cycles.}
 \end{frame}
 
-% ============================================================ atomics: throughput method
-\begin{frame}{Atomics: throughput under contention}
-  \vspace{-0.5em}
+% ============================================================ atomics: stencil method
+\begin{frame}{Atomics in a stencil: pushing a halo}
+  \vspace{-0.3em}
   \footnotesize
-  One cluster of 12 blocks. \textbf{8 worker blocks $\times$ 512 threads} $=$ 4096 threads, each
-  doing many atomics on a 16\,KiB buffer.
-  \begin{itemize}\itemsep1pt
-    \item \textbf{Contention $x$}: $x$ threads share each word ($x = 1$: no collision,
-          $x = 4096$: everybody on one word).
-    \item \textbf{Who collides:}
-      \begin{itemize}\scriptsize\itemsep0pt
-        \item \emph{Intra-block} (solid): the $x$ threads that share a word are neighbours
-              in one block, lanes of the same warp up to $x = 32$.
-              Example ($x=4$): threads 0--3 of rank 1 $\to$ word 0;
-              threads 0--3 of rank 2 $\to$ word 128.
-        \item \emph{Inter-block} (dashed): the $x$ threads that share a word are spread over
-              $\min(x,8)$ blocks, i.e.\ over different SMs.
-              Example ($x=4$): thread $t$ of ranks 1--4 $\to$ word $t$.
+  A partitioned BFS updates mostly its own part and pushes a little to its neighbours.
+  \texttt{stencil.cu} does the same with atomics, on \textbf{one cluster of 12 blocks}
+  arranged as a $3 \times 4$ torus (128 threads per block).
+
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.42\textwidth}
+      \centering
+      \begin{tikzpicture}[scale=0.62, every node/.style={font=\tiny}]
+        \foreach \r in {0,1,2} \foreach \c in {0,1,2,3} {
+          \pgfmathtruncatemacro{\k}{\r*4+\c}
+          \draw[fill=gray!10, draw=gray] (\c*1.3,-\r*1.3) rectangle (\c*1.3+1.1,-\r*1.3-1.1);
+          \node at (\c*1.3+0.55,-\r*1.3-0.55) {\k};
+        }
+        \draw[fill=mygreen!35, draw=mygreen!80!black] (1.3,-1.3) rectangle (2.4,-2.4);
+        \node at (1.85,-1.85) {\textbf{5}};
+        \foreach \x/\y/\a/\b in {1.85/-1.3/1.85/-0.85, 1.85/-2.4/1.85/-2.85,
+                                 1.3/-1.85/0.85/-1.85, 2.4/-1.85/2.85/-1.85}
+          \draw[->, thick, myred] (\x,\y) -- (\a,\b);
+        \node[gray, anchor=north] at (2.55,-3.95) {rank $r$ at (row $r/4$, col $r \% 4$), periodic};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.56\textwidth}
+      \scriptsize
+      \begin{itemize}\itemsep1pt
+        \item every block owns a $T \times T$ tile in its smem, $T = 8 \ldots 64$
+        \item \textbf{one pass}: every cell pushes one atomic to each of its 4 neighbour cells
+              (4 sweeps N, S, W, E: lanes never collide); \textbf{remote fraction $1/T$}
+        \item \texttt{add} $+1$, \texttt{or} $1 \ll d$, \texttt{cas} claims the cell
+        \item passes back to back, or a \texttt{cluster.sync()} after every pass
+        \item result: atomics/s of all blocks; every cell is checked after every run
       \end{itemize}
-    \item \textbf{Where the buffer is:} each worker's own smem; one block's DSMEM that every
-          worker targets (the \emph{hotspot}: rank 0 on SM 0, or rank 10 on SM 40); global memory.
-    \item \textbf{Time:} from when the first worker starts to when the last one finishes.
-    \item Result: atomics per second, all workers together. Every run is checked word by word.
+    \end{column}
+  \end{columns}
+
+  \vspace{0.3em}
+  \textbf{Where the edge atomics go} (interior: always \texttt{ATOMS} on my own smem):
+  \begin{itemize}\scriptsize\itemsep0pt
+    \item \textbf{dsmem}: straight into the neighbour's cells. W/E edges are \emph{columns}: a warp hits 32 rows
+    \item \textbf{dsmem halo}: into a contiguous mailbox in the neighbour's smem, folded in after a \texttt{cluster.sync()}
+    \item \textbf{global halo}: the same mailbox in global memory (the pre-Hopper way)
+    \item \textbf{global}: no smem at all, the whole $3T \times 4T$ grid in L2
   \end{itemize}
 \end{frame}
 
-\begin{frame}{Throughput: \texttt{atomicAdd}}
+\begin{frame}{Stencil: \texttt{atomicAdd}}
   \centering
-  \includegraphics[width=0.96\linewidth,height=0.66\textheight,keepaspectratio]{dgx-spark/images/atomics/plots_atomicadd-throughput.png}
+  \includegraphics[width=0.98\linewidth,height=0.66\textheight,keepaspectratio]{dgx-spark/images/atomics/plots_atomicadd-stencil-throughput.png}
 
   \vspace{0.2em}
-  {\footnotesize smem stays flat ($\sim$300\,G/s): the hardware merges a warp's adds on one word. Global 48\,G/s, DSMEM 1.2--2.5\,G/s at $x=1$.}
+  {\footnotesize Back to back, $T = 64$: dsmem halo 88, global halo 77, dsmem 72, global 45\,G/s.
+  With a sync every pass, global halo wins at $T = 64$ (84 vs 75).}
 \end{frame}
 
-\begin{frame}{Throughput: \texttt{atomicOr}}
+\begin{frame}{Stencil: \texttt{atomicOr}}
   \centering
-  \includegraphics[width=0.96\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/atomics/plots_atomicor-throughput.png}
+  \includegraphics[width=0.98\linewidth,height=0.66\textheight,keepaspectratio]{dgx-spark/images/atomics/plots_atomicor-stencil-throughput.png}
 
   \vspace{0.2em}
-  {\footnotesize Same shape, $\sim$4$\times$ higher: smem 1150, global 200, DSMEM 5--10\,G/s at $x=1$.}
+  {\footnotesize Like \texttt{atomicAdd}, except dsmem at $T = 64$ back to back: 111\,G/s, the best of all.}
 \end{frame}
 
-\begin{frame}{Throughput: \texttt{atomicCAS}}
+\begin{frame}{Stencil: \texttt{atomicCAS}}
   \centering
-  \includegraphics[width=0.96\linewidth,height=0.66\textheight,keepaspectratio]{dgx-spark/images/atomics/plots_atomiccas-throughput.png}
+  \includegraphics[width=0.98\linewidth,height=0.66\textheight,keepaspectratio]{dgx-spark/images/atomics/plots_atomiccas-stencil-throughput.png}
 
   \vspace{0.2em}
-  {\footnotesize The slowest: smem 300, global 24, DSMEM 0.6--1.3\,G/s at $x=1$, and smem also drops with contention.}
+  {\footnotesize Global stops at $\sim$22\,G/s; the DSMEM modes reach 90 ($T = 64$, back to back).}
+\end{frame}
+
+\begin{frame}{Stencil: what we learn}
+  \vspace{0.3em}
+  \footnotesize
+  \begin{itemize}\itemsep4pt
+    \item \textbf{The edges set the pace}, although only $1/T$ of the atomics cross them: without them,
+          $T = 64$ runs twice as fast.
+    \item \textbf{Global memory saturates} from $T = 32$: $\sim$45\,G/s (\texttt{add}, \texttt{or}), $\sim$22 (\texttt{cas}).
+          Keeping the tile in smem (halo modes) pays off from $T = 16$.
+    \item \textbf{DSMEM needs a contiguous layout}: writing into the neighbour's \emph{columns} costs up to
+          $2\times$ ($T = 16$: 17 vs 34\,G/s). The same DSMEM into a contiguous mailbox is the fastest
+          back to back (\texttt{add}, $T = 64$: 88 vs 77 for the global mailbox).
+    \item \textbf{With a \texttt{cluster.sync()} per pass} the DSMEM halo leads up to $T = 32$, but at
+          $T = 64$ the global halo wins (84 vs 75): not explained yet.
+    \item \textbf{Small tiles} ($T = 8$): every mode $\sim$9\,G/s back to back. The memory is not the
+          limit there.
+  \end{itemize}
 \end{frame}
 
 % ============================================================ p2p: method

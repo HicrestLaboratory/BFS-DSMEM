@@ -109,19 +109,20 @@ rank src to rank dst through DSMEM or global memory)
   cycles_receiver, cycles_sender   the time of each block, in SM cycles
   cycles         max of the two: the transfer
 
-Table `atomic` (dgx-spark/atomics/atomic.cu: atomicOr / atomicAdd / atomicCAS)
-  tag, memory (throughput: smem | dsmem-rank0 | dsmem-rank10 | global;
-  latency: smem | dsmem | global), mode (latency | throughput),
-  op (or | add | cas), contention (threads per word), scope (intra | inter:
-  the threads of a word in one block or over several; "-" for latency), distance
-  (dsmem latency: target rank), block_size, workers, steps, seed, rep
+Table `atomic` (dgx-spark/atomics/atomic-latency.cu: the latency of one
+atomicOr / atomicAdd / atomicCAS; older jobs of the removed atomic.cu also have
+mode = throughput rows)
+  tag, memory (smem | dsmem | global; old throughput rows: smem | dsmem-rank0 |
+  dsmem-rank10 | global), mode (latency | throughput), op (or | add | cas),
+  contention (threads per word, 1 for latency), scope ("-" for latency),
+  distance (dsmem: target rank), block_size, workers, steps, seed, rep
   atomics        how many were done in total
-  ns, cycles     latency: the chain; throughput: first start to last end
+  ns, cycles     the chain (throughput: first start to last end)
   ns_per_atomic, cycles_per_atomic (latency only), gatomics_per_s
 
 Table `atomic_stencil` (dgx-spark/atomics/stencil.cu: a 2D stencil on a 3 x 4
 torus of 12 ranks, every cell pushes one atomic to each of its 4 neighbours)
-  tag, memory (dsmem | global | smem-gmem-halo: where the edge atomics go),
+  tag, memory (dsmem | global | smem-gmem-halo | smem-dsmem-halo: where the edge atomics go),
   op (or | add | cas), tile (cells per side of a rank's tile), cluster_rows,
   cluster_cols, sync_every_pass (1 = cluster.sync() after every pass),
   block_size, steps (timed passes), seed, rep

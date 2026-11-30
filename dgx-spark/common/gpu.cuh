@@ -57,7 +57,7 @@ __device__ __forceinline__ void spin(long long cycles) {
 }
 
 // Size of the shared-memory buffer the latency programs, cluster*.cu and
-// atomic.cu use, in 4-byte elements (16 KiB). Small enough that any block can
+// the atomics programs use, in 4-byte elements (16 KiB). Small enough that any block can
 // allocate it statically; large enough that a chase over it is not a handful
 // of addresses.
 constexpr int SBUF = 4096;

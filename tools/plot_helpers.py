@@ -19,6 +19,7 @@ are relative to the directory `sbatchman visualize` is started in: "tools",
 so it has to be started from the root of the repository.
 """
 import numpy as np
+from matplotlib.collections import QuadMesh
 
 
 def plain(value, axis):
@@ -68,20 +69,32 @@ def label_values(fig, ax, config):
         for x, y in zip(line.get_xdata(), line.get_ydata()):
             ax.annotate(_short(y), (x, y), textcoords="offset points", xytext=(0, 9),
                         ha="center", fontsize=11, color="0.25")
+    crowded = len(ax.patches) > 12   # e.g. a cluster of 16: upright labels would overlap
     for bar in ax.patches:
         height = bar.get_height()
         ax.annotate(_short(height), (bar.get_x() + bar.get_width() / 2, height),
-                    textcoords="offset points", xytext=(0, 3), ha="center", fontsize=11,
-                    color="0.25")
-    for image in ax.images:
+                    textcoords="offset points", xytext=(0, 3), ha="center",
+                    va="bottom" if crowded else "baseline", rotation=90 if crowded else 0,
+                    fontsize=11, color="0.25")
+    # A heatmap is a QuadMesh (pcolormesh) since SbatchMan 2.0.4, an image before.
+    for mesh in [m for m in ax.collections if isinstance(m, QuadMesh)] + ax.images:
         ax.grid(False)   # no grid lines across the cells
-        cells = image.get_array()
+        cells = np.ma.asarray(mesh.get_array())
+        if isinstance(mesh, QuadMesh):
+            corners = mesh.get_coordinates()   # (rows + 1, columns + 1, 2)
+            centers = (corners[:-1, :-1] + corners[1:, 1:]) / 2
+            cells = cells.reshape(centers.shape[:2])
+        else:
+            centers = np.stack(np.meshgrid(np.arange(cells.shape[1]),
+                                           np.arange(cells.shape[0])), axis=-1)
         middle = (cells.min() + cells.max()) / 2
+        size = 11 if cells.shape[1] <= 12 else 8   # 16 columns: 11 pt would touch
         for row in range(cells.shape[0]):
             for column in range(cells.shape[1]):
                 value = cells[row, column]
                 if np.ma.is_masked(value):
                     continue   # an empty cell
+                x, y = centers[row, column]
                 # white on the dark cells, black on the light ones (viridis)
-                ax.text(column, row, _short(value), ha="center", va="center", fontsize=11,
+                ax.text(x, y, _short(value), ha="center", va="center", fontsize=size,
                         color="white" if value < middle else "black")

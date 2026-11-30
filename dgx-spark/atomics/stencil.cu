@@ -1,7 +1,7 @@
 // stencil.cu — atomic throughput on a 2D stencil with a halo exchange (push).
 //
 // THE QUESTION
-//   atomic.cu puts every worker on ONE hotspot. A partitioned graph or grid
+//   atomic-latency.cu times one atomic alone. A partitioned graph or grid
 //   computation looks different: every block owns a piece, updates mostly its
 //   own piece and pushes a little to its neighbours. How fast is that, when
 //   the neighbours' updates go straight into their shared memory (DSMEM),
@@ -45,15 +45,22 @@
 //                   global memory per (receiver, side). After a
 //                   cluster.sync() every block takes its mailboxes
 //                   (atomicExch to 0) and applies them to its own tile: the
-//                   pre-Hopper way. The comparison that matters is this one
-//                   against dsmem
+//                   pre-Hopper way
+//   smem-dsmem-halo the same mailboxes, in the RECEIVER's shared memory
+//                   (T words per side after its tile), written through DSMEM.
+//                   Its edge atomics are as contiguous as smem-gmem-halo's:
+//                   in dsmem the W and E edges are columns of the
+//                   neighbour's tile, the 32 lanes of a warp on 32 different
+//                   rows, and that, not DSMEM itself, is what makes dsmem
+//                   slow. smem-dsmem-halo against smem-gmem-halo is the fair
+//                   DSMEM-versus-global comparison
 //   --sync-every-pass 1 puts a cluster.sync() after every pass (a real
-//   stencil; smem-gmem-halo folds its mailboxes after each); 0 runs the
-//   passes back to back (pure atomic throughput; smem-gmem-halo folds once,
+//   stencil; the halo modes fold their mailboxes after each); 0 runs the
+//   passes back to back (pure atomic throughput; the halo modes fold once,
 //   after the last pass, inside the timed part).
 //
 // LOCAL AND REMOTE ATOMICS IN SEPARATE LOOPS
-//   As in atomic.cu ("ONE KERNEL PER CASE"), the instruction depends on what
+//   As in atomic-latency.cu ("ONE KERNEL PER CASE"), the instruction depends on what
 //   the compiler knows about the address. The interior loops index `buf`, the
 //   block's __shared__ array, and compile to ATOMS; the edge loops use the 4
 //   neighbour pointers from map_shared_rank(), computed before the clock
@@ -68,10 +75,12 @@
 //                     reduction form) and ATOMG.E.CAS, interior and edges
 //     smem-gmem-halo  interior ATOMS; mailboxes REDG / ATOMG.E.CAS; the fold
 //                     ATOMG.E.EXCH and ATOMS
+//     smem-dsmem-halo interior ATOMS; mailboxes the generic ATOM.E.ADD / .CAS;
+//                     the fold ATOMS.EXCH and ATOMS (the mailbox is mine)
 //
 // THE MEASUREMENT
 //   --warmup x --steps untimed passes, a cluster.sync(), then --steps timed
-//   passes, as in atomic.cu: every block records its start and end
+//   passes, as atomic-latency.cu times its chains: every block records its start and end
 //   (%globaltimer) and its cycles; the run is from the first start to the last
 //   end. --reps launches, one CSV row each.
 //
@@ -97,8 +106,8 @@ constexpr int CLUSTER_SIZE = CLUSTER_ROWS * CLUSTER_COLS;
 
 enum { OR, ADD, CAS };                               // --op
 static const char* OP_NAME[] = {"or", "add", "cas"};
-enum { DSMEM, GLOBAL, HALO };                        // --memory
-static const char* MEMORY_NAME[] = {"dsmem", "global", "smem-gmem-halo"};
+enum { DSMEM, GLOBAL, HALO, DSMEM_HALO };            // --memory
+static const char* MEMORY_NAME[] = {"dsmem", "global", "smem-gmem-halo", "smem-dsmem-halo"};
 enum { N, S, W, E };                                 // the four directions
 
 // What one block measured.
@@ -176,9 +185,11 @@ __device__ __forceinline__ void apply(unsigned* cell, unsigned v) {
     if (OP == CAS && v) atomicCAS(cell, 0u, v);
 }
 
-// smem-gmem-halo: after a cluster.sync(), take my 4 mailboxes and apply them
+// The halo modes: after a cluster.sync(), take my 4 mailboxes and apply them
 // to my tile. Side N (pushed northwards by my south neighbour) lands in my
 // row T-1, side S in row 0, side W in column T-1, side E in column 0.
+// `mine` is in global memory (smem-gmem-halo) or my shared memory
+// (smem-dsmem-halo).
 template <int OP, int T>
 __device__ __forceinline__ void fold(unsigned* buf, unsigned* mine) {
     cg::this_cluster().sync();
@@ -305,6 +316,38 @@ __global__ void stencil_halo(unsigned* mailbox, int steps, int warmup, BlockTime
     finish<T>(buf, c0, t0, out, dump);
 }
 
+// ---- smem-dsmem-halo: interior on my __shared__ tile (ATOMS), edges into
+// the receivers' mailboxes in THEIR shared memory (DSMEM), folded in after a
+// cluster.sync(). box[side * T + k], after the tile.
+template <int OP, int T, int SYNC>
+__global__ void stencil_dsmem_halo(unsigned* /*global*/, int steps, int warmup, BlockTime* out,
+                                   unsigned* dump) {
+    __shared__ unsigned buf[SBUF];
+    __shared__ unsigned box[4 * 64];   // 4 sides x at most 64 cells
+    cg::cluster_group cluster = cg::this_cluster();
+    const int rank = (int)cluster.block_rank();
+    unsigned* mb[4];
+    for (int d = 0; d < 4; d++) mb[d] = cluster.map_shared_rank(box, neighbour(rank, d)) + d * T;
+    for (int i = threadIdx.x; i < 4 * T; i += blockDim.x) box[i] = 0;
+    zero_tile<T>(buf);   // its cluster.sync() also covers the mailboxes
+    for (int s = 0; s < warmup * steps; s++) {
+        interior<OP, T>(buf, T);
+        edges_to_mailboxes<OP, T>(mb);
+        if (SYNC) fold<OP, T>(buf, box);
+    }
+    if (!SYNC) fold<OP, T>(buf, box);
+    cluster.sync();   // everybody starts together
+    const long long c0 = clock64();
+    const unsigned long long t0 = globaltimer();
+    for (int s = 0; s < steps; s++) {
+        interior<OP, T>(buf, T);
+        edges_to_mailboxes<OP, T>(mb);
+        if (SYNC) fold<OP, T>(buf, box);
+    }
+    if (!SYNC) fold<OP, T>(buf, box);
+    finish<T>(buf, c0, t0, out, dump);
+}
+
 // ============================================================ host
 
 // The kernel of one case. One function per template level: no `auto`, and the
@@ -313,6 +356,7 @@ template <int OP, int T, int SYNC>
 const void* kernel_of_memory(int memory) {
     if (memory == DSMEM) return (const void*)stencil_dsmem<OP, T, SYNC>;
     if (memory == GLOBAL) return (const void*)stencil_global<OP, T, SYNC>;
+    if (memory == DSMEM_HALO) return (const void*)stencil_dsmem_halo<OP, T, SYNC>;
     return (const void*)stencil_halo<OP, T, SYNC>;
 }
 template <int OP, int T>
@@ -366,7 +410,7 @@ int main(int argc, char** argv) {
     a.steps = 1024;
     a.reps = 21;
     parse_args(argc, argv, &a, "stencil",
-               "  --memory M        dsmem | global | smem-gmem-halo         (default dsmem)\n"
+               "  --memory M        dsmem | global | smem-gmem-halo | smem-dsmem-halo (default dsmem)\n"
                "  --op OP           or | add | cas                        (default add)\n"
                "  --tile T          cells per side of a block's tile: 8 | 16 | 32 | 64 (default 64)\n"
                "  --sync-every-pass 0 | 1: cluster.sync() after every pass (default 0)\n"
@@ -379,10 +423,10 @@ int main(int argc, char** argv) {
         if (strcmp(a.op ? a.op : "add", OP_NAME[o]) == 0) op = o;
     if (op < 0) { fprintf(stderr, "stencil: --op must be or, add or cas\n"); return 1; }
     int memory = -1;
-    for (int m = 0; m < 3; m++)
+    for (int m = 0; m < 4; m++)
         if (strcmp(a.memory ? a.memory : "dsmem", MEMORY_NAME[m]) == 0) memory = m;
     if (memory < 0) {
-        fprintf(stderr, "stencil: --memory must be dsmem, global or smem-gmem-halo\n");
+        fprintf(stderr, "stencil: --memory must be dsmem, global, smem-gmem-halo or smem-dsmem-halo\n");
         return 1;
     }
     const int tile = a.tile;

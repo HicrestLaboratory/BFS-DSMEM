@@ -1,5 +1,6 @@
-# SbatchMan batch definition: atomicOr / atomicAdd / atomicCAS (atomic.cu) and
-# the 2D stencil with a halo exchange (stencil.cu).
+# SbatchMan batch definition: the latency of atomicOr / atomicAdd / atomicCAS
+# (atomic-latency.cu) and their throughput in a 2D stencil with a halo
+# exchange (stencil.cu).
 #
 # Run from the repository root (the job's working directory is where you launch):
 #     sbatchman launch -f dgx-spark/atomics/experiments.yaml [-t '<tag glob>']
@@ -29,44 +30,24 @@ jobs:
     tag: atomic_latency_{op}_{memory}
     variables:
       memory: [smem, global]
-    command: "build/atomic --mode latency --op {op} --memory {memory} --reps {reps}"
+    command: "build/atomic-latency --op {op} --memory {memory} --reps {reps}"
   # DSMEM latency from rank 0 to every other rank of the cluster.
   - config: local
     tag: atomic_latency_{op}_dsmem_distance_{distance}
     variables:
       distance: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
-    command: "build/atomic --mode latency --op {op} --memory dsmem --distance {distance} --reps {reps}"
-
-  # Throughput under contention: 8 workers x 128 threads, --contention x
-  # threads on each word (1 = nobody collides). --scope says where the x
-  # threads are: intra = neighbours in ONE block (x <= 128), inter = spread
-  # over min(x, 8) blocks (x up to 1024 = everybody on one word). smem is the
-  # worker's own buffer, so only intra-block contention exists there.
-  - config: local
-    config_jobs:
-      - tag: atomic_throughput_{op}_intra_smem_contention_{contention}
-        variables: {contention: [1, 2, 4, 8, 16, 32, 64, 128]}
-        command: "build/atomic --mode throughput --op {op} --scope intra --memory smem --contention {contention} --reps {reps}"
-      - tag: atomic_throughput_{op}_intra_{memory}_contention_{contention}
-        variables:
-          memory: [dsmem-rank0, dsmem-rank10, global]
-          contention: [1, 2, 4, 8, 16, 32, 64, 128]
-        command: "build/atomic --mode throughput --op {op} --scope intra --memory {memory} --contention {contention} --reps {reps}"
-      - tag: atomic_throughput_{op}_inter_{memory}_contention_{contention}
-        variables:
-          memory: [dsmem-rank0, dsmem-rank10, global]
-          contention: [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024]
-        command: "build/atomic --mode throughput --op {op} --scope inter --memory {memory} --contention {contention} --reps {reps}"
+    command: "build/atomic-latency --op {op} --memory dsmem --distance {distance} --reps {reps}"
 
   # 2D stencil, push: a 3 x 4 torus of 12 ranks, every cell pushes one atomic
   # to each of its 4 neighbours; the edges cross into the neighbour rank
-  # (DSMEM), or everything is in global memory, or the edges go through
-  # global-memory mailboxes folded in after a cluster.sync(). A cluster of
-  # 12: it runs on GB10 and on the H200.
+  # (dsmem: its cells; smem-dsmem-halo: a contiguous mailbox in its shared
+  # memory), or everything is in global memory, or the edges go through
+  # global-memory mailboxes (smem-gmem-halo), the mailboxes folded in after a
+  # cluster.sync(). A cluster of 12: it runs on GB10 and on the H200.
   - config: local
     tag: stencil_{memory}_{op}_tile_{tile}_sync_{sync}
     variables:
-      memory: [dsmem, global, smem-gmem-halo]
+      memory: [dsmem, global, smem-gmem-halo, smem-dsmem-halo]
       tile: [8, 16, 32, 64]
       sync: [0, 1]
     command: "build/stencil --memory {memory} --op {op} --tile {tile} --sync-every-pass {sync} --reps {reps}"
