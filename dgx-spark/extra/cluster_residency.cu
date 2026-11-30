@@ -162,7 +162,7 @@ int main() {
 
     // 1. Block size: small blocks fit many per SM, unless they are clustered.
     for (int block_size : {64, 256, 1024}) {
-        for (int cluster_size : {1, 2, 4, 12, 16})
+        for (int cluster_size : {1, 2, 4, 12})
             row(grid, block_size, 0, cluster_size, num_sms);
         separator(width);
     }
@@ -171,7 +171,7 @@ int main() {
     //    and a cluster size that does not divide the 12 SMs of a GPC (8)
     //    leaves SMs empty, because a cluster cannot span two GPCs.
     for (int smem : {32 * 1024, 50 * 1024, (int)prop.sharedMemPerBlockOptin}) {
-        for (int cluster_size : {1, 4, 8, 12, 16})
+        for (int cluster_size : {1, 4, 8, 12})
             row(grid, 128, smem, cluster_size, num_sms);
         separator(width);
     }

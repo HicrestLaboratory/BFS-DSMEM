@@ -1,20 +1,10 @@
 # SbatchMan batch definition: the histogram, the residency and the L2 topology
-# experiments of this folder (histogram-dsmem.cu, cluster_residency.cu,
-# l2_topology.cu). Each program sweeps its cases itself, so each is one job.
+# experiments of this folder. Each program sweeps its cases itself, so each is one job.
 #
 # Run from the repository root (the job's working directory is where you launch):
 #     sbatchman launch -f dgx-spark/extra/experiments.yaml [-t '<tag glob>']
 # and look at the results with
 #     sbatchman visualize --presets dgx-spark/extra/plots.json
-
-sequential: True
-
-configs:
-  isarco:
-    scheduler: local
-    configs:
-      - name: "local"
-
 
 jobs:
   # global atomics vs a private copy per block vs a histogram split over a

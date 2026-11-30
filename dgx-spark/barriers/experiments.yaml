@@ -26,15 +26,6 @@
 #                    per thread (gb10/plots-warmed.json).
 # 5 launches: a job with 12 blocks x 1024 threads is already 61440 rows.
 
-sequential: True
-
-configs:
-  isarco:
-    scheduler: local
-    configs:
-      - name: "local"
-
-
 variables:
   program: [barriers-once, barriers-warmed, barriers-shared, barriers-l2, barriers-gmem]
   reps: [5]
