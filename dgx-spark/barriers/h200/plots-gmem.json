@@ -18,15 +18,16 @@
         ],
         "showLegend": false,
         "transformScript": "",
-        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+        "layoutScript": "",
+        "valueLabels": true,
         "errorStyle": "bars",
         "xLabel": "threads per block",
         "yLabel": "cycles (median; bars: fastest and slowest thread)",
         "xScale": "log2",
-        "yMin": 0,
+        "yMin": "0",
         "errorYLow": "below",
         "errorYHigh": "above",
-        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "xTickFmt": ".f",
         "yLines": [
           {
             "value": 210,
@@ -100,15 +101,16 @@
             ],
             "showLegend": false,
             "transformScript": "",
-            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+            "layoutScript": "",
+            "valueLabels": true,
             "errorStyle": "bars",
             "xLabel": "threads per block",
             "yLabel": "cycles (median; bars: fastest and slowest thread)",
             "xScale": "log2",
-            "yMin": 0,
+            "yMin": "0",
             "errorYLow": "below",
             "errorYHigh": "above",
-            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "xTickFmt": ".f",
             "yLines": [
               {
                 "value": 210,
@@ -160,15 +162,16 @@
         ],
         "showLegend": false,
         "transformScript": "",
-        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+        "layoutScript": "",
+        "valueLabels": true,
         "errorStyle": "bars",
         "xLabel": "threads per block",
         "yLabel": "cycles (median; bars: fastest and slowest thread)",
         "xScale": "log2",
-        "yMin": 0,
+        "yMin": "0",
         "errorYLow": "below",
         "errorYHigh": "above",
-        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "xTickFmt": ".f",
         "yLines": [
           {
             "value": 662,
@@ -181,7 +184,7 @@
           }
         ],
         "legendPosition": "right",
-        "yMax": 6500
+        "yMax": 8000
       },
       "grid": {
         "rows": 1,
@@ -224,15 +227,16 @@
             ],
             "showLegend": false,
             "transformScript": "",
-            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+            "layoutScript": "",
+            "valueLabels": true,
             "errorStyle": "bars",
             "xLabel": "threads per block",
             "yLabel": "cycles (median; bars: fastest and slowest thread)",
             "xScale": "log2",
-            "yMin": 0,
+            "yMin": "0",
             "errorYLow": "below",
             "errorYHigh": "above",
-            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "xTickFmt": ".f",
             "yLines": [
               {
                 "value": 662,
@@ -245,7 +249,7 @@
               }
             ],
             "legendPosition": "right",
-            "yMax": 6500
+            "yMax": 8000
           }
         ]
       }
@@ -266,15 +270,16 @@
         ],
         "showLegend": false,
         "transformScript": "",
-        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+        "layoutScript": "",
+        "valueLabels": true,
         "errorStyle": "bars",
         "xLabel": "threads per block",
         "yLabel": "cycles (median; bars: fastest and slowest thread)",
         "xScale": "log2",
-        "yMin": 0,
+        "yMin": "0",
         "errorYLow": "below",
         "errorYHigh": "above",
-        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "xTickFmt": ".f",
         "yLines": [
           {
             "value": 662,
@@ -287,7 +292,7 @@
           }
         ],
         "legendPosition": "right",
-        "yMax": 6500
+        "yMax": 8000
       },
       "grid": {
         "rows": 1,
@@ -330,15 +335,16 @@
             ],
             "showLegend": false,
             "transformScript": "",
-            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+            "layoutScript": "",
+            "valueLabels": true,
             "errorStyle": "bars",
             "xLabel": "threads per block",
             "yLabel": "cycles (median; bars: fastest and slowest thread)",
             "xScale": "log2",
-            "yMin": 0,
+            "yMin": "0",
             "errorYLow": "below",
             "errorYHigh": "above",
-            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "xTickFmt": ".f",
             "yLines": [
               {
                 "value": 662,
@@ -351,7 +357,7 @@
               }
             ],
             "legendPosition": "right",
-            "yMax": 6500
+            "yMax": 8000
           }
         ]
       }
@@ -372,15 +378,16 @@
         ],
         "showLegend": false,
         "transformScript": "",
-        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+        "layoutScript": "",
+        "valueLabels": true,
         "errorStyle": "bars",
         "xLabel": "threads per block",
         "yLabel": "cycles (median; bars: fastest and slowest thread)",
         "xScale": "log2",
-        "yMin": 0,
+        "yMin": "0",
         "errorYLow": "below",
         "errorYHigh": "above",
-        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "xTickFmt": ".f",
         "yLines": [
           {
             "value": 662,
@@ -393,7 +400,7 @@
           }
         ],
         "legendPosition": "right",
-        "yMax": 7500
+        "yMax": 9000
       },
       "grid": {
         "rows": 1,
@@ -436,15 +443,16 @@
             ],
             "showLegend": false,
             "transformScript": "",
-            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+            "layoutScript": "",
+            "valueLabels": true,
             "errorStyle": "bars",
             "xLabel": "threads per block",
             "yLabel": "cycles (median; bars: fastest and slowest thread)",
             "xScale": "log2",
-            "yMin": 0,
+            "yMin": "0",
             "errorYLow": "below",
             "errorYHigh": "above",
-            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "xTickFmt": ".f",
             "yLines": [
               {
                 "value": 662,
@@ -457,7 +465,7 @@
               }
             ],
             "legendPosition": "right",
-            "yMax": 7500
+            "yMax": 9000
           }
         ]
       }

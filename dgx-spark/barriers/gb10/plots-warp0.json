@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "activeTabIndex": 0,
+  "activeTabIndex": 3,
   "tabs": [
     {
       "version": 3,
@@ -16,37 +16,90 @@
         "y": [
           "median"
         ],
-        "showLegend": false,
-        "transformScript": "",
-        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
-        "errorStyle": "bars",
         "xLabel": "threads per block",
         "yLabel": "cycles (median; bars: fastest and slowest thread)",
+        "xLabelHidden": false,
+        "yLabelHidden": false,
         "xScale": "log2",
-        "yMin": 0,
-        "errorYLow": "below",
-        "errorYHigh": "above",
-        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "xTickFmt": ".f",
+        "legendFieldSeparator": " | ",
+        "legendFieldFormat": "{column}={value}",
+        "showLegend": false,
+        "shortLegend": false,
+        "shortLegendLabels": {
+          "color": true,
+          "linestyle": true,
+          "marker": true
+        },
+        "yMax": "70",
         "yLines": [
           {
             "value": 33,
             "color": "#2ca02c",
-            "width": 1.2,
             "linestyle": "dash",
+            "width": 1.2,
             "label": "SMEM 33",
+            "label_orientation": "horizontal",
             "label_position": "end",
-            "label_orientation": "horizontal"
+            "label_side": "above"
           }
         ],
-        "legendPosition": "right",
-        "yMax": 70
+        "errorYLow": "below",
+        "errorYHigh": "above",
+        "errorStyle": "bars",
+        "valueLabels": true
       },
       "grid": {
         "rows": 1,
         "cols": 1,
         "activePanelIndex": 0,
-        "shareX": false,
-        "shareY": false,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "WITH ranked AS (\n  -- every thread of every launch, numbered from the fastest (i = 1) to the slowest (i = n)\n  SELECT blocks, block_size, cycles,\n         ROW_NUMBER() OVER (PARTITION BY blocks, block_size ORDER BY cycles) AS i,\n         COUNT(*) OVER (PARTITION BY blocks, block_size) AS n\n  FROM barriers\n  WHERE barrier = 'syncthreads' AND thread < 32)\n-- one point per (blocks, block size): the median, and how far below and above\n-- it the fastest and the slowest thread are (the error bars)\nSELECT blocks, block_size,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS median,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) - MIN(cycles) AS below,\n       MAX(cycles) - MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS above\nFROM ranked\nGROUP BY blocks, block_size\nORDER BY blocks, block_size\n",
+            "plotType": "line",
+            "chartTitle": "__syncthreads()",
+            "x": "block_size",
+            "y": [
+              "median"
+            ],
+            "xLabel": "threads per block",
+            "yLabel": "cycles (median; bars: fastest and slowest thread)",
+            "xLabelHidden": false,
+            "yLabelHidden": false,
+            "xScale": "log2",
+            "xTickFmt": ".f",
+            "legendFieldSeparator": " | ",
+            "legendFieldFormat": "{column}={value}",
+            "showLegend": false,
+            "shortLegend": false,
+            "shortLegendLabels": {
+              "color": true,
+              "linestyle": true,
+              "marker": true
+            },
+            "yMin": "0",
+            "yMax": "70",
+            "yLines": [
+              {
+                "value": 33,
+                "color": "#2ca02c",
+                "linestyle": "dash",
+                "width": 1.2,
+                "label": "SMEM 33",
+                "label_orientation": "horizontal",
+                "label_position": "end",
+                "label_side": "above"
+              }
+            ],
+            "errorYLow": "below",
+            "errorYHigh": "above",
+            "errorStyle": "bars",
+            "valueLabels": true
+          }
+        ],
+        "shareX": true,
+        "shareY": true,
         "shareXMode": "both",
         "shareYMode": "both",
         "xgap": 0.08,
@@ -69,42 +122,21 @@
         "figureHeight": 5.2,
         "subplotWidth": 4,
         "subplotHeight": 3.3,
-        "facetLabelFormat": "1 block",
-        "panels": [
-          {
-            "database": "data",
-            "sql": "WITH ranked AS (\n  -- every thread of every launch, numbered from the fastest (i = 1) to the slowest (i = n)\n  SELECT blocks, block_size, cycles,\n         ROW_NUMBER() OVER (PARTITION BY blocks, block_size ORDER BY cycles) AS i,\n         COUNT(*) OVER (PARTITION BY blocks, block_size) AS n\n  FROM barriers\n  WHERE barrier = 'syncthreads' AND thread < 32)\n-- one point per (blocks, block size): the median, and how far below and above\n-- it the fastest and the slowest thread are (the error bars)\nSELECT blocks, block_size,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS median,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) - MIN(cycles) AS below,\n       MAX(cycles) - MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS above\nFROM ranked\nGROUP BY blocks, block_size\nORDER BY blocks, block_size\n",
-            "plotType": "line",
-            "chartTitle": "__syncthreads()",
-            "x": "block_size",
-            "y": [
-              "median"
-            ],
-            "showLegend": false,
-            "transformScript": "",
-            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
-            "errorStyle": "bars",
-            "xLabel": "threads per block",
-            "yLabel": "cycles (median; bars: fastest and slowest thread)",
-            "xScale": "log2",
-            "yMin": 0,
-            "errorYLow": "below",
-            "errorYHigh": "above",
-            "tickFormatter": "from plot_helpers import plain as format_tick",
-            "yLines": [
-              {
-                "value": 33,
-                "color": "#2ca02c",
-                "width": 1.2,
-                "linestyle": "dash",
-                "label": "SMEM 33",
-                "label_position": "end",
-                "label_orientation": "horizontal"
-              }
-            ],
-            "legendPosition": "right",
-            "yMax": 70
-          }
+        "facetLabelFormat": "1 block"
+      },
+      "style": {
+        "dpi": 160,
+        "font_family": "DejaVu Sans",
+        "title_size": 16,
+        "label_size": 15,
+        "tick_size": 12,
+        "legend_size": 12,
+        "line_width": 2.2,
+        "marker_size": 6,
+        "mirror": false,
+        "grid": true,
+        "palette": [
+          "#555555"
         ]
       }
     },
@@ -122,55 +154,130 @@
         "y": [
           "median"
         ],
-        "showLegend": false,
-        "transformScript": "",
-        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
-        "errorStyle": "bars",
         "xLabel": "threads per block",
         "yLabel": "cycles (median; bars: fastest and slowest thread)",
+        "xLabelHidden": false,
+        "yLabelHidden": false,
         "xScale": "log2",
-        "yMin": 0,
-        "errorYLow": "below",
-        "errorYHigh": "above",
-        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "xTickFmt": ".f",
+        "legendFieldSeparator": " | ",
+        "legendFieldFormat": "{column}={value}",
+        "showLegend": false,
+        "shortLegend": false,
+        "shortLegendLabels": {
+          "color": true,
+          "linestyle": true,
+          "marker": true
+        },
+        "yMax": "800",
         "yLines": [
           {
             "value": 33,
             "color": "#2ca02c",
-            "width": 1.2,
             "linestyle": "dash",
+            "width": 1.2,
             "label": "SMEM 33",
+            "label_orientation": "horizontal",
             "label_position": "end",
-            "label_orientation": "horizontal"
+            "label_side": "above"
           },
           {
             "value": 200,
             "color": "#1f77b4",
-            "width": 1.2,
             "linestyle": "dash",
+            "width": 1.2,
             "label": "DSMEM 200",
+            "label_orientation": "horizontal",
             "label_position": "end",
-            "label_orientation": "horizontal"
+            "label_side": "above"
           },
           {
             "value": 340,
             "color": "#ff7f0e",
-            "width": 1.2,
             "linestyle": "dash",
+            "width": 1.2,
             "label": "L2 340",
+            "label_orientation": "horizontal",
             "label_position": "end",
-            "label_orientation": "horizontal"
+            "label_side": "above"
           }
         ],
-        "legendPosition": "right",
-        "yMax": 800
+        "errorYLow": "below",
+        "errorYHigh": "above",
+        "errorStyle": "bars",
+        "valueLabels": true
       },
       "grid": {
         "rows": 1,
         "cols": 1,
         "activePanelIndex": 0,
-        "shareX": false,
-        "shareY": false,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "WITH ranked AS (\n  -- every thread of every launch, numbered from the fastest (i = 1) to the slowest (i = n)\n  SELECT blocks, block_size, cycles,\n         ROW_NUMBER() OVER (PARTITION BY blocks, block_size ORDER BY cycles) AS i,\n         COUNT(*) OVER (PARTITION BY blocks, block_size) AS n\n  FROM barriers\n  WHERE barrier = 'cluster' AND thread < 32)\n-- one point per (blocks, block size): the median, and how far below and above\n-- it the fastest and the slowest thread are (the error bars)\nSELECT blocks, block_size,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS median,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) - MIN(cycles) AS below,\n       MAX(cycles) - MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS above\nFROM ranked\nGROUP BY blocks, block_size\nORDER BY blocks, block_size\n",
+            "plotType": "line",
+            "chartTitle": "cluster.sync()",
+            "x": "block_size",
+            "y": [
+              "median"
+            ],
+            "xLabel": "threads per block",
+            "yLabel": "cycles (median; bars: fastest and slowest thread)",
+            "xLabelHidden": false,
+            "yLabelHidden": false,
+            "xScale": "log2",
+            "xTickFmt": ".f",
+            "legendFieldSeparator": " | ",
+            "legendFieldFormat": "{column}={value}",
+            "showLegend": false,
+            "shortLegend": false,
+            "shortLegendLabels": {
+              "color": true,
+              "linestyle": true,
+              "marker": true
+            },
+            "yMin": "0",
+            "yMax": "800",
+            "yLines": [
+              {
+                "value": 33,
+                "color": "#2ca02c",
+                "linestyle": "dash",
+                "width": 1.2,
+                "label": "SMEM 33",
+                "label_orientation": "horizontal",
+                "label_position": "end",
+                "label_side": "above"
+              },
+              {
+                "value": 200,
+                "color": "#1f77b4",
+                "linestyle": "dash",
+                "width": 1.2,
+                "label": "DSMEM 200",
+                "label_orientation": "horizontal",
+                "label_position": "end",
+                "label_side": "above"
+              },
+              {
+                "value": 340,
+                "color": "#ff7f0e",
+                "linestyle": "dash",
+                "width": 1.2,
+                "label": "L2 340",
+                "label_orientation": "horizontal",
+                "label_position": "end",
+                "label_side": "above"
+              }
+            ],
+            "errorYLow": "below",
+            "errorYHigh": "above",
+            "errorStyle": "bars",
+            "valueLabels": true
+          }
+        ],
+        "shareX": true,
+        "shareY": true,
         "shareXMode": "both",
         "shareYMode": "both",
         "xgap": 0.08,
@@ -193,60 +300,21 @@
         "figureHeight": 5.2,
         "subplotWidth": 4,
         "subplotHeight": 3.3,
-        "facetLabelFormat": "{value} blocks",
-        "panels": [
-          {
-            "database": "data",
-            "sql": "WITH ranked AS (\n  -- every thread of every launch, numbered from the fastest (i = 1) to the slowest (i = n)\n  SELECT blocks, block_size, cycles,\n         ROW_NUMBER() OVER (PARTITION BY blocks, block_size ORDER BY cycles) AS i,\n         COUNT(*) OVER (PARTITION BY blocks, block_size) AS n\n  FROM barriers\n  WHERE barrier = 'cluster' AND thread < 32)\n-- one point per (blocks, block size): the median, and how far below and above\n-- it the fastest and the slowest thread are (the error bars)\nSELECT blocks, block_size,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS median,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) - MIN(cycles) AS below,\n       MAX(cycles) - MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS above\nFROM ranked\nGROUP BY blocks, block_size\nORDER BY blocks, block_size\n",
-            "plotType": "line",
-            "chartTitle": "cluster.sync()",
-            "x": "block_size",
-            "y": [
-              "median"
-            ],
-            "showLegend": false,
-            "transformScript": "",
-            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
-            "errorStyle": "bars",
-            "xLabel": "threads per block",
-            "yLabel": "cycles (median; bars: fastest and slowest thread)",
-            "xScale": "log2",
-            "yMin": 0,
-            "errorYLow": "below",
-            "errorYHigh": "above",
-            "tickFormatter": "from plot_helpers import plain as format_tick",
-            "yLines": [
-              {
-                "value": 33,
-                "color": "#2ca02c",
-                "width": 1.2,
-                "linestyle": "dash",
-                "label": "SMEM 33",
-                "label_position": "end",
-                "label_orientation": "horizontal"
-              },
-              {
-                "value": 200,
-                "color": "#1f77b4",
-                "width": 1.2,
-                "linestyle": "dash",
-                "label": "DSMEM 200",
-                "label_position": "end",
-                "label_orientation": "horizontal"
-              },
-              {
-                "value": 340,
-                "color": "#ff7f0e",
-                "width": 1.2,
-                "linestyle": "dash",
-                "label": "L2 340",
-                "label_position": "end",
-                "label_orientation": "horizontal"
-              }
-            ],
-            "legendPosition": "right",
-            "yMax": 800
-          }
+        "facetLabelFormat": "{value} blocks"
+      },
+      "style": {
+        "dpi": 160,
+        "font_family": "DejaVu Sans",
+        "title_size": 16,
+        "label_size": 15,
+        "tick_size": 12,
+        "legend_size": 12,
+        "line_width": 2.2,
+        "marker_size": 6,
+        "mirror": false,
+        "grid": true,
+        "palette": [
+          "#555555"
         ]
       }
     },
@@ -264,46 +332,110 @@
         "y": [
           "median"
         ],
-        "showLegend": false,
-        "transformScript": "",
-        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
-        "errorStyle": "bars",
         "xLabel": "threads per block",
         "yLabel": "cycles (median; bars: fastest and slowest thread)",
+        "xLabelHidden": false,
+        "yLabelHidden": false,
         "xScale": "log2",
-        "yMin": 0,
-        "errorYLow": "below",
-        "errorYHigh": "above",
-        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "xTickFmt": ".f",
+        "legendFieldSeparator": " | ",
+        "legendFieldFormat": "{column}={value}",
+        "showLegend": false,
+        "shortLegend": false,
+        "shortLegendLabels": {
+          "color": true,
+          "linestyle": true,
+          "marker": true
+        },
+        "yMax": "400",
         "yLines": [
           {
             "value": 33,
             "color": "#2ca02c",
-            "width": 1.2,
             "linestyle": "dash",
+            "width": 1.2,
             "label": "SMEM 33",
+            "label_orientation": "horizontal",
             "label_position": "end",
-            "label_orientation": "horizontal"
+            "label_side": "above"
           },
           {
             "value": 200,
             "color": "#1f77b4",
-            "width": 1.2,
             "linestyle": "dash",
+            "width": 1.2,
             "label": "DSMEM 200",
+            "label_orientation": "horizontal",
             "label_position": "end",
-            "label_orientation": "horizontal"
+            "label_side": "above"
           }
         ],
-        "legendPosition": "right",
-        "yMax": 350
+        "errorYLow": "below",
+        "errorYHigh": "above",
+        "errorStyle": "bars",
+        "valueLabels": true
       },
       "grid": {
         "rows": 1,
         "cols": 1,
         "activePanelIndex": 0,
-        "shareX": false,
-        "shareY": false,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "WITH ranked AS (\n  -- every thread of every launch, numbered from the fastest (i = 1) to the slowest (i = n)\n  SELECT blocks, block_size, cycles,\n         ROW_NUMBER() OVER (PARTITION BY blocks, block_size ORDER BY cycles) AS i,\n         COUNT(*) OVER (PARTITION BY blocks, block_size) AS n\n  FROM barriers\n  WHERE barrier = 'cluster-relaxed' AND thread < 32)\n-- one point per (blocks, block size): the median, and how far below and above\n-- it the fastest and the slowest thread are (the error bars)\nSELECT blocks, block_size,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS median,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) - MIN(cycles) AS below,\n       MAX(cycles) - MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS above\nFROM ranked\nGROUP BY blocks, block_size\nORDER BY blocks, block_size\n",
+            "plotType": "line",
+            "chartTitle": "relaxed cluster barrier",
+            "x": "block_size",
+            "y": [
+              "median"
+            ],
+            "xLabel": "threads per block",
+            "yLabel": "cycles (median; bars: fastest and slowest thread)",
+            "xLabelHidden": false,
+            "yLabelHidden": false,
+            "xScale": "log2",
+            "xTickFmt": ".f",
+            "legendFieldSeparator": " | ",
+            "legendFieldFormat": "{column}={value}",
+            "showLegend": false,
+            "shortLegend": false,
+            "shortLegendLabels": {
+              "color": true,
+              "linestyle": true,
+              "marker": true
+            },
+            "yMin": "0",
+            "yMax": "400",
+            "yLines": [
+              {
+                "value": 33,
+                "color": "#2ca02c",
+                "linestyle": "dash",
+                "width": 1.2,
+                "label": "SMEM 33",
+                "label_orientation": "horizontal",
+                "label_position": "end",
+                "label_side": "above"
+              },
+              {
+                "value": 200,
+                "color": "#1f77b4",
+                "linestyle": "dash",
+                "width": 1.2,
+                "label": "DSMEM 200",
+                "label_orientation": "horizontal",
+                "label_position": "end",
+                "label_side": "above"
+              }
+            ],
+            "errorYLow": "below",
+            "errorYHigh": "above",
+            "errorStyle": "bars",
+            "valueLabels": true
+          }
+        ],
+        "shareX": true,
+        "shareY": true,
         "shareXMode": "both",
         "shareYMode": "both",
         "xgap": 0.08,
@@ -326,51 +458,21 @@
         "figureHeight": 5.2,
         "subplotWidth": 4,
         "subplotHeight": 3.3,
-        "facetLabelFormat": "{value} blocks",
-        "panels": [
-          {
-            "database": "data",
-            "sql": "WITH ranked AS (\n  -- every thread of every launch, numbered from the fastest (i = 1) to the slowest (i = n)\n  SELECT blocks, block_size, cycles,\n         ROW_NUMBER() OVER (PARTITION BY blocks, block_size ORDER BY cycles) AS i,\n         COUNT(*) OVER (PARTITION BY blocks, block_size) AS n\n  FROM barriers\n  WHERE barrier = 'cluster-relaxed' AND thread < 32)\n-- one point per (blocks, block size): the median, and how far below and above\n-- it the fastest and the slowest thread are (the error bars)\nSELECT blocks, block_size,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS median,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) - MIN(cycles) AS below,\n       MAX(cycles) - MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS above\nFROM ranked\nGROUP BY blocks, block_size\nORDER BY blocks, block_size\n",
-            "plotType": "line",
-            "chartTitle": "relaxed cluster barrier",
-            "x": "block_size",
-            "y": [
-              "median"
-            ],
-            "showLegend": false,
-            "transformScript": "",
-            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
-            "errorStyle": "bars",
-            "xLabel": "threads per block",
-            "yLabel": "cycles (median; bars: fastest and slowest thread)",
-            "xScale": "log2",
-            "yMin": 0,
-            "errorYLow": "below",
-            "errorYHigh": "above",
-            "tickFormatter": "from plot_helpers import plain as format_tick",
-            "yLines": [
-              {
-                "value": 33,
-                "color": "#2ca02c",
-                "width": 1.2,
-                "linestyle": "dash",
-                "label": "SMEM 33",
-                "label_position": "end",
-                "label_orientation": "horizontal"
-              },
-              {
-                "value": 200,
-                "color": "#1f77b4",
-                "width": 1.2,
-                "linestyle": "dash",
-                "label": "DSMEM 200",
-                "label_position": "end",
-                "label_orientation": "horizontal"
-              }
-            ],
-            "legendPosition": "right",
-            "yMax": 350
-          }
+        "facetLabelFormat": "{value} blocks"
+      },
+      "style": {
+        "dpi": 160,
+        "font_family": "DejaVu Sans",
+        "title_size": 16,
+        "label_size": 15,
+        "tick_size": 12,
+        "legend_size": 12,
+        "line_width": 2.2,
+        "marker_size": 6,
+        "mirror": false,
+        "grid": true,
+        "palette": [
+          "#555555"
         ]
       }
     },
@@ -388,55 +490,130 @@
         "y": [
           "median"
         ],
-        "showLegend": false,
-        "transformScript": "",
-        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
-        "errorStyle": "bars",
         "xLabel": "threads per block",
         "yLabel": "cycles (median; bars: fastest and slowest thread)",
+        "xLabelHidden": false,
+        "yLabelHidden": false,
         "xScale": "log2",
-        "yMin": 0,
-        "errorYLow": "below",
-        "errorYHigh": "above",
-        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "xTickFmt": ".f",
+        "legendFieldSeparator": " | ",
+        "legendFieldFormat": "{column}={value}",
+        "showLegend": false,
+        "shortLegend": false,
+        "shortLegendLabels": {
+          "color": true,
+          "linestyle": true,
+          "marker": true
+        },
+        "yMax": "1800",
         "yLines": [
           {
             "value": 200,
             "color": "#1f77b4",
-            "width": 1.2,
             "linestyle": "dash",
+            "width": 1.2,
             "label": "DSMEM 200",
+            "label_orientation": "horizontal",
             "label_position": "end",
-            "label_orientation": "horizontal"
+            "label_side": "above"
           },
           {
             "value": 340,
             "color": "#ff7f0e",
-            "width": 1.2,
             "linestyle": "dash",
+            "width": 1.2,
             "label": "L2 340",
+            "label_orientation": "horizontal",
             "label_position": "end",
-            "label_orientation": "horizontal"
+            "label_side": "above"
           },
           {
             "value": 966,
             "color": "#d62728",
-            "width": 1.2,
             "linestyle": "dash",
+            "width": 1.2,
             "label": "GMEM 966",
+            "label_orientation": "horizontal",
             "label_position": "end",
-            "label_orientation": "horizontal"
+            "label_side": "above"
           }
         ],
-        "legendPosition": "right",
-        "yMax": 1800
+        "errorYLow": "below",
+        "errorYHigh": "above",
+        "errorStyle": "bars",
+        "valueLabels": true
       },
       "grid": {
         "rows": 1,
         "cols": 1,
         "activePanelIndex": 0,
-        "shareX": false,
-        "shareY": false,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "WITH ranked AS (\n  -- every thread of every launch, numbered from the fastest (i = 1) to the slowest (i = n)\n  SELECT blocks, block_size, cycles,\n         ROW_NUMBER() OVER (PARTITION BY blocks, block_size ORDER BY cycles) AS i,\n         COUNT(*) OVER (PARTITION BY blocks, block_size) AS n\n  FROM barriers\n  WHERE barrier = 'grid' AND thread < 32)\n-- one point per (blocks, block size): the median, and how far below and above\n-- it the fastest and the slowest thread are (the error bars)\nSELECT blocks, block_size,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS median,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) - MIN(cycles) AS below,\n       MAX(cycles) - MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS above\nFROM ranked\nGROUP BY blocks, block_size\nORDER BY blocks, block_size\n",
+            "plotType": "line",
+            "chartTitle": "grid.sync()",
+            "x": "block_size",
+            "y": [
+              "median"
+            ],
+            "xLabel": "threads per block",
+            "yLabel": "cycles (median; bars: fastest and slowest thread)",
+            "xLabelHidden": false,
+            "yLabelHidden": false,
+            "xScale": "log2",
+            "xTickFmt": ".f",
+            "legendFieldSeparator": " | ",
+            "legendFieldFormat": "{column}={value}",
+            "showLegend": false,
+            "shortLegend": false,
+            "shortLegendLabels": {
+              "color": true,
+              "linestyle": true,
+              "marker": true
+            },
+            "yMin": "0",
+            "yMax": "1800",
+            "yLines": [
+              {
+                "value": 200,
+                "color": "#1f77b4",
+                "linestyle": "dash",
+                "width": 1.2,
+                "label": "DSMEM 200",
+                "label_orientation": "horizontal",
+                "label_position": "end",
+                "label_side": "above"
+              },
+              {
+                "value": 340,
+                "color": "#ff7f0e",
+                "linestyle": "dash",
+                "width": 1.2,
+                "label": "L2 340",
+                "label_orientation": "horizontal",
+                "label_position": "end",
+                "label_side": "above"
+              },
+              {
+                "value": 966,
+                "color": "#d62728",
+                "linestyle": "dash",
+                "width": 1.2,
+                "label": "GMEM 966",
+                "label_orientation": "horizontal",
+                "label_position": "end",
+                "label_side": "above"
+              }
+            ],
+            "errorYLow": "below",
+            "errorYHigh": "above",
+            "errorStyle": "bars",
+            "valueLabels": true
+          }
+        ],
+        "shareX": true,
+        "shareY": true,
         "shareXMode": "both",
         "shareYMode": "both",
         "xgap": 0.08,
@@ -459,60 +636,21 @@
         "figureHeight": 5.2,
         "subplotWidth": 4,
         "subplotHeight": 3.3,
-        "facetLabelFormat": "{value} blocks",
-        "panels": [
-          {
-            "database": "data",
-            "sql": "WITH ranked AS (\n  -- every thread of every launch, numbered from the fastest (i = 1) to the slowest (i = n)\n  SELECT blocks, block_size, cycles,\n         ROW_NUMBER() OVER (PARTITION BY blocks, block_size ORDER BY cycles) AS i,\n         COUNT(*) OVER (PARTITION BY blocks, block_size) AS n\n  FROM barriers\n  WHERE barrier = 'grid' AND thread < 32)\n-- one point per (blocks, block size): the median, and how far below and above\n-- it the fastest and the slowest thread are (the error bars)\nSELECT blocks, block_size,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS median,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) - MIN(cycles) AS below,\n       MAX(cycles) - MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS above\nFROM ranked\nGROUP BY blocks, block_size\nORDER BY blocks, block_size\n",
-            "plotType": "line",
-            "chartTitle": "grid.sync()",
-            "x": "block_size",
-            "y": [
-              "median"
-            ],
-            "showLegend": false,
-            "transformScript": "",
-            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
-            "errorStyle": "bars",
-            "xLabel": "threads per block",
-            "yLabel": "cycles (median; bars: fastest and slowest thread)",
-            "xScale": "log2",
-            "yMin": 0,
-            "errorYLow": "below",
-            "errorYHigh": "above",
-            "tickFormatter": "from plot_helpers import plain as format_tick",
-            "yLines": [
-              {
-                "value": 200,
-                "color": "#1f77b4",
-                "width": 1.2,
-                "linestyle": "dash",
-                "label": "DSMEM 200",
-                "label_position": "end",
-                "label_orientation": "horizontal"
-              },
-              {
-                "value": 340,
-                "color": "#ff7f0e",
-                "width": 1.2,
-                "linestyle": "dash",
-                "label": "L2 340",
-                "label_position": "end",
-                "label_orientation": "horizontal"
-              },
-              {
-                "value": 966,
-                "color": "#d62728",
-                "width": 1.2,
-                "linestyle": "dash",
-                "label": "GMEM 966",
-                "label_position": "end",
-                "label_orientation": "horizontal"
-              }
-            ],
-            "legendPosition": "right",
-            "yMax": 1800
-          }
+        "facetLabelFormat": "{value} blocks"
+      },
+      "style": {
+        "dpi": 160,
+        "font_family": "DejaVu Sans",
+        "title_size": 16,
+        "label_size": 15,
+        "tick_size": 12,
+        "legend_size": 12,
+        "line_width": 2.2,
+        "marker_size": 6,
+        "mirror": false,
+        "grid": true,
+        "palette": [
+          "#555555"
         ]
       }
     }

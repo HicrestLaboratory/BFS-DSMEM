@@ -191,6 +191,7 @@
         "database": "data",
         "sql": "SELECT distribution, method, avg_msgsize, ns_per_exchange\nFROM a2av\nWHERE method != 'cluster-sync' AND distribution IN ('UNIMODALFLAT', 'UNIMODALPEAK', 'MONOTONEDECAY', 'HEAVYTAIL')\n  AND rank = 0   -- these columns describe the whole exchange: the same in the row of every block\n",
         "plotType": "line",
+        "yMin": "0",
         "chartTitle": "",
         "x": "avg_msgsize",
         "y": [
@@ -252,6 +253,7 @@
             "database": "data",
             "sql": "SELECT distribution, method, avg_msgsize, ns_per_exchange\nFROM a2av\nWHERE method != 'cluster-sync' AND distribution IN ('UNIMODALFLAT', 'UNIMODALPEAK', 'MONOTONEDECAY', 'HEAVYTAIL')\n  AND rank = 0   -- these columns describe the whole exchange: the same in the row of every block\n",
             "plotType": "line",
+            "yMin": "0",
             "chartTitle": "",
             "x": "avg_msgsize",
             "y": [
@@ -291,6 +293,7 @@
         "database": "data",
         "sql": "SELECT distribution, method, avg_msgsize, rep,\n       MAX(busy_cycles) / AVG(busy_cycles) AS busy_ratio   -- over the 12 blocks of one repetition\nFROM a2av\nWHERE method != 'cluster-sync' AND distribution IN ('UNIMODALFLAT', 'UNIMODALPEAK', 'MONOTONEDECAY', 'HEAVYTAIL')\nGROUP BY tag, rep\n",
         "plotType": "line",
+        "yMin": "0",
         "chartTitle": "time moving bytes: busiest block / mean block",
         "x": "avg_msgsize",
         "y": [
@@ -352,6 +355,7 @@
             "database": "data",
             "sql": "SELECT distribution, method, avg_msgsize, rep,\n       MAX(busy_cycles) / AVG(busy_cycles) AS busy_ratio   -- over the 12 blocks of one repetition\nFROM a2av\nWHERE method != 'cluster-sync' AND distribution IN ('UNIMODALFLAT', 'UNIMODALPEAK', 'MONOTONEDECAY', 'HEAVYTAIL')\nGROUP BY tag, rep\n",
             "plotType": "line",
+            "yMin": "0",
             "chartTitle": "time moving bytes: busiest block / mean block",
             "x": "avg_msgsize",
             "y": [
@@ -481,6 +485,7 @@
         "database": "data",
         "sql": "SELECT op, width || ' B' AS access, bytes_per_cycle_per_sm\nFROM smem_bandwidth\nWHERE stride_bytes = width   -- consecutive threads on consecutive elements: no bank conflicts\nORDER BY width, op\n",
         "plotType": "bar",
+        "yMin": "0",
         "chartTitle": "one SM",
         "x": "access",
         "y": [
@@ -488,7 +493,8 @@
         ],
         "showLegend": true,
         "transformScript": "# One bar per (op, width): the median over the repetitions.\ndf = agg.summarize(df, ['access', 'op'], 'bytes_per_cycle_per_sm', center='median', err='none')\ndf = df.sort_values('access', key=lambda s: s.str.split().str[0].astype(int))\n",
-        "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+        "layoutScript": "",
+        "valueLabels": true,
         "errorStyle": "bars",
         "legendFieldFormat": "{value}",
         "group": [
@@ -541,6 +547,7 @@
             "database": "data",
             "sql": "SELECT op, width || ' B' AS access, bytes_per_cycle_per_sm\nFROM smem_bandwidth\nWHERE stride_bytes = width   -- consecutive threads on consecutive elements: no bank conflicts\nORDER BY width, op\n",
             "plotType": "bar",
+            "yMin": "0",
             "chartTitle": "one SM",
             "x": "access",
             "y": [
@@ -548,7 +555,8 @@
             ],
             "showLegend": true,
             "transformScript": "# One bar per (op, width): the median over the repetitions.\ndf = agg.summarize(df, ['access', 'op'], 'bytes_per_cycle_per_sm', center='median', err='none')\ndf = df.sort_values('access', key=lambda s: s.str.split().str[0].astype(int))\n",
-            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+            "layoutScript": "",
+            "valueLabels": true,
             "errorStyle": "bars",
             "legendFieldFormat": "{value}",
             "group": [
@@ -575,6 +583,7 @@
             "database": "data",
             "sql": "SELECT op, width || ' B' AS access, gbps_chip / 1000 AS tbps_chip\nFROM smem_bandwidth\nWHERE stride_bytes = width\nORDER BY width, op\n",
             "plotType": "bar",
+            "yMin": "0",
             "chartTitle": "whole chip (one block per SM)",
             "x": "access",
             "y": [
@@ -582,7 +591,8 @@
             ],
             "showLegend": true,
             "transformScript": "# One bar per (op, width): the median over the repetitions.\ndf = agg.summarize(df, ['access', 'op'], 'tbps_chip', center='median', err='none')\ndf = df.sort_values('access', key=lambda s: s.str.split().str[0].astype(int))\n",
-            "layoutScript": "from plot_helpers import label_values as customize_matplotlib",
+            "layoutScript": "",
+            "valueLabels": true,
             "errorStyle": "bars",
             "legendFieldFormat": "{value}",
             "group": [
@@ -620,7 +630,8 @@
         "yLabel": "bytes / cycle, one SM",
         "xScale": "log2",
         "yScale": "log2",
-        "tickFormatter": "from plot_helpers import plain as format_tick",
+        "xTickFmt": ".f",
+        "yTickFmt": ".f",
         "legendPosition": "inside-top-right"
       },
       "grid": {
@@ -667,7 +678,8 @@
             "yLabel": "bytes / cycle, one SM",
             "xScale": "log2",
             "yScale": "log2",
-            "tickFormatter": "from plot_helpers import plain as format_tick",
+            "xTickFmt": ".f",
+            "yTickFmt": ".f",
             "legendPosition": "inside-top-right"
           }
         ]
