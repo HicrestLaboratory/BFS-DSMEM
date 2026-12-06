@@ -11,7 +11,7 @@
 // Build: make gpc
 // Run:   build/gpc
 
-#include "common/topology.cuh"   // discover_topology()
+#include "../common/topology.cuh"   // discover_topology()
 
 int main() {
     const Topology t = discover_topology();

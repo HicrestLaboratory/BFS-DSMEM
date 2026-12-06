@@ -7,7 +7,7 @@
 
 #include <cooperative_groups.h>
 
-#include "common/cluster.cuh"   // cluster_config()
+#include "../common/cluster.cuh"   // cluster_config()
 
 namespace cg = cooperative_groups;
 

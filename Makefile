@@ -4,7 +4,7 @@
 #   make                build everything
 #   make l2             build one program        -> build/l2
 #   make latency        build one directory      (latency, throughput, atomics, barriers, extra,
-#                                                 unified-dram, dgx-spark, bfs)
+#                                                 unified-dram, topology, bfs)
 #   make list           show every program and its source
 #   make clean          rm -rf build/
 #

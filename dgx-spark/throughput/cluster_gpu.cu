@@ -15,7 +15,7 @@
 //   and the scheduler may stack them, leaving SMs idle while the output
 //   claims all of them busy. Every block therefore also requests enough unused
 //   dynamic shared memory to take more than half an SM (the same trick as
-//   ../extra/l2_topology.cu), and the SMs the blocks landed on are checked
+//   ../topology/l2_topology.cu), and the SMs the blocks landed on are checked
 //   after every launch.
 //
 //   ALL CLUSTERS AT ONCE. If more clusters are launched than can be resident,

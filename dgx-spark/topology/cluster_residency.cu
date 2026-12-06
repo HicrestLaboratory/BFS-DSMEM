@@ -1,8 +1,10 @@
 // cluster_residency.cu — how many blocks run AT THE SAME TIME, with and
 // without thread block clusters?
 //
-// For every case (block size, shared memory per block, cluster size) we
-// collect the result in two ways:
+// One run measures one (block size, cluster size), given as flags, at three
+// amounts of shared memory per block: 0, 32 KiB, and just over half an SM's
+// shared memory (smem_per_sm / 2 + 1 KiB), where only one block fits per SM.
+// Every case is collected in two ways:
 //   API: what the CUDA occupancy API says can be resident at once;
 //   measured:  what really happens. We launch the hardware maximum of blocks
 //              (48 SMs x 24 blocks = 1152), every block records its SM and
@@ -14,20 +16,23 @@
 // cluster size and however small the blocks. The other blocks wait and run
 // in later "waves".
 //
-// OUTPUT: stdout = one CSV row per case (for SbatchMan: extra/experiments.yaml,
-// plots in extra/plots.json); stderr = the same as a table, for reading here.
+// OUTPUT: stdout = one CSV row per case (for SbatchMan: topology/experiments.yaml,
+// plots in topology/plots.json); stderr = the same as a table, for reading here.
 //
 //   benchmark,block_size,smem_bytes,cluster_size,grid,api_blocks,measured_blocks,
 //   max_blocks_per_sm
 //
 // Build: make cluster_residency
-// Run:   build/cluster_residency
+// Run:   build/cluster_residency --block-size 128 --cluster-size max
+//   --block-size N    threads per block (default 128)
+//   --cluster-size N  blocks per cluster, 1 = no cluster, or max (required)
 
 #include <cooperative_groups.h>
 
 #include <string>
 
 #include "../common/cluster.cuh"   // cluster_config()
+#include "../common/args.cuh"      // Args, parse_args()
 #include "../common/gpu.cuh"       // CUDA_CHECK, smid(), globaltimer(), spin()
 
 namespace cg = cooperative_groups;
@@ -134,16 +139,29 @@ void row(int grid, int block_size, int smem, int cluster_size, int num_sms) {
            max_gpu, max_sm);
 }
 
-int main() {
+int main(int argc, char** argv) {
+    Args a;
+    a.cluster_size = -1;
+    parse_args(argc, argv, &a, "cluster_residency",
+               "  --block-size N    threads per block                      (default 128)\n"
+               "  --cluster-size N  blocks per cluster, 1 = no cluster, or max (required)\n");
+
     cudaDeviceProp prop;
     CUDA_CHECK(cudaGetDeviceProperties(&prop, 0));
+    if (a.cluster_size < 1) {
+        fprintf(stderr, "cluster_residency: --cluster-size must be given, N >= 1 or max\n");
+        return 1;
+    }
+    if (a.block_size < 1 || a.block_size > prop.maxThreadsPerBlock) {
+        fprintf(stderr, "cluster_residency: --block-size must be 1..%d\n", prop.maxThreadsPerBlock);
+        return 1;
+    }
     int num_sms = prop.multiProcessorCount;
     int max_blocks_per_sm = 0;
     CUDA_CHECK(cudaDeviceGetAttribute(&max_blocks_per_sm, cudaDevAttrMaxBlocksPerMultiprocessor, 0));
-    // The most blocks the GPU could ever hold at once (1152 on GB10). It is a
-    // multiple of every cluster size used below, so the grid always splits
-    // into whole clusters.
-    const int grid = num_sms * max_blocks_per_sm;
+    // The most blocks the GPU could ever hold at once (1152 on GB10),
+    // rounded down to whole clusters.
+    const int grid = num_sms * max_blocks_per_sm / a.cluster_size * a.cluster_size;
 
     // Clusters bigger than 8 and shared memory above 48 KiB need an opt-in.
     CUDA_CHECK(cudaFuncSetAttribute((void*)record, cudaFuncAttributeNonPortableClusterSizeAllowed, 1));
@@ -160,20 +178,9 @@ int main() {
                               "smem bytes", "cluster", "API", "measured", "max block/SM") - 1;
     separator(width);
 
-    // 1. Block size: small blocks fit many per SM, unless they are clustered.
-    for (int block_size : {64, 256, 1024}) {
-        for (int cluster_size : {1, 2, 4, 12})
-            row(grid, block_size, 0, cluster_size, num_sms);
-        separator(width);
-    }
-    separator(width);
-    // 2. Shared memory: above ~50 KiB per block only one block fits per SM,
-    //    and a cluster size that does not divide the 12 SMs of a GPC (8)
-    //    leaves SMs empty, because a cluster cannot span two GPCs.
-    for (int smem : {32 * 1024, 50 * 1024, (int)prop.sharedMemPerBlockOptin}) {
-        for (int cluster_size : {1, 4, 8, 12})
-            row(grid, 128, smem, cluster_size, num_sms);
-        separator(width);
-    }
+    // 0, 32 KiB, and just over half an SM's shared memory: from there on only
+    // one block fits per SM (52224 B on GB10, whose SM has 100 KiB).
+    const int smem_cases[] = {0, 32 * 1024, (int)prop.sharedMemPerMultiprocessor / 2 + 1024};
+    for (int smem : smem_cases) row(grid, a.block_size, smem, a.cluster_size, num_sms);
     return 0;
 }

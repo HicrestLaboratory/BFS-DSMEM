@@ -20,7 +20,7 @@ struct Args {
     int warmup = 1;         // untimed passes (or launches) before the timed ones
     int block_size = 128;   // threads per block
     int cluster_size = 2;   // blocks per cluster
-    // The latency programs (latency/, extra/l2_topology.cu):
+    // The latency programs (latency/, topology/l2_topology.cu):
     size_t buffer_kib = 0;  // chase buffer in KiB; 0 = the program's default
     int stride_bytes = 0;   // 0 = random cycle; > 0 = fixed stride in bytes.
                             // smem_bandwidth.cu: bytes between consecutive threads

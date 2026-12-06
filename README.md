@@ -14,8 +14,8 @@ workspace. `book.md` explains what was measured and what it means.
 | where | what |
 |---|---|
 | `dgx-spark/common/` | headers shared by the programs, each including only what it uses: `gpu.cuh` (error checking, the SM a thread runs on, clocks), `cluster.cuh` (cluster launches), `args.cuh` (the command-line flags), `output.cuh` (the CSV header, statistics), `chase.cuh` (the pointer chase: how every latency is measured), `topology.cuh` (which SMs belong to which GPC, measured at run time) |
-| `dgx-spark/gpc.cu` | prints the measured SM-to-GPC mapping |
-| `dgx-spark/properties.cu` | what the GPU says about itself |
+| `dgx-spark/topology/gpc.cu` | prints the measured SM-to-GPC mapping |
+| `dgx-spark/topology/properties.cu` | what the GPU says about itself |
 | `dgx-spark/latency/` | latency of one load from each memory: own shared memory, another block's (DSMEM), L1, L2, DRAM |
 | `dgx-spark/throughput/` | moving data: shared-memory bandwidth, point to point, an unbalanced all-to-all in a cluster, DSMEM under load |
 | `dgx-spark/atomics/` | `atomicOr` / `atomicAdd` / `atomicCAS`: latency, and throughput under contention |

@@ -1,27 +1,22 @@
-# SbatchMan batch definition: the histogram, the residency and the L2 topology
-# experiments of this folder. Each program sweeps its cases itself, so each is one job.
+# SbatchMan batch definition: the histogram experiment of this folder, one
+# job per method (and per cluster size for DSMEM).
 #
 # Run from the repository root (the job's working directory is where you launch):
-#     sbatchman launch -f dgx-spark/extra/experiments.yaml [-t '<tag glob>']
+#     sbatchman launch -f dgx-spark/extra/experiments.yaml
 # and look at the results with
 #     sbatchman visualize --presets dgx-spark/extra/plots.json
 
 jobs:
   # global atomics vs a private copy per block vs a histogram split over a
-  # cluster of 2, 4, 8, 12 blocks, for 1536 to 393216 bins; 11 timed runs each.
+  # cluster, for 1536 to 393216 bins; 11 timed runs each.
   - config: local
-    tag: "histogram-dsmem"
-    command: "build/histogram-dsmem"
-
-  # Blocks alive at the same time, with and without clusters: block sizes 64,
-  # 256, 1024 and 32 KiB, 50 KiB and the maximum of shared memory per block.
+    tag: "histogram-dsmem_{memory}"
+    variables:
+      memory: [global, private]
+    command: "build/histogram-dsmem --memory {memory}"
+  # The bins split over a cluster: max = 12 on GB10, 16 on H200.
   - config: local
-    tag: "cluster_residency"
-    command: "build/cluster_residency"
-
-  # L2 latency from every SM, with its measured GPC and TPC position (heatmap
-  # in plots.json; with dgx-spark/barriers' fence_placement it also gives the table
-  # "cost by TPC position, for each GPC", tools/gpc_table.py).
-  - config: local
-    tag: "l2_topology"
-    command: "build/l2_topology"
+    tag: "histogram-dsmem_dsmem_cluster_size_{cluster_size}"
+    variables:
+      cluster_size: [2, 4, 8, max]
+    command: "build/histogram-dsmem --memory dsmem --cluster-size {cluster_size}"

@@ -53,7 +53,7 @@ jobs:
   - config: local
     tag: "fence_parts_cluster_size_{cluster_size}_block_size_{block_size}"
     variables:
-      cluster_size: [1, max]
+      cluster_size: [2, max]
     command: "build/fence parts --cluster-size {cluster_size} --block-size {block_size}"
 
   # One cluster of one block per SM, all at once: the cost of each SM's path.
@@ -62,4 +62,4 @@ jobs:
     command: "build/fence placement --cluster-size 1"
 
   # The L2 latency of every SM, for the table "cost by TPC position, for each
-  # GPC" (tools/gpc_table.py), is the l2_topology job of dgx-spark/extra/experiments.yaml.
+  # GPC" (tools/gpc_table.py), is the l2_topology job of dgx-spark/topology/experiments.yaml.

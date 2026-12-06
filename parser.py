@@ -87,7 +87,7 @@ of cluster.sync() costs, the mean of 1000 back-to-back executions)
 Table `fence_placement` (dgx-spark/barriers/fence.cu placement: one row per block)
   tag, piece, cluster_size, block_size, block, cluster, sm, cycles
 
-Table `l2_topology` (dgx-spark/extra/l2_topology.cu: L2 latency from every SM)
+Table `l2_topology` (dgx-spark/topology/l2_topology.cu: L2 latency from every SM)
   tag, smid, gpc, tpc, tpc_pos (the measured GPC and the TPC's position in it),
   buffer_kib, steps, seed, p25, median, p75   cycles per L2 load
 
@@ -96,7 +96,7 @@ built with global atomics, a private copy per block, or split over a cluster)
   tag, method (global | private | dsmem), cluster_size (1 without clusters),
   bins, hist_kib, elements, grid, block_size, rep, ms (one timed run)
 
-Table `cluster_residency` (dgx-spark/extra/cluster_residency.cu: how many blocks
+Table `cluster_residency` (dgx-spark/topology/cluster_residency.cu: how many blocks
 run at the same time, with and without clusters)
   tag, block_size, smem_bytes, cluster_size (1 = no clusters), grid (blocks
   launched), api_blocks (occupancy API), measured_blocks (most blocks alive at

@@ -246,7 +246,7 @@ int main(int argc, char** argv) {
             fprintf(stderr, "  TPC :"); for (int p = 0; p < nt; p++) fprintf(stderr, "%8d", tpc[p]);
             fprintf(stderr, "\n  w   :"); for (int p = 0; p < nt; p++) fprintf(stderr, "%8.0f", w[p]);
             fprintf(stderr, "\n  max error over %d TPC pairs: %.2f cy\n", nt * nt, maxerr);
-            fprintf(stderr, "  (compare w with part 2 of ../extra/l2_topology.cu: the same\n"
+            fprintf(stderr, "  (compare w with part 2 of ../topology/l2_topology.cu: the same\n"
                             "   distances, recovered from L2 reads instead of SM-to-SM hops)\n");
         }
     }
