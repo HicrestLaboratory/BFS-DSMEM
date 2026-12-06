@@ -22,7 +22,7 @@ jobs:
     tag: atomic_latency_{op}_{memory}
     variables:
       memory: [smem, global]
-    command: "build/atomic-latency --op {op} --memory {memory} --reps {reps}"
+    command: "build/atomic-latency --op {op} --memory {memory} --cluster-size max --reps {reps}"
   # DSMEM latency from rank 0 to every other rank of the cluster: one job
   # measures every distance 1..cluster_size-1 (max: 12 on GB10, 16 on H200).
   - config: local

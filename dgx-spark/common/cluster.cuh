@@ -2,7 +2,6 @@
 
 #pragma once
 
-#include "args.cuh"  // MAX_CLUSTER
 #include "gpu.cuh"   // CUDA_CHECK
 
 // A launch of `blocks` blocks of `threads` threads each, grouped in clusters
@@ -39,24 +38,18 @@ inline void allow_big_clusters(const void* kernel) {
         kernel, cudaFuncAttributeNonPortableClusterSizeAllowed, 1));
 }
 
-// The largest cluster `kernel` can be launched with, in blocks of `threads`
-// threads and `dyn_smem` bytes of dynamic shared memory: 12 on GB10, 16 on
-// H100 / H200. Opts the kernel in to non-portable sizes first.
-inline int max_cluster_size(const void* kernel, int threads, size_t dyn_smem = 0) {
-    allow_big_clusters(kernel);
+// An empty kernel, only for asking the occupancy API about clusters.
+__global__ void max_cluster_probe() {}
+
+// The largest cluster the GPU schedules, for blocks of one warp and no
+// dynamic shared memory: 12 on GB10, 16 on H100 / H200. `--cluster-size max`
+// and `--blocks max` (parse_args()).
+inline int max_cluster_size() {
+    allow_big_clusters((const void*)max_cluster_probe);
     cudaLaunchConfig_t cfg = {};
     cfg.gridDim = dim3(1, 1, 1);
-    cfg.blockDim = dim3(threads, 1, 1);
-    cfg.dynamicSmemBytes = dyn_smem;
+    cfg.blockDim = dim3(32, 1, 1);
     int n = 0;
-    CUDA_CHECK(cudaOccupancyMaxPotentialClusterSize(&n, kernel, &cfg));
+    CUDA_CHECK(cudaOccupancyMaxPotentialClusterSize(&n, (const void*)max_cluster_probe, &cfg));
     return n;
-}
-
-// --cluster-size / --blocks as given, or the largest cluster of `kernel` for
-// `max`. Resolve before print_header(), so the metadata and the CSV carry the
-// real number.
-inline int resolve_cluster_size(int requested, const void* kernel, int threads,
-                                size_t dyn_smem = 0) {
-    return requested == MAX_CLUSTER ? max_cluster_size(kernel, threads, dyn_smem) : requested;
 }

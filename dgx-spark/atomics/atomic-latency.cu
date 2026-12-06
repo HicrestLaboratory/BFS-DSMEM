@@ -9,7 +9,7 @@
 //   partitioned computation sustains is stencil.cu.
 //
 // THE MEASUREMENT
-//   One cluster of --cluster-size blocks of one warp (default max: the
+//   One cluster of --cluster-size blocks of one warp (required; max = the
 //   largest cluster, 12 on GB10, 16 on H200). Thread 0 of rank 0 runs a chain
 //   of --steps atomics, each on the word the previous one returned (the word
 //   holds 0 and stays 0: atomicOr(w, 0), atomicAdd(w, 0), atomicCAS(w, 0, 0)),
@@ -218,12 +218,12 @@ int main(int argc, char** argv) {
     Args a;
     a.block_size = 32;
     a.steps = 1024;
-    a.cluster_size = MAX_CLUSTER;
+    a.cluster_size = -1;
     parse_args(argc, argv, &a, "atomic-latency",
                "  --op OP           or | add | cas                        (default add)\n"
                "  --memory M        smem | dsmem | global                 (default smem)\n"
                "  --cluster-size N  blocks in the cluster, N or max; dsmem measures\n"
-               "                    every distance 1..N-1                 (default max)\n"
+               "                    every distance 1..N-1                 (required)\n"
                "  --steps N         atomics in the chain                  (default 1024)\n");
 
     // ---- check the arguments
@@ -236,8 +236,7 @@ int main(int argc, char** argv) {
         if (strcmp(a.memory ? a.memory : "smem", MEMORY_NAME[m]) == 0) memory = m;
     if (memory < 0) { fprintf(stderr, "atomic-latency: --memory must be smem, dsmem or global\n"); return 1; }
     const void* kernel = LATENCY_KERNEL[memory][op];
-    const int cs = resolve_cluster_size(a.cluster_size, kernel, 32);   // one warp is enough
-    a.cluster_size = cs;
+    const int cs = a.cluster_size;
     if (cs < (memory == DSMEM ? 2 : 1)) {
         fprintf(stderr, "atomic-latency: --cluster-size must be >= %d\n", memory == DSMEM ? 2 : 1);
         return 1;

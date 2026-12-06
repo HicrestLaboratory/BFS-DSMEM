@@ -7,6 +7,8 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "cluster.cuh"   // max_cluster_size()
+
 // Every flag of every program, with its default. A program changes the
 // defaults it wants before calling parse_args(), ignores the flags it does not
 // use, and checks the values of the ones it does.
@@ -43,19 +45,16 @@ struct Args {
     const char* memory = nullptr;  // where the atomics go
     // barriers/barriers*.cu:
     const char* barrier = nullptr; // syncthreads | cluster | cluster-relaxed | grid
-    int blocks = 0;                // blocks, 1..16, or max (MAX_CLUSTER)
+    int blocks = 0;                // blocks, 1..16, or max
     // atomics/stencil.cu:
     int tile = 64;                 // cells per side of a block's tile: 8 | 16 | 32 | 64
     int sync_every_pass = 0;       // 1 = cluster.sync() after every pass
 };
 
-// `--cluster-size max` / `--blocks max`: the largest cluster the program's
-// kernel can be launched with, resolved by resolve_cluster_size() (cluster.cuh).
-constexpr int MAX_CLUSTER = -1;
-
-// A cluster count: "max" or a number.
+// A cluster count: "max" = the largest cluster the GPU schedules
+// (max_cluster_size()), otherwise the number.
 inline int parse_cluster_count(const char* v) {
-    return strcmp(v, "max") == 0 ? MAX_CLUSTER : atoi(v);
+    return strcmp(v, "max") == 0 ? max_cluster_size() : atoi(v);
 }
 
 // --method of throughput.cu and p2p.cu: the ways to move bytes from one

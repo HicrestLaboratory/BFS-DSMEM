@@ -119,7 +119,7 @@ __global__ void grid_sync_kernel() {
 
 int main(int argc, char** argv) {
     Args a;
-    a.blocks = 1;
+    a.blocks = -1;
     a.reps = 11;
     a.warmup = 10;
     parse_args(argc, argv, &a, "barriers-l2", BARRIER_USAGE);
@@ -133,9 +133,6 @@ int main(int argc, char** argv) {
         fprintf(stderr, "barriers-l2: --barrier must be syncthreads, cluster, cluster-relaxed or grid\n");
         return 1;
     }
-    // `--blocks max`: the largest cluster of cluster.sync()'s kernel, for every
-    // barrier (grid too), so the barriers are compared on the same count.
-    a.blocks = resolve_cluster_size(a.blocks, (const void*)cluster_sync_kernel, a.block_size);
     if (a.block_size < 1 || a.block_size > MAX_THREADS || a.blocks < 1 || a.blocks > MAX_BLOCKS) {
         fprintf(stderr, "barriers-l2: --block-size must be 1..%d and --blocks 1..%d\n", MAX_THREADS,
                 MAX_BLOCKS);

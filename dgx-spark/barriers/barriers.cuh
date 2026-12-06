@@ -30,7 +30,7 @@ const char* BARRIER_USAGE =
     "  --barrier B       syncthreads | cluster | cluster-relaxed | grid\n"
     "                                                          (default cluster)\n"
     "  --block-size N    threads per block, 1..1024            (default 128)\n"
-    "  --blocks N|max    blocks, 1..16, or max: the largest cluster (default 1)\n"
+    "  --blocks N|max    blocks, 1..16, or max: the largest cluster (required)\n"
     "                    (cluster: one cluster of N)\n"
     "  --reps N          timed launches                        (default 11)\n"
     "  --warmup N        untimed launches before them          (default 10)\n";

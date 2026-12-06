@@ -25,7 +25,7 @@
 //                    --cluster-size: one row per block with its SM. With
 //                    --cluster-size 1 every block measures alone, so the cost
 //                    of each SM's own path is visible.
-//   --cluster-size N or max (the default: the largest cluster, 12 on GB10).
+//   --cluster-size N or max (the largest cluster, 12 on GB10) is required.
 //
 // THE MEASUREMENT
 //   Every number is the mean of ITERS back-to-back executions of one piece,
@@ -328,12 +328,15 @@ int main(int argc, char** argv) {
     }
     const char* experiment = argv[1];
     Args a;
-    a.cluster_size = MAX_CLUSTER;
+    a.cluster_size = -1;
     a.block_size = 32;
     parse_args(argc - 1, argv + 1, &a, "fence",
-               "  --cluster-size N  blocks per cluster, N or max          (default max)\n"
+               "  --cluster-size N  blocks per cluster, N or max          (required)\n"
                "  --block-size N    threads per block, 32..1024            (default 32)\n");
-    a.cluster_size = resolve_cluster_size(a.cluster_size, (const void*)PIECES[0].kernel, a.block_size);
+    if (a.cluster_size < 1) {
+        fprintf(stderr, "fence: --cluster-size must be given, N >= 1 or max\n");
+        return 1;
+    }
     Out* out;   // one entry per block; at most one block per SM is launched
     CUDA_CHECK(cudaMallocManaged(&out, num_sms() * sizeof(Out)));
 

@@ -9,7 +9,7 @@
 //   collecting the halo in global memory and folding it in after a barrier?
 //
 // THE PATTERN
-//   One cluster of --cluster-size blocks (default max: the largest cluster,
+//   One cluster of --cluster-size blocks (required; max = the largest cluster,
 //   12 on GB10, 16 on H200), an R x C grid of ranks: rank r sits at
 //   (row = r / C, col = r % C). The grids: 8 = 2 x 4, 9 = 3 x 3, 10 = 2 x 5,
 //   12 = 3 x 4, 14 = 2 x 7, 15 = 3 x 5, 16 = 4 x 4; any other size is refused.
@@ -425,13 +425,13 @@ int main(int argc, char** argv) {
     a.block_size = 128;
     a.steps = 1024;
     a.reps = 21;
-    a.cluster_size = MAX_CLUSTER;
+    a.cluster_size = -1;
     parse_args(argc, argv, &a, "stencil",
                "  --memory M        dsmem | global | smem-gmem-halo | smem-dsmem-halo (default dsmem)\n"
                "  --op OP           or | add | cas                        (default add)\n"
                "  --tile T          cells per side of a block's tile: 8 | 16 | 32 | 64 (default 64)\n"
                "  --sync-every-pass 0 | 1: cluster.sync() after every pass (default 0)\n"
-               "  --cluster-size N  8 | 9 | 10 | 12 | 14 | 15 | 16 | max  (default max)\n"
+               "  --cluster-size N  8 | 9 | 10 | 12 | 14 | 15 | 16 | max  (required)\n"
                "  --steps N         timed passes                          (default 1024)\n"
                "  --block-size N    threads per block, a multiple of 32   (default 128)\n");
 
@@ -468,8 +468,7 @@ int main(int argc, char** argv) {
 
     // ---- the kernel of this case, and its torus: one cluster of R x C blocks
     const void* kernel = kernel_of(memory, a.sync_every_pass, tile, op);
-    const int cs = resolve_cluster_size(a.cluster_size, kernel, a.block_size);
-    a.cluster_size = cs;
+    const int cs = a.cluster_size;
     Torus torus;
     if (!torus_of(cs, &torus)) {
         fprintf(stderr, "stencil: no torus for a cluster of %d (8, 9, 10, 12, 14, 15, 16)\n", cs);
