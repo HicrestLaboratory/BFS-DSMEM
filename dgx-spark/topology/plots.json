@@ -4,7 +4,7 @@
   "tabs": [
     {
       "version": 3,
-      "label": "cluster residency: blocks alive at once",
+      "label": "cluster residency: blocks alive at once with no smem",
       "mode": "grid",
       "rendererBackend": "matplotlib",
       "single": {
@@ -36,7 +36,7 @@
       },
       "grid": {
         "rows": 1,
-        "cols": 2,
+        "cols": 1,
         "activePanelIndex": 0,
         "shareX": false,
         "shareY": false,
@@ -54,7 +54,7 @@
         "facetAxis": "cols",
         "facetCount": 2,
         "groupBy": [],
-        "figureWidth": 18,
+        "figureWidth": 11,
         "figureHeight": 6,
         "subplotWidth": 4,
         "subplotHeight": 3.3,
@@ -86,7 +86,68 @@
             "legendPosition": "top",
             "legendTitle": "blocks per cluster",
             "yMax": 10000
-          },
+          }
+        ]
+      }
+    },
+    {
+      "version": 3,
+      "label": "cluster residency: blocks alive at once with smem",
+      "mode": "grid",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT (smem_bytes / 1024) || ' KiB' AS case_name,\n       CASE cluster_size WHEN 1 THEN ' 1 (no cluster)' ELSE printf('%2d', cluster_size) END AS blocks_per_cluster,\n       measured_blocks\nFROM cluster_residency\nWHERE smem_bytes > 0 AND block_size = 128\nORDER BY block_size, smem_bytes, cluster_size\n",
+        "plotType": "bar",
+        "chartTitle": "shared memory per block (128 threads)",
+        "x": "case_name",
+        "y": [
+          "measured_blocks"
+        ],
+        "showLegend": true,
+        "transformScript": "",
+        "layoutScript": "",
+        "valueLabels": true,
+        "errorStyle": "bars",
+        "legendFieldFormat": "{value}",
+        "group": [
+          "blocks_per_cluster"
+        ],
+        "xScale": "category",
+        "xLabel": "shared memory per block",
+        "yLabel": "blocks alive at the same time (GPU)",
+        "yScale": "log",
+        "yMin": 10,
+        "legendPosition": "top",
+        "legendTitle": "blocks per cluster",
+        "yMax": 10000
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "none",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "top",
+        "legendTitle": "blocks per cluster",
+        "showLegend": true,
+        "shareLegend": true,
+        "facetGroupCols": [],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "groupBy": [],
+        "figureWidth": 8,
+        "figureHeight": 6,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "{value}",
+        "panels": [
           {
             "database": "data",
             "sql": "SELECT (smem_bytes / 1024) || ' KiB' AS case_name,\n       CASE cluster_size WHEN 1 THEN ' 1 (no cluster)' ELSE printf('%2d', cluster_size) END AS blocks_per_cluster,\n       measured_blocks\nFROM cluster_residency\nWHERE smem_bytes > 0 AND block_size = 128\nORDER BY block_size, smem_bytes, cluster_size\n",
