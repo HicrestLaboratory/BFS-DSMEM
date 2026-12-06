@@ -9,25 +9,21 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "WITH ranked AS (\n  -- every thread of every launch, numbered from the fastest (i = 1) to the slowest (i = n)\n  SELECT blocks, block_size, cycles,\n         ROW_NUMBER() OVER (PARTITION BY blocks, block_size ORDER BY cycles) AS i,\n         COUNT(*) OVER (PARTITION BY blocks, block_size) AS n\n  FROM barriers_l2\n  WHERE barrier = 'syncthreads')\n-- one point per (blocks, block size): the median, and how far below and above\n-- it the fastest and the slowest thread are (the error bars)\nSELECT blocks, block_size,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS median,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) - MIN(cycles) AS below,\n       MAX(cycles) - MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS above\nFROM ranked\nGROUP BY blocks, block_size\nORDER BY blocks, block_size\n",
-        "plotType": "line",
+        "sql": "SELECT blocks, block_size,\n       cycles   -- every thread of every launch, one row each:\n                -- the box plot computes the median and the quartiles itself\nFROM barriers_l2\nWHERE barrier = 'syncthreads'\nORDER BY blocks, block_size\n",
+        "plotType": "box",
         "chartTitle": "__syncthreads()",
         "x": "block_size",
         "y": [
-          "median"
+          "cycles"
         ],
         "showLegend": false,
         "transformScript": "",
         "layoutScript": "",
         "valueLabels": true,
-        "errorStyle": "bars",
         "xLabel": "threads per block",
-        "yLabel": "cycles (median; bars: fastest and slowest thread)",
-        "xScale": "log2",
+        "yLabel": "cycles (every thread)",
+        "xScale": "category",
         "yMin": "0",
-        "errorYLow": "below",
-        "errorYHigh": "above",
-        "xTickFmt": ".f",
         "yLines": [
           {
             "value": 33,
@@ -92,25 +88,21 @@
         "panels": [
           {
             "database": "data",
-            "sql": "WITH ranked AS (\n  -- every thread of every launch, numbered from the fastest (i = 1) to the slowest (i = n)\n  SELECT blocks, block_size, cycles,\n         ROW_NUMBER() OVER (PARTITION BY blocks, block_size ORDER BY cycles) AS i,\n         COUNT(*) OVER (PARTITION BY blocks, block_size) AS n\n  FROM barriers_l2\n  WHERE barrier = 'syncthreads')\n-- one point per (blocks, block size): the median, and how far below and above\n-- it the fastest and the slowest thread are (the error bars)\nSELECT blocks, block_size,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS median,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) - MIN(cycles) AS below,\n       MAX(cycles) - MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS above\nFROM ranked\nGROUP BY blocks, block_size\nORDER BY blocks, block_size\n",
-            "plotType": "line",
+            "sql": "SELECT blocks, block_size,\n       cycles   -- every thread of every launch, one row each:\n                -- the box plot computes the median and the quartiles itself\nFROM barriers_l2\nWHERE barrier = 'syncthreads'\nORDER BY blocks, block_size\n",
+            "plotType": "box",
             "chartTitle": "__syncthreads()",
             "x": "block_size",
             "y": [
-              "median"
+              "cycles"
             ],
             "showLegend": false,
             "transformScript": "",
             "layoutScript": "",
             "valueLabels": true,
-            "errorStyle": "bars",
             "xLabel": "threads per block",
-            "yLabel": "cycles (median; bars: fastest and slowest thread)",
-            "xScale": "log2",
+            "yLabel": "cycles (every thread)",
+            "xScale": "category",
             "yMin": "0",
-            "errorYLow": "below",
-            "errorYHigh": "above",
-            "xTickFmt": ".f",
             "yLines": [
               {
                 "value": 33,
@@ -153,25 +145,21 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "WITH ranked AS (\n  -- every thread of every launch, numbered from the fastest (i = 1) to the slowest (i = n)\n  SELECT blocks, block_size, cycles,\n         ROW_NUMBER() OVER (PARTITION BY blocks, block_size ORDER BY cycles) AS i,\n         COUNT(*) OVER (PARTITION BY blocks, block_size) AS n\n  FROM barriers_l2\n  WHERE barrier = 'cluster')\n-- one point per (blocks, block size): the median, and how far below and above\n-- it the fastest and the slowest thread are (the error bars)\nSELECT blocks, block_size,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS median,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) - MIN(cycles) AS below,\n       MAX(cycles) - MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS above\nFROM ranked\nGROUP BY blocks, block_size\nORDER BY blocks, block_size\n",
-        "plotType": "line",
+        "sql": "SELECT blocks, block_size,\n       cycles   -- every thread of every launch, one row each:\n                -- the box plot computes the median and the quartiles itself\nFROM barriers_l2\nWHERE barrier = 'cluster'\nORDER BY blocks, block_size\n",
+        "plotType": "box",
         "chartTitle": "cluster.sync()",
         "x": "block_size",
         "y": [
-          "median"
+          "cycles"
         ],
         "showLegend": false,
         "transformScript": "",
         "layoutScript": "",
         "valueLabels": true,
-        "errorStyle": "bars",
         "xLabel": "threads per block",
-        "yLabel": "cycles (median; bars: fastest and slowest thread)",
-        "xScale": "log2",
+        "yLabel": "cycles (every thread)",
+        "xScale": "category",
         "yMin": "0",
-        "errorYLow": "below",
-        "errorYHigh": "above",
-        "xTickFmt": ".f",
         "yLines": [
           {
             "value": 200,
@@ -236,25 +224,21 @@
         "panels": [
           {
             "database": "data",
-            "sql": "WITH ranked AS (\n  -- every thread of every launch, numbered from the fastest (i = 1) to the slowest (i = n)\n  SELECT blocks, block_size, cycles,\n         ROW_NUMBER() OVER (PARTITION BY blocks, block_size ORDER BY cycles) AS i,\n         COUNT(*) OVER (PARTITION BY blocks, block_size) AS n\n  FROM barriers_l2\n  WHERE barrier = 'cluster')\n-- one point per (blocks, block size): the median, and how far below and above\n-- it the fastest and the slowest thread are (the error bars)\nSELECT blocks, block_size,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS median,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) - MIN(cycles) AS below,\n       MAX(cycles) - MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS above\nFROM ranked\nGROUP BY blocks, block_size\nORDER BY blocks, block_size\n",
-            "plotType": "line",
+            "sql": "SELECT blocks, block_size,\n       cycles   -- every thread of every launch, one row each:\n                -- the box plot computes the median and the quartiles itself\nFROM barriers_l2\nWHERE barrier = 'cluster'\nORDER BY blocks, block_size\n",
+            "plotType": "box",
             "chartTitle": "cluster.sync()",
             "x": "block_size",
             "y": [
-              "median"
+              "cycles"
             ],
             "showLegend": false,
             "transformScript": "",
             "layoutScript": "",
             "valueLabels": true,
-            "errorStyle": "bars",
             "xLabel": "threads per block",
-            "yLabel": "cycles (median; bars: fastest and slowest thread)",
-            "xScale": "log2",
+            "yLabel": "cycles (every thread)",
+            "xScale": "category",
             "yMin": "0",
-            "errorYLow": "below",
-            "errorYHigh": "above",
-            "xTickFmt": ".f",
             "yLines": [
               {
                 "value": 200,
@@ -297,25 +281,21 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "WITH ranked AS (\n  -- every thread of every launch, numbered from the fastest (i = 1) to the slowest (i = n)\n  SELECT blocks, block_size, cycles,\n         ROW_NUMBER() OVER (PARTITION BY blocks, block_size ORDER BY cycles) AS i,\n         COUNT(*) OVER (PARTITION BY blocks, block_size) AS n\n  FROM barriers_l2\n  WHERE barrier = 'cluster-relaxed')\n-- one point per (blocks, block size): the median, and how far below and above\n-- it the fastest and the slowest thread are (the error bars)\nSELECT blocks, block_size,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS median,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) - MIN(cycles) AS below,\n       MAX(cycles) - MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS above\nFROM ranked\nGROUP BY blocks, block_size\nORDER BY blocks, block_size\n",
-        "plotType": "line",
+        "sql": "SELECT blocks, block_size,\n       cycles   -- every thread of every launch, one row each:\n                -- the box plot computes the median and the quartiles itself\nFROM barriers_l2\nWHERE barrier = 'cluster-relaxed'\nORDER BY blocks, block_size\n",
+        "plotType": "box",
         "chartTitle": "relaxed cluster barrier",
         "x": "block_size",
         "y": [
-          "median"
+          "cycles"
         ],
         "showLegend": false,
         "transformScript": "",
         "layoutScript": "",
         "valueLabels": true,
-        "errorStyle": "bars",
         "xLabel": "threads per block",
-        "yLabel": "cycles (median; bars: fastest and slowest thread)",
-        "xScale": "log2",
+        "yLabel": "cycles (every thread)",
+        "xScale": "category",
         "yMin": "0",
-        "errorYLow": "below",
-        "errorYHigh": "above",
-        "xTickFmt": ".f",
         "yLines": [
           {
             "value": 200,
@@ -371,25 +351,21 @@
         "panels": [
           {
             "database": "data",
-            "sql": "WITH ranked AS (\n  -- every thread of every launch, numbered from the fastest (i = 1) to the slowest (i = n)\n  SELECT blocks, block_size, cycles,\n         ROW_NUMBER() OVER (PARTITION BY blocks, block_size ORDER BY cycles) AS i,\n         COUNT(*) OVER (PARTITION BY blocks, block_size) AS n\n  FROM barriers_l2\n  WHERE barrier = 'cluster-relaxed')\n-- one point per (blocks, block size): the median, and how far below and above\n-- it the fastest and the slowest thread are (the error bars)\nSELECT blocks, block_size,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS median,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) - MIN(cycles) AS below,\n       MAX(cycles) - MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS above\nFROM ranked\nGROUP BY blocks, block_size\nORDER BY blocks, block_size\n",
-            "plotType": "line",
+            "sql": "SELECT blocks, block_size,\n       cycles   -- every thread of every launch, one row each:\n                -- the box plot computes the median and the quartiles itself\nFROM barriers_l2\nWHERE barrier = 'cluster-relaxed'\nORDER BY blocks, block_size\n",
+            "plotType": "box",
             "chartTitle": "relaxed cluster barrier",
             "x": "block_size",
             "y": [
-              "median"
+              "cycles"
             ],
             "showLegend": false,
             "transformScript": "",
             "layoutScript": "",
             "valueLabels": true,
-            "errorStyle": "bars",
             "xLabel": "threads per block",
-            "yLabel": "cycles (median; bars: fastest and slowest thread)",
-            "xScale": "log2",
+            "yLabel": "cycles (every thread)",
+            "xScale": "category",
             "yMin": "0",
-            "errorYLow": "below",
-            "errorYHigh": "above",
-            "xTickFmt": ".f",
             "yLines": [
               {
                 "value": 200,
@@ -423,25 +399,21 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "WITH ranked AS (\n  -- every thread of every launch, numbered from the fastest (i = 1) to the slowest (i = n)\n  SELECT blocks, block_size, cycles,\n         ROW_NUMBER() OVER (PARTITION BY blocks, block_size ORDER BY cycles) AS i,\n         COUNT(*) OVER (PARTITION BY blocks, block_size) AS n\n  FROM barriers_l2\n  WHERE barrier = 'grid')\n-- one point per (blocks, block size): the median, and how far below and above\n-- it the fastest and the slowest thread are (the error bars)\nSELECT blocks, block_size,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS median,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) - MIN(cycles) AS below,\n       MAX(cycles) - MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS above\nFROM ranked\nGROUP BY blocks, block_size\nORDER BY blocks, block_size\n",
-        "plotType": "line",
+        "sql": "SELECT blocks, block_size,\n       cycles   -- every thread of every launch, one row each:\n                -- the box plot computes the median and the quartiles itself\nFROM barriers_l2\nWHERE barrier = 'grid'\nORDER BY blocks, block_size\n",
+        "plotType": "box",
         "chartTitle": "grid.sync()",
         "x": "block_size",
         "y": [
-          "median"
+          "cycles"
         ],
         "showLegend": false,
         "transformScript": "",
         "layoutScript": "",
         "valueLabels": true,
-        "errorStyle": "bars",
         "xLabel": "threads per block",
-        "yLabel": "cycles (median; bars: fastest and slowest thread)",
-        "xScale": "log2",
+        "yLabel": "cycles (every thread)",
+        "xScale": "category",
         "yMin": "0",
-        "errorYLow": "below",
-        "errorYHigh": "above",
-        "xTickFmt": ".f",
         "yLines": [
           {
             "value": 200,
@@ -506,25 +478,21 @@
         "panels": [
           {
             "database": "data",
-            "sql": "WITH ranked AS (\n  -- every thread of every launch, numbered from the fastest (i = 1) to the slowest (i = n)\n  SELECT blocks, block_size, cycles,\n         ROW_NUMBER() OVER (PARTITION BY blocks, block_size ORDER BY cycles) AS i,\n         COUNT(*) OVER (PARTITION BY blocks, block_size) AS n\n  FROM barriers_l2\n  WHERE barrier = 'grid')\n-- one point per (blocks, block size): the median, and how far below and above\n-- it the fastest and the slowest thread are (the error bars)\nSELECT blocks, block_size,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS median,\n       MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) - MIN(cycles) AS below,\n       MAX(cycles) - MAX(CASE WHEN i = (n + 1) / 2 THEN cycles END) AS above\nFROM ranked\nGROUP BY blocks, block_size\nORDER BY blocks, block_size\n",
-            "plotType": "line",
+            "sql": "SELECT blocks, block_size,\n       cycles   -- every thread of every launch, one row each:\n                -- the box plot computes the median and the quartiles itself\nFROM barriers_l2\nWHERE barrier = 'grid'\nORDER BY blocks, block_size\n",
+            "plotType": "box",
             "chartTitle": "grid.sync()",
             "x": "block_size",
             "y": [
-              "median"
+              "cycles"
             ],
             "showLegend": false,
             "transformScript": "",
             "layoutScript": "",
             "valueLabels": true,
-            "errorStyle": "bars",
             "xLabel": "threads per block",
-            "yLabel": "cycles (median; bars: fastest and slowest thread)",
-            "xScale": "log2",
+            "yLabel": "cycles (every thread)",
+            "xScale": "category",
             "yMin": "0",
-            "errorYLow": "below",
-            "errorYHigh": "above",
-            "xTickFmt": ".f",
             "yLines": [
               {
                 "value": 200,
