@@ -1026,7 +1026,7 @@ barrier.cluster.wait.aligned;
 
 \begin{frame}{Taking \texttt{cluster.sync()} apart: what each piece costs}
   \scriptsize
-  Loop of 1000 barriers (after 100 untimed), same results for cluster sizes 1, ..., 12.
+  Loop of 1000 barriers (after 100 untimed), same results for clusters of 2 and of 12 blocks.
   
   \vspace{1em}
   \setlength{\tabcolsep}{3pt}
@@ -1036,9 +1036,9 @@ barrier.cluster.wait.aligned;
         \toprule
         piece & 32 thr & 1024 thr \\
         \midrule
-        full \texttt{cluster.sync()}              & 377\,cy & 617\,cy \\
-        relaxed arrive (no fence)                 & 96\,cy  & 145\,cy \\
-        \quad $\hookrightarrow$ arrive alone      & 44\,cy  & 62\,cy \\
+        full \texttt{cluster.sync()}              & 381\,cy & 623\,cy \\
+        relaxed arrive (no fence)                 & 98\,cy  & 167\,cy \\
+        \quad $\hookrightarrow$ arrive alone      & 44\,cy  & 68\,cy \\
         \quad $\hookrightarrow$ wait, all arrived & 24\,cy  & 28\,cy \\
         \bottomrule
       \end{tabular}
@@ -1051,7 +1051,7 @@ barrier.cluster.wait.aligned;
         \texttt{fence.acquire.cluster}  & \texttt{CCTL.IVALL}     & 4\,cy   & 98\,cy \\
         \texttt{fence.release.cluster}  & \texttt{MEMBAR.ALL.GPU} & 281\,cy & 312\,cy \\
         \texttt{fence.acq\_rel.cluster} & both halves             & 282\,cy & 326\,cy \\
-        \texttt{fence.acq\_rel.cta}     & \texttt{MEMBAR.ALL.CTA} & 7\,cy   & 59\,cy \\
+        \texttt{fence.acq\_rel.cta}     & \texttt{MEMBAR.ALL.CTA} & 7\,cy   & 38\,cy \\
         \bottomrule
       \end{tabular}
     \end{column}
@@ -1060,19 +1060,19 @@ barrier.cluster.wait.aligned;
   \centering
   \begin{tikzpicture}[x=0.03cm, y=1cm, font=\scriptsize]
     \fill[asmreg!70] (0,0) rectangle (282,0.45);
-    \fill[asmop!70]  (282,0) rectangle (379,0.45);
+    \fill[asmop!70]  (282,0) rectangle (380,0.45);
     \node[white, font=\scriptsize\bfseries] at (141,0.225) {release fence $\approx$ 282};
-    \node[white, font=\scriptsize\bfseries] at (282+48,0.225) {signal 96};
-    \draw[decorate, decoration={brace, amplitude=3pt}] (0,0.5) -- (379,0.5)
-      node[midway, above=3pt] {\texttt{cluster.sync()} with 1 block of 32 threads $\approx$ 380 cycles};
+    \node[white, font=\scriptsize\bfseries] at (282+49,0.225) {signal 98};
+    \draw[decorate, decoration={brace, amplitude=3pt}] (0,0.5) -- (380,0.5)
+      node[midway, above=3pt] {\texttt{cluster.sync()} with 2 blocks of 32 threads $\approx$ 380 cycles};
   \end{tikzpicture}
   \vspace{0.5em}
   \raggedright
   \begin{itemize}\itemsep0pt
-    \item \textbf{the release fence is $\sim$75\% at every block size}: 281 of 377 cycles at 32 threads, 472 of 617 at 1024
+    \item \textbf{the release fence is $\sim$75\% at every block size}: 283 of 381 cycles at 32 threads, 456 of 623 at 1024
     \item \textbf{above 8 warps the fences queue}: released together, the slowest waits +75 (512 thr), +132 (1024 thr)
     \item \textbf{cheap fences grow with the warps}: the acquire is free only for small blocks (4 $\to$ 98 cycles)
-    \item \textbf{same cost for 1 block and for 12}: a fixed round trip to a unit, not messages between blocks
+    \item \textbf{same cost for 2 blocks and for 12}: a fixed round trip to a unit, not messages between blocks
     \item \textbf{the 1st barrier of cluster.sync() costs $\sim$90 more}
     \item a wait on a completed barrier costs 24 $\Rightarrow$ \textbf{split barrier}: arrive early, wait late
   \end{itemize}
