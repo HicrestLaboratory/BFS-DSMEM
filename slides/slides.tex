@@ -1386,7 +1386,7 @@ cluster.sync();
   \includegraphics[width=0.96\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/atomics/plots_atomicadd-latency.png}
 
   \vspace{0.2em}
-  {\footnotesize smem 38, DSMEM 199, global 339 cycles. DSMEM depends on the target TPC, like a plain load (187--218).}
+  {\footnotesize smem 33, DSMEM 198, global 366 cycles. DSMEM depends on the target TPC, like a plain load (186--218).}
 \end{frame}
 
 \begin{frame}{Latency: \texttt{atomicOr}}
@@ -1394,7 +1394,7 @@ cluster.sync();
   \includegraphics[width=0.96\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/atomics/plots_atomicor-latency.png}
 
   \vspace{0.2em}
-  {\footnotesize Identical to \texttt{atomicAdd}: 38 / 199 / 339 cycles.}
+  {\footnotesize Identical to \texttt{atomicAdd}: 33 / 198 / 366 cycles.}
 \end{frame}
 
 \begin{frame}{Latency: \texttt{atomicCAS}}
@@ -1402,7 +1402,7 @@ cluster.sync();
   \includegraphics[width=0.96\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/atomics/plots_atomiccas-latency.png}
 
   \vspace{0.2em}
-  {\footnotesize About 5 cycles more everywhere: 44 / 204 / 344 cycles.}
+  {\footnotesize 5--7 cycles more: 40 / 204 / 371 cycles.}
 \end{frame}
 
 % ============================================================ atomics: stencil method
