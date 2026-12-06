@@ -509,42 +509,12 @@
   \end{column}
   \end{columns}
 
-  \vspace{2em}
-  \textbf{Independent confirmation:} reading \emph{L2} from every SM shows the same pattern!
   \vspace{1em}
+  \textbf{Independent confirmation:} reading \emph{L2} from every SM shows the same pattern!
 
-  \begin{columns}[T,onlytextwidth]
-  \begin{column}{0.5\textwidth}
-    \centering
-    {\scriptsize median L2 latency (cy), per TPC}\\[3pt]
-    \scriptsize
-    \begin{tabular}{lcccccc}
-      \toprule
-      TPC pos. & 0 & 1 & 2 & 3 & 4 & 5 \\
-      \midrule
-      GPC 0 & 343 & 331 & 320 & 336 & 324 & 312 \\
-      GPC 1 & 318 & 306 & 295 & 311 & 299 & 287 \\
-      GPC 2 & 318 & 306 & 295 & 311 & 299 & 287 \\
-      GPC 3 & 341 & 329 & 318 & 334 & 322 & 310 \\
-      \bottomrule
-    \end{tabular}
-  \end{column}
-  \begin{column}{0.5\textwidth}
-    \centering
-    {\scriptsize row minus its minimum $=$ per-TPC distance}\\[3pt]
-    \scriptsize
-    \begin{tabular}{lcccccc}
-      \toprule
-      TPC pos. & 0 & 1 & 2 & 3 & 4 & 5 \\
-      \midrule
-      GPC 0 & \textbf{31} & \textbf{19} & \textbf{8} & \textbf{24} & \textbf{12} & \textbf{0} \\
-      GPC 1 & \textbf{31} & \textbf{19} & \textbf{8} & \textbf{24} & \textbf{12} & \textbf{0} \\
-      GPC 2 & \textbf{31} & \textbf{19} & \textbf{8} & \textbf{24} & \textbf{12} & \textbf{0} \\
-      GPC 3 & \textbf{31} & \textbf{19} & \textbf{8} & \textbf{24} & \textbf{12} & \textbf{0} \\
-      \bottomrule
-    \end{tabular}
-  \end{column}
-  \end{columns}
+  \vspace{0.4em}
+  \centering
+  \includegraphics[width=\linewidth,height=0.5\textheight,keepaspectratio]{dgx-spark/images/topology/plots_l2-topology-latency-per-gpc-and-tpc.png}
 \end{frame}
 
 \begin{frame}{Latency Benchmark -- Linear pChase}
@@ -581,22 +551,11 @@
   The moment a launch carries a cluster dimension, the device holds \textbf{2 blocks
   per SM at most (96 in total), whatever the block size.}
 
-  \vspace{0.5em}
+  \vspace{0.3em}
   \centering
-  \begin{tabular}{lcccc}
-    \toprule
-    \textbf{blockDim} & \textbf{total blocks} & \textbf{total blocks} & \textbf{penalty} & \textbf{occupancy} \\
-     & \textbf{(unclustered)} & \textbf{(clustered)} & & \textbf{(clustered)} \\
-    \midrule
-    64   & 1152 & 96 & 12$\times$ & 8\% \\
-    128  & 576  & 96 & 6$\times$           & 17\% \\
-    256  & 288  & 96 & 3$\times$           & 33\% \\
-    512  & 144  & 96 & 1.5$\times$         & 67\% \\
-    1024 & 48   & 48 & none                & 67\% \\
-    \bottomrule
-  \end{tabular}
+  \includegraphics[width=0.9\linewidth,height=0.55\textheight,keepaspectratio]{dgx-spark/images/topology/plots_cluster-residency-blocks-alive-at-once-with-no-smem.png}
 
-  \vspace{0.6em}
+  \vspace{0.3em}
   \raggedright
   \begin{itemize}\itemsep1pt
     \item \textbf{Confirmed two independent ways:} \texttt{cudaOccupancyMaxActiveClusters}, and a test in which every block must observe all the others before a timeout.
@@ -611,29 +570,21 @@
   The cap also moves with the \emph{shared memory} a block requests. Past
   ${\sim}50$\,KiB only one block fits per SM, so the device holds 48.
 
-  \vspace{0.4em}
-  \centering
-  \begin{tabular}{lccccc}
-    \toprule
-    \textbf{SMEM / block} & \textbf{cs = 1} & \textbf{cs = 2} & \textbf{cs = 4} & \textbf{cs = 8} & \textbf{cs = 12} \\
-    \midrule
-    0            & 96 & 96 & 96 & 96          & 96 \\
-    32\,KiB      & 96 & 96 & 96 & 96          & 96 \\
-    50\,KiB      & 48 & 48 & 48 & \textbf{32} & 48 \\
-    99\,KiB      & 48 & 48 & 48 & \textbf{32} & 48 \\
-    \bottomrule
-  \end{tabular}
-
   \vspace{0.3em}
-  {\scriptsize total resident blocks device-wide (48 SMs), \texttt{cs} = cluster size}
-
-  \vspace{0.6em}
+  \begin{columns}[c,onlytextwidth]
+  \begin{column}{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{dgx-spark/images/topology/plots_cluster-residency-blocks-alive-at-once-with-smem.png}
+  \end{column}
+  \begin{column}{0.5\textwidth}
   \raggedright
   \begin{itemize}\itemsep1pt
     \item A cluster never spans a GPC, and a GPC has 12 SMs. One cluster of 8 leaves 4 SMs free --- too few for a second --- so each of the 4 GPCs runs one cluster and strands 4 SMs: $4 \times 8 = 32$, a third of the GPU idle.
     \item \textbf{12 and 6 tile the machine exactly}; 8, the \emph{portable}
           maximum, does not.
   \end{itemize}
+  \end{column}
+  \end{columns}
 
 \end{frame}
 
