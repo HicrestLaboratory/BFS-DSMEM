@@ -32,7 +32,8 @@
         "yMin": 10,
         "legendPosition": "top",
         "legendTitle": "blocks per cluster",
-        "yMax": 10000
+        "yMax": 10000,
+        "yTickFmt": ".0f"
       },
       "grid": {
         "rows": 1,
@@ -85,7 +86,8 @@
             "yMin": 10,
             "legendPosition": "top",
             "legendTitle": "blocks per cluster",
-            "yMax": 10000
+            "yMax": 10000,
+            "yTickFmt": ".0f"
           }
         ]
       }
@@ -120,7 +122,8 @@
         "yMin": 10,
         "legendPosition": "top",
         "legendTitle": "blocks per cluster",
-        "yMax": 10000
+        "yMax": 10000,
+        "yTickFmt": ".0f"
       },
       "grid": {
         "rows": 1,
@@ -173,7 +176,8 @@
             "yMin": 10,
             "legendPosition": "top",
             "legendTitle": "blocks per cluster",
-            "yMax": 10000
+            "yMax": 10000,
+            "yTickFmt": ".0f"
           }
         ]
       }
