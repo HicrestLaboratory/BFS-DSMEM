@@ -482,7 +482,7 @@
 
 % ============================================================ the hub
 \begin{frame}{If distance does not matter, what does?}
-  \vspace{0.2em}
+  \vspace{1.2em}
   \footnotesize
   \begin{columns}[c,onlytextwidth]
   \begin{column}{0.58\textwidth}
@@ -553,9 +553,9 @@
 
   \vspace{0.3em}
   \centering
-  \includegraphics[width=0.9\linewidth,height=0.55\textheight,keepaspectratio]{dgx-spark/images/topology/plots_cluster-residency-blocks-alive-at-once-with-no-smem.png}
+  \includegraphics[width=0.9\linewidth,height=0.5\textheight,keepaspectratio]{dgx-spark/images/topology/plots_cluster-residency-blocks-alive-at-once-with-no-smem.png}
 
-  \vspace{0.3em}
+  \vspace{-0.6em}
   \raggedright
   \begin{itemize}\itemsep1pt
     \item \textbf{Confirmed two independent ways:} \texttt{cudaOccupancyMaxActiveClusters}, and a test in which every block must observe all the others before a timeout.
@@ -570,7 +570,7 @@
   The cap also moves with the \emph{shared memory} a block requests. Past
   ${\sim}50$\,KiB only one block fits per SM, so the device holds 48.
 
-  \vspace{0.3em}
+  \vspace{1.5em}
   \begin{columns}[c,onlytextwidth]
   \begin{column}{0.48\textwidth}
     \centering
