@@ -106,7 +106,7 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE op = 'add'\nORDER BY sync_every_pass, memory\n",
+        "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE op = 'add' AND cluster_size = (SELECT MAX(cluster_size) FROM atomic_stencil)\nORDER BY sync_every_pass, memory\n",
         "plotType": "line",
         "chartTitle": "atomicAdd, 3 x 4 torus of 12 blocks",
         "x": "tile",
@@ -163,7 +163,7 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE op = 'add'\nORDER BY sync_every_pass, memory\n",
+            "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE op = 'add' AND cluster_size = (SELECT MAX(cluster_size) FROM atomic_stencil)\nORDER BY sync_every_pass, memory\n",
             "plotType": "line",
             "chartTitle": "atomicAdd, 3 x 4 torus of 12 blocks",
             "x": "tile",
@@ -295,7 +295,7 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE op = 'or'\nORDER BY sync_every_pass, memory\n",
+        "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE op = 'or' AND cluster_size = (SELECT MAX(cluster_size) FROM atomic_stencil)\nORDER BY sync_every_pass, memory\n",
         "plotType": "line",
         "chartTitle": "atomicOr, 3 x 4 torus of 12 blocks",
         "x": "tile",
@@ -352,7 +352,7 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE op = 'or'\nORDER BY sync_every_pass, memory\n",
+            "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE op = 'or' AND cluster_size = (SELECT MAX(cluster_size) FROM atomic_stencil)\nORDER BY sync_every_pass, memory\n",
             "plotType": "line",
             "chartTitle": "atomicOr, 3 x 4 torus of 12 blocks",
             "x": "tile",
@@ -484,7 +484,7 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE op = 'cas'\nORDER BY sync_every_pass, memory\n",
+        "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE op = 'cas' AND cluster_size = (SELECT MAX(cluster_size) FROM atomic_stencil)\nORDER BY sync_every_pass, memory\n",
         "plotType": "line",
         "chartTitle": "atomicCAS, 3 x 4 torus of 12 blocks",
         "x": "tile",
@@ -541,7 +541,7 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE op = 'cas'\nORDER BY sync_every_pass, memory\n",
+            "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE op = 'cas' AND cluster_size = (SELECT MAX(cluster_size) FROM atomic_stencil)\nORDER BY sync_every_pass, memory\n",
             "plotType": "line",
             "chartTitle": "atomicCAS, 3 x 4 torus of 12 blocks",
             "x": "tile",

@@ -115,16 +115,20 @@ mode = throughput rows)
   tag, memory (smem | dsmem | global; old throughput rows: smem | dsmem-rank0 |
   dsmem-rank10 | global), mode (latency | throughput), op (or | add | cas),
   contention (threads per word, 1 for latency), scope ("-" for latency),
-  distance (dsmem: target rank), block_size, workers, steps, seed, rep
+  distance (dsmem: target rank; 0 for smem and global), cluster_size (blocks
+  launched; NULL in the jobs from before it was a column, which ran 12),
+  block_size, workers, steps, seed, rep
   atomics        how many were done in total
   ns, cycles     the chain (throughput: first start to last end)
   ns_per_atomic, cycles_per_atomic (latency only), gatomics_per_s
 
-Table `atomic_stencil` (dgx-spark/atomics/stencil.cu: a 2D stencil on a 3 x 4
-torus of 12 ranks, every cell pushes one atomic to each of its 4 neighbours)
+Table `atomic_stencil` (dgx-spark/atomics/stencil.cu: a 2D stencil on an
+R x C torus of cluster_size ranks, every cell pushes one atomic to each of its
+4 neighbours)
   tag, memory (dsmem | global | smem-gmem-halo | smem-dsmem-halo: where the edge atomics go),
-  op (or | add | cas), tile (cells per side of a rank's tile), cluster_rows,
-  cluster_cols, sync_every_pass (1 = cluster.sync() after every pass),
+  op (or | add | cas), tile (cells per side of a rank's tile), cluster_size
+  (NULL in the jobs from before it was a column: 12, a 3 x 4 torus),
+  cluster_rows, cluster_cols, sync_every_pass (1 = cluster.sync() after every pass),
   block_size, steps (timed passes), seed, rep
   atomics_local, atomics_remote   atomics inside the tiles / across their
                  edges, all ranks, timed passes
@@ -202,12 +206,12 @@ TABLES = {
     "cycles_receiver", "cycles_sender", "cycles",
   ]),
   "atomic": ("atomic", [
-    "memory", "mode", "op", "contention", "scope", "distance",
+    "memory", "mode", "op", "contention", "scope", "distance", "cluster_size",
     "block_size", "workers", "steps", "seed", "rep",
     "atomics", "ns", "cycles", "ns_per_atomic", "cycles_per_atomic", "gatomics_per_s",
   ]),
   "stencil": ("atomic_stencil", [
-    "memory", "op", "tile", "cluster_rows", "cluster_cols", "sync_every_pass",
+    "memory", "op", "tile", "cluster_size", "cluster_rows", "cluster_cols", "sync_every_pass",
     "block_size", "steps", "seed", "rep", "atomics_local", "atomics_remote",
     "ns", "cycles", "gatomics_per_s", "remote_gatomics_per_s",
   ]),

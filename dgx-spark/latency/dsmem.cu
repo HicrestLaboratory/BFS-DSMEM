@@ -78,14 +78,15 @@ static int cluster_on_gpc(const unsigned* smids, int clusters, int cs, const Top
 int main(int argc, char** argv) {
     Args a;
     parse_args(argc, argv, &a, "dsmem",
-               "  --cluster-size N  blocks per cluster\n"
+               "  --cluster-size N  blocks per cluster, N or max (the largest cluster)\n"
                "  --gpc N           which GPC is measured (see build/gpc)   (default 0)\n");
     const Topology topo = discover_topology();
     if (a.gpc < 0 || a.gpc >= topo.num_gpcs) {
         fprintf(stderr, "dsmem: --gpc must be 0..%d\n", topo.num_gpcs - 1);
         return 1;
     }
-    int cs = a.cluster_size;
+    const int cs = resolve_cluster_size(a.cluster_size, (const void*)matrix_chase, a.block_size);
+    a.cluster_size = cs;
     if (cs < 2) {
         fprintf(stderr, "dsmem: --cluster-size must be >= 2\n");
         return 1;

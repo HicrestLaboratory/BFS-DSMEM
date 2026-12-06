@@ -9,11 +9,16 @@
 //   collecting the halo in global memory and folding it in after a barrier?
 //
 // THE PATTERN
-//   One cluster of 12 blocks, a 3 x 4 grid of ranks: rank r sits at
-//   (row = r / 4, col = r % 4). The boundaries are periodic (a torus):
-//       north ((row + 2) % 3) * 4 + col     south ((row + 1) % 3) * 4 + col
-//       west  row * 4 + (col + 3) % 4       east  row * 4 + (col + 1) % 4
-//   (rank 0: N 8, S 4, W 3, E 1). Every rank works, every rank is a target.
+//   One cluster of --cluster-size blocks (default max: the largest cluster,
+//   12 on GB10, 16 on H200), an R x C grid of ranks: rank r sits at
+//   (row = r / C, col = r % C). The grids: 8 = 2 x 4, 9 = 3 x 3, 10 = 2 x 5,
+//   12 = 3 x 4, 14 = 2 x 7, 15 = 3 x 5, 16 = 4 x 4; any other size is refused.
+//   The boundaries are periodic (a torus):
+//       north ((row + R - 1) % R) * C + col     south ((row + 1) % R) * C + col
+//       west  row * C + (col + C - 1) % C       east  row * C + (col + 1) % C
+//   (3 x 4, rank 0: N 8, S 4, W 3, E 1). With 2 rows N and S are the same
+//   rank, with 2 columns W and E: it receives my top edge into its bottom row
+//   and my bottom edge into its top row. Every rank works, every rank is a target.
 //   Every block owns a T x T tile of unsigned cells (--tile 8 | 16 | 32 | 64;
 //   64 x 64 = 4096 words = SBUF).
 //
@@ -38,7 +43,7 @@
 // WHERE THE CELLS ARE (--memory)
 //   dsmem           interior: my own shared memory; edges: the neighbour's
 //                   shared memory, through map_shared_rank() (DSMEM)
-//   global          the whole 3T x 4T grid is one array in global memory:
+//   global          the whole RT x CT grid is one array in global memory:
 //                   every atomic, interior and edge, goes to L2. The same
 //                   cluster launch, so only the memory differs
 //   smem-gmem-halo  interior: my own shared memory; edges: a "mailbox" in
@@ -90,7 +95,7 @@
 //   exit 1.
 //
 // Build: make stencil
-// Run:   build/stencil --memory dsmem --op add --tile 64 --sync-every-pass 0
+// Run:   build/stencil --memory dsmem --op add --tile 64 --sync-every-pass 0 --cluster-size max
 
 #include <cooperative_groups.h>
 
@@ -101,8 +106,27 @@
 
 namespace cg = cooperative_groups;
 
-constexpr int CLUSTER_ROWS = 3, CLUSTER_COLS = 4;
-constexpr int CLUSTER_SIZE = CLUSTER_ROWS * CLUSTER_COLS;
+// The R x C torus of ranks of one cluster.
+struct Torus {
+    int rows, cols;
+    // The rank next to `rank` in direction `d`.
+    __host__ __device__ __forceinline__ int neighbour(int rank, int d) const {
+        const int row = rank / cols, col = rank % cols;
+        if (d == 0) return ((row + rows - 1) % rows) * cols + col;   // N
+        if (d == 1) return ((row + 1) % rows) * cols + col;          // S
+        if (d == 2) return row * cols + (col + cols - 1) % cols;     // W
+        return row * cols + (col + 1) % cols;                        // E
+    }
+};
+
+// The torus of a cluster of `n` blocks, as close to square as the sizes
+// allow; false if there is none.
+static bool torus_of(int n, Torus* t) {
+    const int shapes[][2] = {{2, 4}, {3, 3}, {2, 5}, {3, 4}, {2, 7}, {3, 5}, {4, 4}};
+    for (const auto& s : shapes)
+        if (s[0] * s[1] == n) { *t = {s[0], s[1]}; return true; }
+    return false;
+}
 
 enum { OR, ADD, CAS };                               // --op
 static const char* OP_NAME[] = {"or", "add", "cas"};
@@ -117,15 +141,6 @@ struct BlockTime {
 };
 
 // ============================================================ device
-
-// The rank next to `rank` in direction `d`, on the 3 x 4 torus.
-__host__ __device__ __forceinline__ int neighbour(int rank, int d) {
-    const int row = rank / CLUSTER_COLS, col = rank % CLUSTER_COLS;
-    if (d == N) return ((row + CLUSTER_ROWS - 1) % CLUSTER_ROWS) * CLUSTER_COLS + col;
-    if (d == S) return ((row + 1) % CLUSTER_ROWS) * CLUSTER_COLS + col;
-    if (d == W) return row * CLUSTER_COLS + (col + CLUSTER_COLS - 1) % CLUSTER_COLS;
-    return row * CLUSTER_COLS + (col + 1) % CLUSTER_COLS;
-}
 
 // One push of direction D into the cell `p`. Inlined, so the compiler still
 // knows which memory `p` points to.
@@ -230,12 +245,12 @@ __device__ __forceinline__ void finish(const unsigned* buf, long long c0, unsign
 // neighbours' tiles through DSMEM.
 template <int OP, int T, int SYNC>
 __global__ void stencil_dsmem(unsigned* /*global*/, int steps, int warmup, BlockTime* out,
-                              unsigned* dump) {
+                              unsigned* dump, Torus torus) {
     __shared__ unsigned buf[SBUF];
     cg::cluster_group cluster = cg::this_cluster();
     const int rank = (int)cluster.block_rank();
     unsigned* nb[4];
-    for (int d = 0; d < 4; d++) nb[d] = cluster.map_shared_rank(buf, neighbour(rank, d));
+    for (int d = 0; d < 4; d++) nb[d] = cluster.map_shared_rank(buf, torus.neighbour(rank, d));
     zero_tile<T>(buf);
     for (int s = 0; s < warmup * steps; s++) {
         interior<OP, T>(buf, T);
@@ -253,20 +268,20 @@ __global__ void stencil_dsmem(unsigned* /*global*/, int steps, int warmup, Block
     finish<T>(buf, c0, t0, out, dump);
 }
 
-// ---- global: the 3T x 4T grid in global memory; my tile starts at
-// (row * T, col * T), rows are 4T words apart. Every atomic goes to L2.
+// ---- global: the RT x CT grid in global memory; my tile starts at
+// (row * T, col * T), rows are CT words apart. Every atomic goes to L2.
 template <int OP, int T, int SYNC>
 __global__ void stencil_global(unsigned* grid, int steps, int warmup, BlockTime* out,
-                               unsigned* dump) {
+                               unsigned* dump, Torus torus) {
     __shared__ unsigned buf[SBUF];   // unused: dumped all zero, the host checks the grid
     cg::cluster_group cluster = cg::this_cluster();
     const int rank = (int)cluster.block_rank();
-    const int stride = CLUSTER_COLS * T;
-    unsigned* mine = grid + (rank / CLUSTER_COLS) * T * stride + (rank % CLUSTER_COLS) * T;
+    const int stride = torus.cols * T;
+    unsigned* mine = grid + (rank / torus.cols) * T * stride + (rank % torus.cols) * T;
     unsigned* nb[4];
     for (int d = 0; d < 4; d++) {
-        const int n = neighbour(rank, d);
-        nb[d] = grid + (n / CLUSTER_COLS) * T * stride + (n % CLUSTER_COLS) * T;
+        const int n = torus.neighbour(rank, d);
+        nb[d] = grid + (n / torus.cols) * T * stride + (n % torus.cols) * T;
     }
     zero_tile<T>(buf);
     for (int s = 0; s < warmup * steps; s++) {
@@ -290,12 +305,12 @@ __global__ void stencil_global(unsigned* grid, int steps, int warmup, BlockTime*
 // mailbox[(receiver * 4 + side) * T + k].
 template <int OP, int T, int SYNC>
 __global__ void stencil_halo(unsigned* mailbox, int steps, int warmup, BlockTime* out,
-                             unsigned* dump) {
+                             unsigned* dump, Torus torus) {
     __shared__ unsigned buf[SBUF];
     cg::cluster_group cluster = cg::this_cluster();
     const int rank = (int)cluster.block_rank();
     unsigned* mb[4];
-    for (int d = 0; d < 4; d++) mb[d] = mailbox + (neighbour(rank, d) * 4 + d) * T;
+    for (int d = 0; d < 4; d++) mb[d] = mailbox + (torus.neighbour(rank, d) * 4 + d) * T;
     unsigned* mine = mailbox + rank * 4 * T;
     zero_tile<T>(buf);
     for (int s = 0; s < warmup * steps; s++) {
@@ -321,13 +336,13 @@ __global__ void stencil_halo(unsigned* mailbox, int steps, int warmup, BlockTime
 // cluster.sync(). box[side * T + k], after the tile.
 template <int OP, int T, int SYNC>
 __global__ void stencil_dsmem_halo(unsigned* /*global*/, int steps, int warmup, BlockTime* out,
-                                   unsigned* dump) {
+                                   unsigned* dump, Torus torus) {
     __shared__ unsigned buf[SBUF];
     __shared__ unsigned box[4 * 64];   // 4 sides x at most 64 cells
     cg::cluster_group cluster = cg::this_cluster();
     const int rank = (int)cluster.block_rank();
     unsigned* mb[4];
-    for (int d = 0; d < 4; d++) mb[d] = cluster.map_shared_rank(box, neighbour(rank, d)) + d * T;
+    for (int d = 0; d < 4; d++) mb[d] = cluster.map_shared_rank(box, torus.neighbour(rank, d)) + d * T;
     for (int i = threadIdx.x; i < 4 * T; i += blockDim.x) box[i] = 0;
     zero_tile<T>(buf);   // its cluster.sync() also covers the mailboxes
     for (int s = 0; s < warmup * steps; s++) {
@@ -377,14 +392,15 @@ static const void* kernel_of(int memory, int sync, int tile, int op) {
 }
 
 // Every cell of every tile, in grid order: (rank, i, j) -> its value.
-static bool check(int op, int tile, unsigned passes, int memory,
+static bool check(int op, int tile, unsigned passes, int memory, const Torus& torus,
                   const std::vector<unsigned>& dump, const std::vector<unsigned>& grid) {
-    const int stride = CLUSTER_COLS * tile;
-    for (int rank = 0; rank < CLUSTER_SIZE; rank++)
+    const int stride = torus.cols * tile;
+    const int ranks = torus.rows * torus.cols;
+    for (int rank = 0; rank < ranks; rank++)
         for (int i = 0; i < tile; i++)
             for (int j = 0; j < tile; j++) {
                 const unsigned got = memory == GLOBAL
-                    ? grid[((rank / CLUSTER_COLS) * tile + i) * stride + (rank % CLUSTER_COLS) * tile + j]
+                    ? grid[((rank / torus.cols) * tile + i) * stride + (rank % torus.cols) * tile + j]
                     : dump[(rank * tile + i) * tile + j];
                 bool ok;
                 if (op == ADD)     ok = got == 4 * passes;
@@ -396,7 +412,7 @@ static bool check(int op, int tile, unsigned passes, int memory,
                 }
             }
     if (memory == GLOBAL)   // the shared tiles are not used: they must stay zero
-        for (size_t k = 0; k < (size_t)CLUSTER_SIZE * tile * tile; k++)
+        for (size_t k = 0; k < (size_t)ranks * tile * tile; k++)
             if (dump[k] != 0) {
                 fprintf(stderr, "stencil: WRONG shared word %zu: %u\n", k, dump[k]);
                 return false;
@@ -409,11 +425,13 @@ int main(int argc, char** argv) {
     a.block_size = 128;
     a.steps = 1024;
     a.reps = 21;
+    a.cluster_size = MAX_CLUSTER;
     parse_args(argc, argv, &a, "stencil",
                "  --memory M        dsmem | global | smem-gmem-halo | smem-dsmem-halo (default dsmem)\n"
                "  --op OP           or | add | cas                        (default add)\n"
                "  --tile T          cells per side of a block's tile: 8 | 16 | 32 | 64 (default 64)\n"
                "  --sync-every-pass 0 | 1: cluster.sync() after every pass (default 0)\n"
+               "  --cluster-size N  8 | 9 | 10 | 12 | 14 | 15 | 16 | max  (default max)\n"
                "  --steps N         timed passes                          (default 1024)\n"
                "  --block-size N    threads per block, a multiple of 32   (default 128)\n");
 
@@ -448,43 +466,51 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    // ---- the kernel of this case, and its torus: one cluster of R x C blocks
+    const void* kernel = kernel_of(memory, a.sync_every_pass, tile, op);
+    const int cs = resolve_cluster_size(a.cluster_size, kernel, a.block_size);
+    a.cluster_size = cs;
+    Torus torus;
+    if (!torus_of(cs, &torus)) {
+        fprintf(stderr, "stencil: no torus for a cluster of %d (8, 9, 10, 12, 14, 15, 16)\n", cs);
+        return 1;
+    }
+
     // ---- memory: the global grid (or the mailboxes), the dump of the tiles
-    const size_t cells = (size_t)CLUSTER_SIZE * tile * tile;
-    const size_t global_words = memory == HALO ? (size_t)CLUSTER_SIZE * 4 * tile : cells;
+    const size_t cells = (size_t)cs * tile * tile;
+    const size_t global_words = memory == HALO ? (size_t)cs * 4 * tile : cells;
     unsigned *global_buf, *dump;
     CUDA_CHECK(cudaMalloc(&global_buf, global_words * sizeof(unsigned)));
     CUDA_CHECK(cudaMalloc(&dump, cells * sizeof(unsigned)));
     std::vector<unsigned> host_dump(cells), host_grid(cells);
     BlockTime* out;
-    CUDA_CHECK(cudaMallocManaged(&out, CLUSTER_SIZE * sizeof(BlockTime)));
+    CUDA_CHECK(cudaMallocManaged(&out, cs * sizeof(BlockTime)));
 
-    // ---- the kernel of this case: one cluster of 12 blocks
-    const void* kernel = kernel_of(memory, a.sync_every_pass, tile, op);
     allow_big_clusters(kernel);
-    void* kernel_args[] = {&global_buf, &a.steps, &a.warmup, &out, &dump};
+    void* kernel_args[] = {&global_buf, &a.steps, &a.warmup, &out, &dump, &torus};
     cudaLaunchAttribute attr;
-    cudaLaunchConfig_t cfg = cluster_config(CLUSTER_SIZE, a.block_size, CLUSTER_SIZE, &attr);
+    cudaLaunchConfig_t cfg = cluster_config(cs, a.block_size, cs, &attr);
 
     // Atomics of the timed passes, all blocks: 4 T (T - 1) inside each tile and
     // 4 T across its edges, per block and pass.
-    const double local = (double)CLUSTER_SIZE * a.steps * 4 * tile * (tile - 1);
-    const double remote = (double)CLUSTER_SIZE * a.steps * 4 * tile;
+    const double local = (double)cs * a.steps * 4 * tile * (tile - 1);
+    const double remote = (double)cs * a.steps * 4 * tile;
 
     char extra[300];
     snprintf(extra, sizeof extra,
-             "# memory: %s\n# op: %s\n# tile: %d\n# cluster: %d x %d (torus)\n"
+             "# memory: %s\n# op: %s\n# tile: %d\n# cluster_size: %d\n# cluster: %d x %d (torus)\n"
              "# sync_every_pass: %d\n# remote_fraction: 1/%d\n",
-             MEMORY_NAME[memory], OP_NAME[op], tile, CLUSTER_ROWS, CLUSTER_COLS,
+             MEMORY_NAME[memory], OP_NAME[op], tile, cs, torus.rows, torus.cols,
              a.sync_every_pass, tile);
     print_header(argc, argv, a, 0, extra,
-                 "benchmark,memory,op,tile,cluster_rows,cluster_cols,sync_every_pass,block_size,"
-                 "steps,seed,rep,atomics_local,atomics_remote,ns,cycles,gatomics_per_s,"
+                 "benchmark,memory,op,tile,cluster_size,cluster_rows,cluster_cols,sync_every_pass,"
+                 "block_size,steps,seed,rep,atomics_local,atomics_remote,ns,cycles,gatomics_per_s,"
                  "remote_gatomics_per_s\n");
 
     std::vector<double> rate, remote_rate;
     for (int rep = 0; rep < a.reps; rep++) {
         CUDA_CHECK(cudaMemset(global_buf, 0, global_words * sizeof(unsigned)));
-        CUDA_CHECK(cudaMemset(out, 0, CLUSTER_SIZE * sizeof(BlockTime)));
+        CUDA_CHECK(cudaMemset(out, 0, cs * sizeof(BlockTime)));
         CUDA_CHECK(cudaLaunchKernelExC(&cfg, kernel, kernel_args));
         CUDA_CHECK(cudaDeviceSynchronize());
 
@@ -493,19 +519,19 @@ int main(int argc, char** argv) {
         if (memory == GLOBAL)
             CUDA_CHECK(cudaMemcpy(host_grid.data(), global_buf, cells * sizeof(unsigned),
                                   cudaMemcpyDeviceToHost));
-        if (!check(op, tile, passes, memory, host_dump, host_grid)) return 1;
+        if (!check(op, tile, passes, memory, torus, host_dump, host_grid)) return 1;
 
         // ---- from the first block's start to the last one's end
         unsigned long long first = ~0ull, last = 0;
         long long slowest = 0;
-        for (int b = 0; b < CLUSTER_SIZE; b++) {
+        for (int b = 0; b < cs; b++) {
             first = std::min(first, out[b].start_ns);
             last = std::max(last, out[b].end_ns);
             slowest = std::max(slowest, out[b].cycles);
         }
         const double ns = (double)(last - first);
-        printf("stencil,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%.0f,%.0f,%.0f,%lld,%.4f,%.4f\n",
-               MEMORY_NAME[memory], OP_NAME[op], tile, CLUSTER_ROWS, CLUSTER_COLS,
+        printf("stencil,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.0f,%.0f,%.0f,%lld,%.4f,%.4f\n",
+               MEMORY_NAME[memory], OP_NAME[op], tile, cs, torus.rows, torus.cols,
                a.sync_every_pass, a.block_size, a.steps, a.seed, rep, local, remote, ns, slowest,
                (local + remote) / ns, remote / ns);
         rate.push_back((local + remote) / ns);
@@ -513,7 +539,7 @@ int main(int argc, char** argv) {
     }
 
     fprintf(stderr, "stencil %s %s, tile %d x %d, %d x %d ranks, sync every pass: %s, verified\n",
-            OP_NAME[op], MEMORY_NAME[memory], tile, tile, CLUSTER_ROWS, CLUSTER_COLS,
+            OP_NAME[op], MEMORY_NAME[memory], tile, tile, torus.rows, torus.cols,
             a.sync_every_pass ? "yes" : "no");
     print_stats_line("G atomics/s", rate);
     print_stats_line("remote G/s", remote_rate);

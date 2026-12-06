@@ -25,6 +25,7 @@
 //                    --cluster-size: one row per block with its SM. With
 //                    --cluster-size 1 every block measures alone, so the cost
 //                    of each SM's own path is visible.
+//   --cluster-size N or max (the default: the largest cluster, 12 on GB10).
 //
 // THE MEASUREMENT
 //   Every number is the mean of ITERS back-to-back executions of one piece,
@@ -60,7 +61,7 @@
 //   placement:  benchmark,piece,cluster_size,block_size,block,cluster,sm,cycles
 //
 // Build: make fence
-// Run:   build/fence parts --cluster-size 12 --block-size 256
+// Run:   build/fence parts --cluster-size max --block-size 256
 //        build/fence placement --cluster-size 1
 
 #include "../common/args.cuh"      // Args, parse_args()
@@ -320,18 +321,19 @@ void run_placement(const Args& a, Out* out) {
 }
 
 int main(int argc, char** argv) {
-    const char* usage = "usage: fence parts | placement [--cluster-size N] [--block-size N] [--warmup N]\n";
+    const char* usage = "usage: fence parts | placement [--cluster-size N|max] [--block-size N] [--warmup N]\n";
     if (argc < 2) {
         fputs(usage, stderr);
         return 1;
     }
     const char* experiment = argv[1];
     Args a;
-    a.cluster_size = 12;
+    a.cluster_size = MAX_CLUSTER;
     a.block_size = 32;
     parse_args(argc - 1, argv + 1, &a, "fence",
-               "  --cluster-size N  blocks per cluster, 1..12              (default 12)\n"
+               "  --cluster-size N  blocks per cluster, N or max          (default max)\n"
                "  --block-size N    threads per block, 32..1024            (default 32)\n");
+    a.cluster_size = resolve_cluster_size(a.cluster_size, (const void*)PIECES[0].kernel, a.block_size);
     Out* out;   // one entry per block; at most one block per SM is launched
     CUDA_CHECK(cudaMallocManaged(&out, num_sms() * sizeof(Out)));
 

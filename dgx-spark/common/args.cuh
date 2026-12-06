@@ -41,14 +41,22 @@ struct Args {
     // atomics/atomic-latency.cu and stencil.cu (--op also: smem_bandwidth.cu, read | write):
     const char* op = nullptr;      // or | add | cas
     const char* memory = nullptr;  // where the atomics go
-    int distance = 1;              // atomic-latency.cu, DSMEM: the target rank
     // barriers/barriers*.cu:
     const char* barrier = nullptr; // syncthreads | cluster | cluster-relaxed | grid
-    int blocks = 0;                // blocks, 1..12
+    int blocks = 0;                // blocks, 1..16, or max (MAX_CLUSTER)
     // atomics/stencil.cu:
     int tile = 64;                 // cells per side of a block's tile: 8 | 16 | 32 | 64
     int sync_every_pass = 0;       // 1 = cluster.sync() after every pass
 };
+
+// `--cluster-size max` / `--blocks max`: the largest cluster the program's
+// kernel can be launched with, resolved by resolve_cluster_size() (cluster.cuh).
+constexpr int MAX_CLUSTER = -1;
+
+// A cluster count: "max" or a number.
+inline int parse_cluster_count(const char* v) {
+    return strcmp(v, "max") == 0 ? MAX_CLUSTER : atoi(v);
+}
 
 // --method of throughput.cu and p2p.cu: the ways to move bytes from one
 // block's shared memory to another's.
@@ -86,7 +94,7 @@ inline void parse_args(int argc, char** argv, Args* a, const char* prog,
         else if (strcmp(f, "--seed") == 0)          a->seed = atoi(v);
         else if (strcmp(f, "--warmup") == 0)        a->warmup = atoi(v);
         else if (strcmp(f, "--block-size") == 0)    a->block_size = atoi(v);
-        else if (strcmp(f, "--cluster-size") == 0)  a->cluster_size = atoi(v);
+        else if (strcmp(f, "--cluster-size") == 0)  a->cluster_size = parse_cluster_count(v);
         else if (strcmp(f, "--buffer-kib") == 0)    a->buffer_kib = strtoull(v, nullptr, 10);
         else if (strcmp(f, "--gpc") == 0)           a->gpc = atoi(v);
         else if (strcmp(f, "--chasers") == 0)       a->chasers = atoi(v);
@@ -100,9 +108,8 @@ inline void parse_args(int argc, char** argv, Args* a, const char* prog,
         else if (strcmp(f, "--width") == 0)         a->width = atoi(v);
         else if (strcmp(f, "--op") == 0)            a->op = v;
         else if (strcmp(f, "--memory") == 0)        a->memory = v;
-        else if (strcmp(f, "--distance") == 0)      a->distance = atoi(v);
         else if (strcmp(f, "--barrier") == 0)       a->barrier = v;
-        else if (strcmp(f, "--blocks") == 0)        a->blocks = atoi(v);
+        else if (strcmp(f, "--blocks") == 0)        a->blocks = parse_cluster_count(v);
         else if (strcmp(f, "--tile") == 0)          a->tile = atoi(v);
         else if (strcmp(f, "--sync-every-pass") == 0) a->sync_every_pass = atoi(v);
         else if (strcmp(f, "--method") == 0) {

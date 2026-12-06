@@ -9,13 +9,15 @@
 //   partitioned computation sustains is stencil.cu.
 //
 // THE MEASUREMENT
-//   One cluster of 12 blocks of one warp. Thread 0 of rank 0 runs a chain of
-//   --steps atomics, each on the word the previous one returned (the word
+//   One cluster of --cluster-size blocks of one warp (default max: the
+//   largest cluster, 12 on GB10, 16 on H200). Thread 0 of rank 0 runs a chain
+//   of --steps atomics, each on the word the previous one returned (the word
 //   holds 0 and stays 0: atomicOr(w, 0), atomicAdd(w, 0), atomicCAS(w, 0, 0)),
 //   so time / steps is one atomic. --warmup x --steps untimed atomics first.
-//   --memory smem | dsmem | global; dsmem works on rank --distance's shared
-//   memory. (Adding 0 and or-ing 0 are the same operation, and the compiler
-//   emits both as an atomic OR: the `add` latency is measured with the same
+//   --memory smem | dsmem | global; dsmem measures every distance in one run:
+//   rank d's shared memory for d = 1..cluster_size-1, --reps launches each.
+//   (Adding 0 and or-ing 0 are the same operation, and the compiler emits
+//   both as an atomic OR: the `add` latency is measured with the same
 //   instruction as the `or` latency.)
 //
 // ONE KERNEL PER CASE
@@ -29,9 +31,11 @@
 // OUTPUT (stdout, CSV): the columns of the `atomic` table of parser.py, with
 //   mode = latency (the throughput half of this program was replaced by
 //   stencil.cu; the columns stay so the old and new rows are one table).
+//   distance is the target rank (0 for smem and global), cluster_size the
+//   blocks launched.
 //
 // Build: make atomic-latency
-// Run:   build/atomic-latency --op add --memory dsmem --distance 10
+// Run:   build/atomic-latency --op add --memory dsmem --cluster-size max
 
 #include <cooperative_groups.h>
 
@@ -41,8 +45,6 @@
 #include "../common/output.cuh"    // print_header(), print_stats_line()
 
 namespace cg = cooperative_groups;
-
-constexpr int CLUSTER_SIZE = 12;
 
 enum { OR, ADD, CAS };                              // --op
 static const char* OP_NAME[] = {"or", "add", "cas"};
@@ -216,10 +218,12 @@ int main(int argc, char** argv) {
     Args a;
     a.block_size = 32;
     a.steps = 1024;
+    a.cluster_size = MAX_CLUSTER;
     parse_args(argc, argv, &a, "atomic-latency",
                "  --op OP           or | add | cas                        (default add)\n"
                "  --memory M        smem | dsmem | global                 (default smem)\n"
-               "  --distance D      dsmem: target rank, 1..11             (default 1)\n"
+               "  --cluster-size N  blocks in the cluster, N or max; dsmem measures\n"
+               "                    every distance 1..N-1                 (default max)\n"
                "  --steps N         atomics in the chain                  (default 1024)\n");
 
     // ---- check the arguments
@@ -231,9 +235,11 @@ int main(int argc, char** argv) {
     for (int m = 0; m < 3; m++)
         if (strcmp(a.memory ? a.memory : "smem", MEMORY_NAME[m]) == 0) memory = m;
     if (memory < 0) { fprintf(stderr, "atomic-latency: --memory must be smem, dsmem or global\n"); return 1; }
-    int target_rank = a.distance;
-    if (memory == DSMEM && (target_rank < 1 || target_rank >= CLUSTER_SIZE)) {
-        fprintf(stderr, "atomic-latency: --distance must be 1..%d\n", CLUSTER_SIZE - 1);
+    const void* kernel = LATENCY_KERNEL[memory][op];
+    const int cs = resolve_cluster_size(a.cluster_size, kernel, 32);   // one warp is enough
+    a.cluster_size = cs;
+    if (cs < (memory == DSMEM ? 2 : 1)) {
+        fprintf(stderr, "atomic-latency: --cluster-size must be >= %d\n", memory == DSMEM ? 2 : 1);
         return 1;
     }
 
@@ -242,7 +248,7 @@ int main(int argc, char** argv) {
     CUDA_CHECK(cudaMalloc(&global_buf, SBUF * sizeof(unsigned)));
     BlockTime* out;
     CUDA_CHECK(cudaMallocManaged(&out, sizeof(BlockTime)));
-    const void* kernel = LATENCY_KERNEL[memory][op];
+    int target_rank = 0;   // dsmem: set by the loop over the distances
     void* latency_args[3][4] = {
         {&a.steps, &a.warmup, &out},                 // smem
         {&target_rank, &a.steps, &a.warmup, &out},   // dsmem
@@ -250,33 +256,39 @@ int main(int argc, char** argv) {
     };
     allow_big_clusters(kernel);
     cudaLaunchAttribute attr;
-    cudaLaunchConfig_t cfg = cluster_config(CLUSTER_SIZE, 32, CLUSTER_SIZE, &attr);   // one warp is enough
+    cudaLaunchConfig_t cfg = cluster_config(cs, 32, cs, &attr);
 
     char extra[200];
-    snprintf(extra, sizeof extra, "# mode: latency\n# op: %s\n# memory: %s\n# distance: %d\n",
-             OP_NAME[op], MEMORY_NAME[memory], memory == DSMEM ? target_rank : 0);
+    snprintf(extra, sizeof extra, "# mode: latency\n# op: %s\n# memory: %s\n# cluster_size: %d\n",
+             OP_NAME[op], MEMORY_NAME[memory], cs);
     print_header(argc, argv, a, 0, extra,
-                 "benchmark,memory,mode,op,contention,scope,distance,block_size,workers,steps,seed,rep,"
-                 "atomics,ns,cycles,ns_per_atomic,cycles_per_atomic,gatomics_per_s\n");
+                 "benchmark,memory,mode,op,contention,scope,distance,cluster_size,block_size,workers,"
+                 "steps,seed,rep,atomics,ns,cycles,ns_per_atomic,cycles_per_atomic,gatomics_per_s\n");
 
-    std::vector<double> per_atomic, rate;
-    for (int rep = 0; rep < a.reps; rep++) {
-        CUDA_CHECK(cudaMemset(global_buf, 0, SBUF * sizeof(unsigned)));
-        CUDA_CHECK(cudaMemset(out, 0, sizeof(BlockTime)));
-        CUDA_CHECK(cudaLaunchKernelExC(&cfg, kernel, latency_args[memory]));
-        CUDA_CHECK(cudaDeviceSynchronize());
-        const double atomics = a.steps;
-        const double ns = (double)(out->end_ns - out->start_ns);
-        const double cycles_per = (double)out->cycles / atomics;
-        printf("atomic,%s,latency,%s,1,-,%d,32,1,%d,%d,%d,%.0f,%.0f,%lld,%.4f,%.2f,%.4f\n",
-               MEMORY_NAME[memory], OP_NAME[op], a.distance, a.steps, a.seed, rep,
-               atomics, ns, out->cycles, ns / atomics, cycles_per, atomics / ns);
-        per_atomic.push_back(cycles_per);
-        rate.push_back(atomics / ns);
+    // dsmem: every distance 1..cs-1; smem and global: distance 0 only.
+    const int first = memory == DSMEM ? 1 : 0, last = memory == DSMEM ? cs - 1 : 0;
+    for (int distance = first; distance <= last; distance++) {
+        target_rank = distance;
+        std::vector<double> per_atomic, rate;
+        for (int rep = 0; rep < a.reps; rep++) {
+            CUDA_CHECK(cudaMemset(global_buf, 0, SBUF * sizeof(unsigned)));
+            CUDA_CHECK(cudaMemset(out, 0, sizeof(BlockTime)));
+            CUDA_CHECK(cudaLaunchKernelExC(&cfg, kernel, latency_args[memory]));
+            CUDA_CHECK(cudaDeviceSynchronize());
+            const double atomics = a.steps;
+            const double ns = (double)(out->end_ns - out->start_ns);
+            const double cycles_per = (double)out->cycles / atomics;
+            printf("atomic,%s,latency,%s,1,-,%d,%d,32,1,%d,%d,%d,%.0f,%.0f,%lld,%.4f,%.2f,%.4f\n",
+                   MEMORY_NAME[memory], OP_NAME[op], distance, cs, a.steps, a.seed, rep,
+                   atomics, ns, out->cycles, ns / atomics, cycles_per, atomics / ns);
+            per_atomic.push_back(cycles_per);
+            rate.push_back(atomics / ns);
+        }
+        fprintf(stderr, "atomic latency %s on %s, distance %d of a cluster of %d\n",
+                OP_NAME[op], MEMORY_NAME[memory], distance, cs);
+        print_stats_line("cycles/atomic", per_atomic);
+        print_stats_line("G atomics/s", rate);
     }
-    fprintf(stderr, "atomic latency %s on %s\n", OP_NAME[op], MEMORY_NAME[memory]);
-    print_stats_line("cycles/atomic", per_atomic);
-    print_stats_line("G atomics/s", rate);
     CUDA_CHECK(cudaFree(global_buf));
     CUDA_CHECK(cudaFree(out));
     return 0;
