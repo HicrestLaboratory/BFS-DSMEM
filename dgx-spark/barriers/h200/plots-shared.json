@@ -40,7 +40,7 @@
             "width": 1.2,
             "label": "SMEM 29",
             "label_orientation": "horizontal",
-            "label_position": "end",
+            "label_position": "start",
             "label_side": "above"
           },
           {
@@ -50,7 +50,7 @@
             "width": 1.2,
             "label": "DSMEM 210",
             "label_orientation": "horizontal",
-            "label_position": "end",
+            "label_position": "start",
             "label_side": "above"
           }
         ],
@@ -94,7 +94,7 @@
                 "width": 1.2,
                 "label": "SMEM 29",
                 "label_orientation": "horizontal",
-                "label_position": "end",
+                "label_position": "start",
                 "label_side": "above"
               },
               {
@@ -104,7 +104,7 @@
                 "width": 1.2,
                 "label": "DSMEM 210",
                 "label_orientation": "horizontal",
-                "label_position": "end",
+                "label_position": "start",
                 "label_side": "above"
               }
             ],
@@ -191,7 +191,7 @@
             "width": 1.2,
             "label": "SMEM 29",
             "label_orientation": "horizontal",
-            "label_position": "end",
+            "label_position": "start",
             "label_side": "above"
           },
           {
@@ -201,7 +201,7 @@
             "width": 1.2,
             "label": "DSMEM 210",
             "label_orientation": "horizontal",
-            "label_position": "end",
+            "label_position": "start",
             "label_side": "above"
           },
           {
@@ -211,7 +211,7 @@
             "width": 1.2,
             "label": "L2 283",
             "label_orientation": "horizontal",
-            "label_position": "end",
+            "label_position": "start",
             "label_side": "above"
           }
         ],
@@ -255,7 +255,7 @@
                 "width": 1.2,
                 "label": "SMEM 29",
                 "label_orientation": "horizontal",
-                "label_position": "end",
+                "label_position": "start",
                 "label_side": "above"
               },
               {
@@ -265,7 +265,7 @@
                 "width": 1.2,
                 "label": "DSMEM 210",
                 "label_orientation": "horizontal",
-                "label_position": "end",
+                "label_position": "start",
                 "label_side": "above"
               },
               {
@@ -275,7 +275,7 @@
                 "width": 1.2,
                 "label": "L2 283",
                 "label_orientation": "horizontal",
-                "label_position": "end",
+                "label_position": "start",
                 "label_side": "above"
               }
             ],
@@ -362,7 +362,7 @@
             "width": 1.2,
             "label": "SMEM 29",
             "label_orientation": "horizontal",
-            "label_position": "end",
+            "label_position": "start",
             "label_side": "above"
           },
           {
@@ -372,7 +372,7 @@
             "width": 1.2,
             "label": "DSMEM 210",
             "label_orientation": "horizontal",
-            "label_position": "end",
+            "label_position": "start",
             "label_side": "above"
           }
         ],
@@ -416,7 +416,7 @@
                 "width": 1.2,
                 "label": "SMEM 29",
                 "label_orientation": "horizontal",
-                "label_position": "end",
+                "label_position": "start",
                 "label_side": "above"
               },
               {
@@ -426,7 +426,7 @@
                 "width": 1.2,
                 "label": "DSMEM 210",
                 "label_orientation": "horizontal",
-                "label_position": "end",
+                "label_position": "start",
                 "label_side": "above"
               }
             ],
@@ -513,7 +513,7 @@
             "width": 1.2,
             "label": "DSMEM 210",
             "label_orientation": "horizontal",
-            "label_position": "end",
+            "label_position": "start",
             "label_side": "above"
           },
           {
@@ -523,7 +523,7 @@
             "width": 1.2,
             "label": "L2 283",
             "label_orientation": "horizontal",
-            "label_position": "end",
+            "label_position": "start",
             "label_side": "above"
           },
           {
@@ -533,7 +533,7 @@
             "width": 1.2,
             "label": "GMEM 662",
             "label_orientation": "horizontal",
-            "label_position": "end",
+            "label_position": "start",
             "label_side": "above"
           }
         ],
@@ -577,7 +577,7 @@
                 "width": 1.2,
                 "label": "DSMEM 210",
                 "label_orientation": "horizontal",
-                "label_position": "end",
+                "label_position": "start",
                 "label_side": "below"
               },
               {
@@ -587,7 +587,7 @@
                 "width": 1.2,
                 "label": "L2 283",
                 "label_orientation": "horizontal",
-                "label_position": "end",
+                "label_position": "start",
                 "label_side": "above"
               },
               {
@@ -597,7 +597,7 @@
                 "width": 1.2,
                 "label": "GMEM 662",
                 "label_orientation": "horizontal",
-                "label_position": "end",
+                "label_position": "start",
                 "label_side": "above"
               }
             ],

@@ -1285,6 +1285,165 @@ __global__ void barrier() {
   {\footnotesize $\sim$1270--1350 cycles up to 256 threads: the real cost, without the $\sim$50 cycles of the shared load.}
 \end{frame}
 
+% ============================================================ barriers: steady state
+\begin{frame}{Steady state: barriers in a loop (\texttt{barriers-warmed})}
+  \vspace{0.3em}
+  \footnotesize
+  Every thread times \textbf{101 back-to-back barriers} after 10 untimed ones, with one clock pair
+  around the loop, and reports the mean.
+  \begin{itemize}\itemsep3pt
+    \item no first-barrier overhead: what a kernel pays for every barrier after the first
+    \item an early clock read is spread over 101 barriers, so \textbf{every thread} is usable, not only warp 0
+  \end{itemize}
+
+  \vspace{0.4em}
+  \centering
+  \begin{tabular}{lrr}
+    \toprule
+    cycles, 32 / 1024 threads & first barrier (warp 0) & in a loop \\
+    \midrule
+    \texttt{\_\_syncthreads()}       & 6 / 59      & 14 / 76 \\
+    \texttt{cluster.sync()}, 2 blocks & 473 / 648  & 382 / 621 \\
+    relaxed arrive, 2 blocks        & 190 / 250   & 98 / 167 \\
+    \texttt{grid.sync()}, 2 blocks    & 1321 / 1474 & 1458 / 1563 \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.4em}
+  \raggedright
+  \begin{itemize}\itemsep3pt
+    \item cluster barriers lose $\sim$90 cycles in a loop: the extra cost is in the \emph{first} barrier
+    \item \texttt{grid.sync()} gets \emph{slower} in a loop ($+$90--140): cause not known
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{In a loop: \texttt{\_\_syncthreads()}}
+  \centering
+  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-warmed_syncthreads-one-block-warmed.png}
+
+  \vspace{0.2em}
+  {\footnotesize 14 cycles at 32 threads, growing with the warps to 76 at 1024.}
+\end{frame}
+
+\begin{frame}{In a loop: \texttt{cluster.sync()}}
+  \centering
+  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-warmed_cluster-sync-one-cluster-warmed.png}
+
+  \vspace{0.2em}
+  {\footnotesize $\sim$380--400 cycles up to 256 threads, the same with 2 and 12 blocks: $\sim$90 less than the first barrier.}
+\end{frame}
+
+\begin{frame}{In a loop: cluster barrier, relaxed arrive}
+  \centering
+  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-warmed_cluster-barrier-with-a-relaxed-arrive-one-cluster-warmed.png}
+
+  \vspace{0.2em}
+  {\footnotesize 98 cycles at 32 threads, 167 at 1024: without the fence, a quarter of \texttt{cluster.sync()}.}
+\end{frame}
+
+\begin{frame}{In a loop: \texttt{grid.sync()}}
+  \centering
+  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-warmed_grid-sync-warmed.png}
+
+  \vspace{0.2em}
+  {\footnotesize $\sim$1460--1600 cycles, every thread alike: 4$\times$ \texttt{cluster.sync()}.}
+\end{frame}
+
+% ============================================================ fence: per piece
+\begin{frame}{The pieces of \texttt{cluster.sync()}, block by block (\texttt{fence parts})}
+  \vspace{0.3em}
+  \footnotesize
+  Each piece alone in a loop of 1000 (after 100 untimed) on \textbf{one cluster}; every box holds
+  \textbf{one value per block}.
+  \begin{itemize}\itemsep3pt
+    \item \textbf{2 blocks}: both on the SMs of TPC position 0, the worst position (two equal values)
+    \item \textbf{12 blocks}: a whole GPC, every TPC position: the spread is the position
+          (fence: 262--282 cycles at 32 threads)
+    \item barriers wait for the slowest block, so they are the same with 2 and 12 blocks;
+          fences are per SM, so the 12-block median is lower
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Pieces: \texttt{cluster.sync()}}
+  \centering
+  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-fence_cluster-sync-mean-of-1000-iterations-after-warmup.png}
+
+  \vspace{0.2em}
+  {\footnotesize 381 $\to$ 623 cycles (32 $\to$ 1024 threads), the same with 2 and 12 blocks.}
+\end{frame}
+
+\begin{frame}{Pieces: relaxed arrive $+$ wait}
+  \centering
+  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-fence_cluster-sync-relaxed-mean-of-1000-iterations-after-warmup.png}
+
+  \vspace{0.2em}
+  {\footnotesize 98 $\to$ 167 cycles: the barrier without its fence, the same with 2 and 12 blocks.}
+\end{frame}
+
+\begin{frame}{Pieces: \texttt{fence.acq\_rel.cluster}}
+  \centering
+  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-fence_fence-acq-rel-cluster-mean-of-1000-iterations-after-warmup.png}
+
+  \vspace{0.2em}
+  {\footnotesize 282 $\to$ 326 on position 0; with 12 blocks every position, 262--282 at 32 threads.}
+\end{frame}
+
+\begin{frame}{Pieces: \texttt{fence.acq\_rel.gpu}}
+  \centering
+  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-fence_fence-acq-rel-gpu-mean-of-1000-iterations-after-warmup.png}
+
+  \vspace{0.2em}
+  {\footnotesize Same SASS as \texttt{.cluster}, same numbers: there is no cluster-scope fence in hardware.}
+\end{frame}
+
+\begin{frame}{Pieces: \texttt{fence.release.cluster}}
+  \centering
+  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-fence_fence-release-cluster-mean-of-1000-iterations-after-warmup.png}
+
+  \vspace{0.2em}
+  {\footnotesize The release half (\texttt{MEMBAR.ALL.GPU}) is the cost: 281 $\to$ 312 on position 0.}
+\end{frame}
+
+\begin{frame}{Pieces: \texttt{fence.acquire.cluster}}
+  \centering
+  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-fence_fence-acquire-cluster-mean-of-1000-iterations-after-warmup.png}
+
+  \vspace{0.2em}
+  {\footnotesize The acquire half (\texttt{CCTL.IVALL}) grows with the warps: 4 $\to$ 98, the same on every SM.}
+\end{frame}
+
+\begin{frame}{Pieces: \texttt{fence.acq\_rel.cta}}
+  \centering
+  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-fence_fence-acq-rel-cta-mean-of-1000-iterations-after-warmup.png}
+
+  \vspace{0.2em}
+  {\footnotesize Block scope (\texttt{MEMBAR.ALL.CTA}): 7 $\to$ 38 cycles.}
+\end{frame}
+
+\begin{frame}{Pieces: release restricted to shared memory}
+  \centering
+  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-fence_fence-release-sync-restrict-shared-cta-cluster-mean-of-1000-iterations-after-warmup.png}
+
+  \vspace{0.2em}
+  {\footnotesize 7 $\to$ 160 cycles: cheap only for small blocks.}
+\end{frame}
+
+\begin{frame}{Pieces: acquire restricted to shared memory}
+  \centering
+  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-fence_fence-acquire-sync-restrict-shared-cluster-cluster-mean-of-1000-iterations-after-warmup.png}
+
+  \vspace{0.2em}
+  {\footnotesize Free: 1 cycle at every block size.}
+\end{frame}
+
+\begin{frame}{Pieces: \texttt{fence.proxy.async.shared::cluster}}
+  \centering
+  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-fence_fence-proxy-async-shared-cluster-mean-of-1000-iterations-after-warmup.png}
+
+  \vspace{0.2em}
+  {\footnotesize 161 $\to$ 189 on position 0; it also depends on the position (141--160 with 12 blocks at 32 threads).}
+\end{frame}
+
 % ============================================================ barriers: paper
 \begin{frame}{Comparison: \emph{Benchmarking Thread Block Clusters}}
   \centering
