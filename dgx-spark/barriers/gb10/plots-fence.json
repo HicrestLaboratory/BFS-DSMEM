@@ -9,25 +9,21 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'cluster.sync()'\nORDER BY cluster_size, block_size\n",
-        "plotType": "line",
+        "sql": "SELECT cluster_size, block_size, cycles\nFROM fence\nWHERE piece = 'cluster.sync()'\nORDER BY cluster_size, block_size\n",
+        "plotType": "box",
         "chartTitle": "cluster.sync()",
         "x": "block_size",
         "y": [
-          "median_cycles"
+          "cycles"
         ],
         "showLegend": false,
         "transformScript": "",
         "layoutScript": "",
         "valueLabels": true,
-        "errorStyle": "bars",
         "xLabel": "threads per block",
-        "yLabel": "cycles (median of the blocks; bars: min and max)",
-        "xScale": "log2",
+        "yLabel": "cycles (every block)",
+        "xScale": "category",
         "yMin": "0",
-        "errorYLow": "below",
-        "errorYHigh": "above",
-        "xTickFmt": ".f",
         "yLines": [
           {
             "value": 33,
@@ -92,25 +88,21 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'cluster.sync()'\nORDER BY cluster_size, block_size\n",
-            "plotType": "line",
+            "sql": "SELECT cluster_size, block_size, cycles\nFROM fence\nWHERE piece = 'cluster.sync()'\nORDER BY cluster_size, block_size\n",
+            "plotType": "box",
             "chartTitle": "cluster.sync()",
             "x": "block_size",
             "y": [
-              "median_cycles"
+              "cycles"
             ],
             "showLegend": false,
             "transformScript": "",
             "layoutScript": "",
             "valueLabels": true,
-            "errorStyle": "bars",
             "xLabel": "threads per block",
-            "yLabel": "cycles (median of the blocks; bars: min and max)",
-            "xScale": "log2",
+            "yLabel": "cycles (every block)",
+            "xScale": "category",
             "yMin": "0",
-            "errorYLow": "below",
-            "errorYHigh": "above",
-            "xTickFmt": ".f",
             "yLines": [
               {
                 "value": 33,
@@ -153,25 +145,21 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'relaxed arrive + wait'\nORDER BY cluster_size, block_size\n",
-        "plotType": "line",
+        "sql": "SELECT cluster_size, block_size, cycles\nFROM fence\nWHERE piece = 'relaxed arrive + wait'\nORDER BY cluster_size, block_size\n",
+        "plotType": "box",
         "chartTitle": "cluster.sync() relaxed",
         "x": "block_size",
         "y": [
-          "median_cycles"
+          "cycles"
         ],
         "showLegend": false,
         "transformScript": "",
         "layoutScript": "",
         "valueLabels": true,
-        "errorStyle": "bars",
         "xLabel": "threads per block",
-        "yLabel": "cycles (median of the blocks; bars: min and max)",
-        "xScale": "log2",
+        "yLabel": "cycles (every block)",
+        "xScale": "category",
         "yMin": "0",
-        "errorYLow": "below",
-        "errorYHigh": "above",
-        "xTickFmt": ".f",
         "yLines": [
           {
             "value": 33,
@@ -218,25 +206,21 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'relaxed arrive + wait'\nORDER BY cluster_size, block_size\n",
-            "plotType": "line",
+            "sql": "SELECT cluster_size, block_size, cycles\nFROM fence\nWHERE piece = 'relaxed arrive + wait'\nORDER BY cluster_size, block_size\n",
+            "plotType": "box",
             "chartTitle": "cluster.sync() relaxed",
             "x": "block_size",
             "y": [
-              "median_cycles"
+              "cycles"
             ],
             "showLegend": false,
             "transformScript": "",
             "layoutScript": "",
             "valueLabels": true,
-            "errorStyle": "bars",
             "xLabel": "threads per block",
-            "yLabel": "cycles (median of the blocks; bars: min and max)",
-            "xScale": "log2",
+            "yLabel": "cycles (every block)",
+            "xScale": "category",
             "yMin": "0",
-            "errorYLow": "below",
-            "errorYHigh": "above",
-            "xTickFmt": ".f",
             "yLines": [
               {
                 "value": 33,
@@ -261,25 +245,21 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acq_rel.cta'\nORDER BY cluster_size, block_size\n",
-        "plotType": "line",
+        "sql": "SELECT cluster_size, block_size, cycles\nFROM fence\nWHERE piece = 'fence.acq_rel.cta'\nORDER BY cluster_size, block_size\n",
+        "plotType": "box",
         "chartTitle": "fence.acq_rel.cta",
         "x": "block_size",
         "y": [
-          "median_cycles"
+          "cycles"
         ],
         "showLegend": false,
         "transformScript": "",
         "layoutScript": "",
         "valueLabels": true,
-        "errorStyle": "bars",
         "xLabel": "threads per block",
-        "yLabel": "cycles (median of the blocks; bars: min and max)",
-        "xScale": "log2",
+        "yLabel": "cycles (every block)",
+        "xScale": "category",
         "yMin": "0",
-        "errorYLow": "below",
-        "errorYHigh": "above",
-        "xTickFmt": ".f",
         "yLines": [
           {
             "value": 33,
@@ -326,25 +306,21 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acq_rel.cta'\nORDER BY cluster_size, block_size\n",
-            "plotType": "line",
+            "sql": "SELECT cluster_size, block_size, cycles\nFROM fence\nWHERE piece = 'fence.acq_rel.cta'\nORDER BY cluster_size, block_size\n",
+            "plotType": "box",
             "chartTitle": "fence.acq_rel.cta",
             "x": "block_size",
             "y": [
-              "median_cycles"
+              "cycles"
             ],
             "showLegend": false,
             "transformScript": "",
             "layoutScript": "",
             "valueLabels": true,
-            "errorStyle": "bars",
             "xLabel": "threads per block",
-            "yLabel": "cycles (median of the blocks; bars: min and max)",
-            "xScale": "log2",
+            "yLabel": "cycles (every block)",
+            "xScale": "category",
             "yMin": "0",
-            "errorYLow": "below",
-            "errorYHigh": "above",
-            "xTickFmt": ".f",
             "yLines": [
               {
                 "value": 33,
@@ -369,25 +345,21 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acq_rel.cluster'\nORDER BY cluster_size, block_size\n",
-        "plotType": "line",
+        "sql": "SELECT cluster_size, block_size, cycles\nFROM fence\nWHERE piece = 'fence.acq_rel.cluster'\nORDER BY cluster_size, block_size\n",
+        "plotType": "box",
         "chartTitle": "fence.acq_rel.cluster",
         "x": "block_size",
         "y": [
-          "median_cycles"
+          "cycles"
         ],
         "showLegend": false,
         "transformScript": "",
         "layoutScript": "",
         "valueLabels": true,
-        "errorStyle": "bars",
         "xLabel": "threads per block",
-        "yLabel": "cycles (median of the blocks; bars: min and max)",
-        "xScale": "log2",
+        "yLabel": "cycles (every block)",
+        "xScale": "category",
         "yMin": "0",
-        "errorYLow": "below",
-        "errorYHigh": "above",
-        "xTickFmt": ".f",
         "yLines": [
           {
             "value": 33,
@@ -443,25 +415,21 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acq_rel.cluster'\nORDER BY cluster_size, block_size\n",
-            "plotType": "line",
+            "sql": "SELECT cluster_size, block_size, cycles\nFROM fence\nWHERE piece = 'fence.acq_rel.cluster'\nORDER BY cluster_size, block_size\n",
+            "plotType": "box",
             "chartTitle": "fence.acq_rel.cluster",
             "x": "block_size",
             "y": [
-              "median_cycles"
+              "cycles"
             ],
             "showLegend": false,
             "transformScript": "",
             "layoutScript": "",
             "valueLabels": true,
-            "errorStyle": "bars",
             "xLabel": "threads per block",
-            "yLabel": "cycles (median of the blocks; bars: min and max)",
-            "xScale": "log2",
+            "yLabel": "cycles (every block)",
+            "xScale": "category",
             "yMin": "0",
-            "errorYLow": "below",
-            "errorYHigh": "above",
-            "xTickFmt": ".f",
             "yLines": [
               {
                 "value": 33,
@@ -495,25 +463,21 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acq_rel.gpu'\nORDER BY cluster_size, block_size\n",
-        "plotType": "line",
+        "sql": "SELECT cluster_size, block_size, cycles\nFROM fence\nWHERE piece = 'fence.acq_rel.gpu'\nORDER BY cluster_size, block_size\n",
+        "plotType": "box",
         "chartTitle": "fence.acq_rel.gpu",
         "x": "block_size",
         "y": [
-          "median_cycles"
+          "cycles"
         ],
         "showLegend": false,
         "transformScript": "",
         "layoutScript": "",
         "valueLabels": true,
-        "errorStyle": "bars",
         "xLabel": "threads per block",
-        "yLabel": "cycles (median of the blocks; bars: min and max)",
-        "xScale": "log2",
+        "yLabel": "cycles (every block)",
+        "xScale": "category",
         "yMin": "0",
-        "errorYLow": "below",
-        "errorYHigh": "above",
-        "xTickFmt": ".f",
         "yLines": [
           {
             "value": 33,
@@ -569,25 +533,21 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acq_rel.gpu'\nORDER BY cluster_size, block_size\n",
-            "plotType": "line",
+            "sql": "SELECT cluster_size, block_size, cycles\nFROM fence\nWHERE piece = 'fence.acq_rel.gpu'\nORDER BY cluster_size, block_size\n",
+            "plotType": "box",
             "chartTitle": "fence.acq_rel.gpu",
             "x": "block_size",
             "y": [
-              "median_cycles"
+              "cycles"
             ],
             "showLegend": false,
             "transformScript": "",
             "layoutScript": "",
             "valueLabels": true,
-            "errorStyle": "bars",
             "xLabel": "threads per block",
-            "yLabel": "cycles (median of the blocks; bars: min and max)",
-            "xScale": "log2",
+            "yLabel": "cycles (every block)",
+            "xScale": "category",
             "yMin": "0",
-            "errorYLow": "below",
-            "errorYHigh": "above",
-            "xTickFmt": ".f",
             "yLines": [
               {
                 "value": 33,
@@ -621,25 +581,21 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.release.cluster'\nORDER BY cluster_size, block_size\n",
-        "plotType": "line",
+        "sql": "SELECT cluster_size, block_size, cycles\nFROM fence\nWHERE piece = 'fence.release.cluster'\nORDER BY cluster_size, block_size\n",
+        "plotType": "box",
         "chartTitle": "fence.release.cluster",
         "x": "block_size",
         "y": [
-          "median_cycles"
+          "cycles"
         ],
         "showLegend": false,
         "transformScript": "",
         "layoutScript": "",
         "valueLabels": true,
-        "errorStyle": "bars",
         "xLabel": "threads per block",
-        "yLabel": "cycles (median of the blocks; bars: min and max)",
-        "xScale": "log2",
+        "yLabel": "cycles (every block)",
+        "xScale": "category",
         "yMin": "0",
-        "errorYLow": "below",
-        "errorYHigh": "above",
-        "xTickFmt": ".f",
         "yLines": [
           {
             "value": 33,
@@ -695,25 +651,21 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.release.cluster'\nORDER BY cluster_size, block_size\n",
-            "plotType": "line",
+            "sql": "SELECT cluster_size, block_size, cycles\nFROM fence\nWHERE piece = 'fence.release.cluster'\nORDER BY cluster_size, block_size\n",
+            "plotType": "box",
             "chartTitle": "fence.release.cluster",
             "x": "block_size",
             "y": [
-              "median_cycles"
+              "cycles"
             ],
             "showLegend": false,
             "transformScript": "",
             "layoutScript": "",
             "valueLabels": true,
-            "errorStyle": "bars",
             "xLabel": "threads per block",
-            "yLabel": "cycles (median of the blocks; bars: min and max)",
-            "xScale": "log2",
+            "yLabel": "cycles (every block)",
+            "xScale": "category",
             "yMin": "0",
-            "errorYLow": "below",
-            "errorYHigh": "above",
-            "xTickFmt": ".f",
             "yLines": [
               {
                 "value": 33,
@@ -747,25 +699,21 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acquire.cluster'\nORDER BY cluster_size, block_size\n",
-        "plotType": "line",
+        "sql": "SELECT cluster_size, block_size, cycles\nFROM fence\nWHERE piece = 'fence.acquire.cluster'\nORDER BY cluster_size, block_size\n",
+        "plotType": "box",
         "chartTitle": "fence.acquire.cluster",
         "x": "block_size",
         "y": [
-          "median_cycles"
+          "cycles"
         ],
         "showLegend": false,
         "transformScript": "",
         "layoutScript": "",
         "valueLabels": true,
-        "errorStyle": "bars",
         "xLabel": "threads per block",
-        "yLabel": "cycles (median of the blocks; bars: min and max)",
-        "xScale": "log2",
+        "yLabel": "cycles (every block)",
+        "xScale": "category",
         "yMin": "0",
-        "errorYLow": "below",
-        "errorYHigh": "above",
-        "xTickFmt": ".f",
         "yLines": [
           {
             "value": 33,
@@ -812,25 +760,21 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acquire.cluster'\nORDER BY cluster_size, block_size\n",
-            "plotType": "line",
+            "sql": "SELECT cluster_size, block_size, cycles\nFROM fence\nWHERE piece = 'fence.acquire.cluster'\nORDER BY cluster_size, block_size\n",
+            "plotType": "box",
             "chartTitle": "fence.acquire.cluster",
             "x": "block_size",
             "y": [
-              "median_cycles"
+              "cycles"
             ],
             "showLegend": false,
             "transformScript": "",
             "layoutScript": "",
             "valueLabels": true,
-            "errorStyle": "bars",
             "xLabel": "threads per block",
-            "yLabel": "cycles (median of the blocks; bars: min and max)",
-            "xScale": "log2",
+            "yLabel": "cycles (every block)",
+            "xScale": "category",
             "yMin": "0",
-            "errorYLow": "below",
-            "errorYHigh": "above",
-            "xTickFmt": ".f",
             "yLines": [
               {
                 "value": 33,
@@ -855,25 +799,21 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.release.sync_restrict::shared::cta.cluster'\nORDER BY cluster_size, block_size\n",
-        "plotType": "line",
+        "sql": "SELECT cluster_size, block_size, cycles\nFROM fence\nWHERE piece = 'fence.release.sync_restrict::shared::cta.cluster'\nORDER BY cluster_size, block_size\n",
+        "plotType": "box",
         "chartTitle": "",
         "x": "block_size",
         "y": [
-          "median_cycles"
+          "cycles"
         ],
         "showLegend": false,
         "transformScript": "",
         "layoutScript": "",
         "valueLabels": true,
-        "errorStyle": "bars",
         "xLabel": "threads per block",
-        "yLabel": "cycles (median of the blocks; bars: min and max)",
-        "xScale": "log2",
+        "yLabel": "cycles (every block)",
+        "xScale": "category",
         "yMin": "0",
-        "errorYLow": "below",
-        "errorYHigh": "above",
-        "xTickFmt": ".f",
         "yLines": [
           {
             "value": 33,
@@ -920,25 +860,21 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.release.sync_restrict::shared::cta.cluster'\nORDER BY cluster_size, block_size\n",
-            "plotType": "line",
+            "sql": "SELECT cluster_size, block_size, cycles\nFROM fence\nWHERE piece = 'fence.release.sync_restrict::shared::cta.cluster'\nORDER BY cluster_size, block_size\n",
+            "plotType": "box",
             "chartTitle": "",
             "x": "block_size",
             "y": [
-              "median_cycles"
+              "cycles"
             ],
             "showLegend": false,
             "transformScript": "",
             "layoutScript": "",
             "valueLabels": true,
-            "errorStyle": "bars",
             "xLabel": "threads per block",
-            "yLabel": "cycles (median of the blocks; bars: min and max)",
-            "xScale": "log2",
+            "yLabel": "cycles (every block)",
+            "xScale": "category",
             "yMin": "0",
-            "errorYLow": "below",
-            "errorYHigh": "above",
-            "xTickFmt": ".f",
             "yLines": [
               {
                 "value": 33,
@@ -963,25 +899,21 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acquire.sync_restrict::shared::cluster.cluster'\nORDER BY cluster_size, block_size\n",
-        "plotType": "line",
+        "sql": "SELECT cluster_size, block_size, cycles\nFROM fence\nWHERE piece = 'fence.acquire.sync_restrict::shared::cluster.cluster'\nORDER BY cluster_size, block_size\n",
+        "plotType": "box",
         "chartTitle": "",
         "x": "block_size",
         "y": [
-          "median_cycles"
+          "cycles"
         ],
         "showLegend": false,
         "transformScript": "",
         "layoutScript": "",
         "valueLabels": true,
-        "errorStyle": "bars",
         "xLabel": "threads per block",
-        "yLabel": "cycles (median of the blocks; bars: min and max)",
-        "xScale": "log2",
+        "yLabel": "cycles (every block)",
+        "xScale": "category",
         "yMin": "0",
-        "errorYLow": "below",
-        "errorYHigh": "above",
-        "xTickFmt": ".f",
         "yLines": [],
         "legendPosition": "right",
         "yMax": 4.5
@@ -1018,25 +950,21 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.acquire.sync_restrict::shared::cluster.cluster'\nORDER BY cluster_size, block_size\n",
-            "plotType": "line",
+            "sql": "SELECT cluster_size, block_size, cycles\nFROM fence\nWHERE piece = 'fence.acquire.sync_restrict::shared::cluster.cluster'\nORDER BY cluster_size, block_size\n",
+            "plotType": "box",
             "chartTitle": "",
             "x": "block_size",
             "y": [
-              "median_cycles"
+              "cycles"
             ],
             "showLegend": false,
             "transformScript": "",
             "layoutScript": "",
             "valueLabels": true,
-            "errorStyle": "bars",
             "xLabel": "threads per block",
-            "yLabel": "cycles (median of the blocks; bars: min and max)",
-            "xScale": "log2",
+            "yLabel": "cycles (every block)",
+            "xScale": "category",
             "yMin": "0",
-            "errorYLow": "below",
-            "errorYHigh": "above",
-            "xTickFmt": ".f",
             "yLines": [],
             "legendPosition": "right",
             "yMax": 4.5
@@ -1051,25 +979,21 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.proxy.async.shared::cluster'\nORDER BY cluster_size, block_size\n",
-        "plotType": "line",
+        "sql": "SELECT cluster_size, block_size, cycles\nFROM fence\nWHERE piece = 'fence.proxy.async.shared::cluster'\nORDER BY cluster_size, block_size\n",
+        "plotType": "box",
         "chartTitle": "",
         "x": "block_size",
         "y": [
-          "median_cycles"
+          "cycles"
         ],
         "showLegend": false,
         "transformScript": "",
         "layoutScript": "",
         "valueLabels": true,
-        "errorStyle": "bars",
         "xLabel": "threads per block",
-        "yLabel": "cycles (median of the blocks; bars: min and max)",
-        "xScale": "log2",
+        "yLabel": "cycles (every block)",
+        "xScale": "category",
         "yMin": "0",
-        "errorYLow": "below",
-        "errorYHigh": "above",
-        "xTickFmt": ".f",
         "yLines": [
           {
             "value": 33,
@@ -1116,25 +1040,21 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT cluster_size, block_size, median_cycles,\n       median_cycles - min_cycles AS below,   -- the error bars: the fastest\n       max_cycles - median_cycles AS above    -- and the slowest block of the cluster\nFROM fence\nWHERE piece = 'fence.proxy.async.shared::cluster'\nORDER BY cluster_size, block_size\n",
-            "plotType": "line",
+            "sql": "SELECT cluster_size, block_size, cycles\nFROM fence\nWHERE piece = 'fence.proxy.async.shared::cluster'\nORDER BY cluster_size, block_size\n",
+            "plotType": "box",
             "chartTitle": "",
             "x": "block_size",
             "y": [
-              "median_cycles"
+              "cycles"
             ],
             "showLegend": false,
             "transformScript": "",
             "layoutScript": "",
             "valueLabels": true,
-            "errorStyle": "bars",
             "xLabel": "threads per block",
-            "yLabel": "cycles (median of the blocks; bars: min and max)",
-            "xScale": "log2",
+            "yLabel": "cycles (every block)",
+            "xScale": "category",
             "yMin": "0",
-            "errorYLow": "below",
-            "errorYHigh": "above",
-            "xTickFmt": ".f",
             "yLines": [
               {
                 "value": 33,

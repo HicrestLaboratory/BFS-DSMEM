@@ -80,9 +80,13 @@ state, as fence.cu times its pieces) has the same columns, but
 
 Table `fence` (dgx-spark/barriers/fence.cu parts: what each fence and each piece
 of cluster.sync() costs, the mean of 1000 back-to-back executions)
-  tag, piece (the PTX or the barrier timed), cluster_size, block_size
-  median_cycles, min_cycles, max_cycles   over the blocks of the cluster
-  median_wait    only for the split piece: the wait on a completed barrier
+  tag, piece (the PTX or the barrier timed), cluster_size, block_size,
+  block, sm      one row per block of the cluster, with the SM it ran on
+  cycles         the block's mean (split piece: of the arrive alone)
+  wait           only for the split piece: the wait on a completed barrier
+  The H200 runs predate the per-block rows: their table has, instead of
+  block, sm, cycles, wait, the columns median_cycles, min_cycles, max_cycles
+  (over the blocks) and median_wait.
 
 Table `fence_placement` (dgx-spark/barriers/fence.cu placement: one row per block)
   tag, piece, cluster_size, block_size, block, cluster, sm, cycles
@@ -189,7 +193,7 @@ TABLES = {
     "barrier", "block_size", "blocks", "seed", "rep", "block", "thread", "cycles",
   ]),
   "fence": ("fence", [
-    "piece", "cluster_size", "block_size", "median_cycles", "min_cycles", "max_cycles", "median_wait",
+    "piece", "cluster_size", "block_size", "block", "sm", "cycles", "wait",
   ]),
   "l2_topology": ("l2_topology", [
     "smid", "gpc", "tpc", "tpc_pos", "buffer_kib", "steps", "seed", "p25", "median", "p75",
@@ -257,10 +261,13 @@ def parse(job: sbm.Job):
     return {"latency": _rows(job, runs, LATENCY_COLUMNS,
                              first=lambda r: {"component": r["benchmark"]})}
   # fence.cu writes the same benchmark name for its two experiments: only
-  # `placement` has one row per SM.
-  if benchmark == "fence" and "sm" in runs:
+  # `placement` has a cluster column.
+  if benchmark == "fence" and "cluster" in runs:
     return {"fence_placement": _rows(job, runs, ["piece", "cluster_size", "block_size", "block",
                                                  "cluster", "sm", "cycles"])}
+  if benchmark == "fence" and "median_cycles" in runs:   # parts, before the per-block rows
+    return {"fence": _rows(job, runs, ["piece", "cluster_size", "block_size", "median_cycles",
+                                       "min_cycles", "max_cycles", "median_wait"])}
   if benchmark in TABLES:
     table, columns = TABLES[benchmark]
     return {table: _rows(job, runs, columns)}

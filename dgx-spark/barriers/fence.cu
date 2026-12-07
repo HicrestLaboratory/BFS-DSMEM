@@ -20,7 +20,7 @@
 //   parts            every piece (barriers, and fences of every scope,
 //                    including the shared-memory-only ones), on one cluster of
 //                    --cluster-size blocks of --block-size threads. One row per
-//                    piece: the median over the blocks.
+//                    piece and block, with the block's SM.
 //   placement        one block per SM, all at once, in clusters of
 //                    --cluster-size: one row per block with its SM. With
 //                    --cluster-size 1 every block measures alone, so the cost
@@ -56,8 +56,8 @@
 //   cuobjdump -sass build/fence).
 //
 // OUTPUT (stdout, CSV)
-//   parts:      benchmark,piece,cluster_size,block_size,median_cycles,min_cycles,
-//               max_cycles,median_wait
+//   parts:      benchmark,piece,cluster_size,block_size,block,sm,cycles,wait
+//               (wait: only for the split piece, the wait on a completed barrier)
 //   placement:  benchmark,piece,cluster_size,block_size,block,cluster,sm,cycles
 //
 // Build: make fence
@@ -67,7 +67,6 @@
 #include "../common/args.cuh"      // Args, parse_args()
 #include "../common/cluster.cuh"   // cluster_config(), allow_big_clusters()
 #include "../common/gpu.cuh"       // CUDA_CHECK, smid(), spin()
-#include "../common/output.cuh"    // median()
 
 constexpr int ITERS = 1000;   // timed executions of a piece
 constexpr int WARM = 100;     // untimed executions before them
@@ -282,28 +281,20 @@ void launch(void (*kernel)(Out*), int blocks, int threads, int cluster_size, int
     }
 }
 
-// parts: every piece on one cluster; one row per piece.
+// parts: every piece on one cluster; one row per piece and block.
 void run_parts(const Args& a, Out* out) {
-    printf("benchmark,piece,cluster_size,block_size,median_cycles,min_cycles,max_cycles,median_wait\n");
+    printf("benchmark,piece,cluster_size,block_size,block,sm,cycles,wait\n");
     for (const Piece& piece : PIECES) {
         launch(piece.kernel, a.cluster_size, a.block_size, a.cluster_size, a.warmup, out);
-        std::vector<double> cycles;
-        for (int b = 0; b < a.cluster_size; b++) cycles.push_back((double)out[b].cycles);
-        printf("fence,%s,%d,%d,%.0f,%.0f,%.0f,\n", piece.name, a.cluster_size, a.block_size,
-               median(cycles), *std::min_element(cycles.begin(), cycles.end()),
-               *std::max_element(cycles.begin(), cycles.end()));
+        for (int b = 0; b < a.cluster_size; b++)
+            printf("fence,%s,%d,%d,%d,%u,%lld,\n", piece.name, a.cluster_size, a.block_size, b,
+                   out[b].sm, out[b].cycles);
     }
-    // The split piece has two numbers: the arrive alone, and the wait.
+    // The split piece has two numbers: the arrive alone (cycles), and the wait.
     launch(time_split, a.cluster_size, a.block_size, a.cluster_size, a.warmup, out);
-    std::vector<double> arrive, wait;
-    for (int b = 0; b < a.cluster_size; b++) {
-        arrive.push_back((double)out[b].cycles);
-        wait.push_back((double)out[b].wait);
-    }
-    printf("fence,split: arrive alone | wait on a completed barrier,%d,%d,%.0f,%.0f,%.0f,%.0f\n",
-           a.cluster_size, a.block_size, median(arrive),
-           *std::min_element(arrive.begin(), arrive.end()),
-           *std::max_element(arrive.begin(), arrive.end()), median(wait));
+    for (int b = 0; b < a.cluster_size; b++)
+        printf("fence,split: arrive alone | wait on a completed barrier,%d,%d,%d,%u,%lld,%lld\n",
+               a.cluster_size, a.block_size, b, out[b].sm, out[b].cycles, out[b].wait);
 }
 
 // placement: one block per SM; one row per block, for cluster.sync(), the
