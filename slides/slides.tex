@@ -977,9 +977,9 @@ barrier.cluster.wait.aligned;
 
 \begin{frame}{Taking \texttt{cluster.sync()} apart: what each piece costs}
   \scriptsize
-  Loop of 1000 barriers (after 100 untimed), same results for clusters of 2 and of 12 blocks.
-  
-  \vspace{1em}
+  Loop of 1000 barriers (after 100 untimed), 2 blocks, both on SMs of TPC position 0, the \textbf{worst position} (farthest from the hub): elsewhere the fence costs down to 262 cycles, \texttt{cluster.sync()} down to 326.
+
+  \vspace{0.4em}
   \setlength{\tabcolsep}{3pt}
   \begin{columns}[t,onlytextwidth]
     \begin{column}{0.42\textwidth}
