@@ -17,7 +17,7 @@
 // in later "waves".
 //
 // OUTPUT: stdout = one CSV row per case (for SbatchMan: topology/experiments.yaml,
-// plots in topology/plots.json); stderr = the same as a table, for reading here.
+// plots in topology/gb10/plots.json and topology/h200/plots.json); stderr = the same as a table, for reading here.
 //
 //   benchmark,block_size,smem_bytes,cluster_size,grid,api_blocks,measured_blocks,
 //   max_blocks_per_sm

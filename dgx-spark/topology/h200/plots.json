@@ -1,0 +1,423 @@
+{
+  "version": 3,
+  "activeTabIndex": 0,
+  "tabs": [
+    {
+      "version": 3,
+      "label": "cluster residency: blocks alive at once with no smem",
+      "mode": "grid",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT block_size || ' threads' AS case_name,\n       CASE cluster_size WHEN 1 THEN ' 1 (no cluster)' ELSE printf('%2d', cluster_size) END AS blocks_per_cluster,\n       measured_blocks\nFROM cluster_residency\nWHERE smem_bytes = 0\nORDER BY block_size, smem_bytes, cluster_size\n",
+        "plotType": "bar",
+        "chartTitle": "block size (no shared memory)",
+        "x": "case_name",
+        "y": [
+          "measured_blocks"
+        ],
+        "group": [
+          "blocks_per_cluster"
+        ],
+        "xLabel": "threads per block",
+        "yLabel": "blocks alive at the same time (GPU)",
+        "xLabelHidden": false,
+        "yLabelHidden": false,
+        "xScale": "category",
+        "yScale": "log",
+        "legendPosition": "top",
+        "legendTitle": "blocks per cluster",
+        "legendFieldSeparator": " | ",
+        "legendFieldFormat": "{value}",
+        "showLegend": true,
+        "shortLegend": false,
+        "shortLegendLabels": {
+          "color": true,
+          "linestyle": true,
+          "marker": true
+        },
+        "yMin": "10",
+        "yMax": "10000",
+        "errorStyle": "bars",
+        "valueLabels": true
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT block_size || ' threads' AS case_name,\n       CASE cluster_size WHEN 1 THEN ' 1 (no cluster)' ELSE printf('%2d', cluster_size) END AS blocks_per_cluster,\n       measured_blocks\nFROM cluster_residency\nWHERE smem_bytes = 0\nORDER BY block_size, smem_bytes, cluster_size\n",
+            "plotType": "bar",
+            "chartTitle": "block size (no shared memory)",
+            "x": "case_name",
+            "y": [
+              "measured_blocks"
+            ],
+            "group": [
+              "blocks_per_cluster"
+            ],
+            "xLabel": "threads per block",
+            "yLabel": "blocks alive at the same time (GPU)",
+            "xLabelHidden": false,
+            "yLabelHidden": false,
+            "xScale": "category",
+            "yScale": "log",
+            "legendPosition": "top",
+            "legendTitle": "blocks per cluster",
+            "legendFieldSeparator": " | ",
+            "legendFieldFormat": "{value}",
+            "showLegend": true,
+            "shortLegend": false,
+            "shortLegendLabels": {
+              "color": true,
+              "linestyle": true,
+              "marker": true
+            },
+            "yMin": "10",
+            "yMax": "10000",
+            "errorStyle": "bars",
+            "valueLabels": true
+          }
+        ],
+        "shareX": false,
+        "shareY": true,
+        "shareXMode": "none",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "top",
+        "legendTitle": "blocks per cluster",
+        "showLegend": true,
+        "shareLegend": true,
+        "facetGroupCols": [],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "groupBy": [],
+        "figureWidth": 13,
+        "figureHeight": 6,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "{value}"
+      },
+      "style": {
+        "dpi": 160,
+        "font_family": "DejaVu Sans",
+        "title_size": 16,
+        "label_size": 15,
+        "tick_size": 12,
+        "legend_size": 12,
+        "line_width": 2.2,
+        "marker_size": 6,
+        "mirror": false,
+        "grid": true,
+        "palette": [
+          "#1f77b4",
+          "#ff7f0e",
+          "#2ca02c",
+          "#9467bd",
+          "#d62728",
+          "#8c564b"
+        ]
+      }
+    },
+    {
+      "version": 3,
+      "label": "cluster residency: blocks alive at once with smem",
+      "mode": "grid",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT (smem_bytes / 1024) || ' KiB' AS case_name,\n       CASE cluster_size WHEN 1 THEN ' 1 (no cluster)' ELSE printf('%2d', cluster_size) END AS blocks_per_cluster,\n       measured_blocks\nFROM cluster_residency\nWHERE smem_bytes > 0 AND block_size = 128\nORDER BY block_size, smem_bytes, cluster_size\n",
+        "plotType": "bar",
+        "chartTitle": "shared memory per block (128 threads)",
+        "x": "case_name",
+        "y": [
+          "measured_blocks"
+        ],
+        "group": [
+          "blocks_per_cluster"
+        ],
+        "xLabel": "shared memory per block",
+        "yLabel": "blocks alive at the same time (GPU)",
+        "xLabelHidden": false,
+        "yLabelHidden": false,
+        "xScale": "category",
+        "yScale": "log",
+        "legendPosition": "top",
+        "legendTitle": "blocks per cluster",
+        "legendFieldSeparator": " | ",
+        "legendFieldFormat": "{value}",
+        "showLegend": true,
+        "shortLegend": false,
+        "shortLegendLabels": {
+          "color": true,
+          "linestyle": true,
+          "marker": true
+        },
+        "yMin": "10",
+        "yMax": "1000",
+        "errorStyle": "bars",
+        "valueLabels": true
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT (smem_bytes / 1024) || ' KiB' AS case_name,\n       CASE cluster_size WHEN 1 THEN ' 1 (no cluster)' ELSE printf('%2d', cluster_size) END AS blocks_per_cluster,\n       measured_blocks\nFROM cluster_residency\nWHERE smem_bytes > 0 AND block_size = 128\nORDER BY block_size, smem_bytes, cluster_size\n",
+            "plotType": "bar",
+            "chartTitle": "shared memory per block (128 threads)",
+            "x": "case_name",
+            "y": [
+              "measured_blocks"
+            ],
+            "group": [
+              "blocks_per_cluster"
+            ],
+            "xLabel": "shared memory per block",
+            "yLabel": "blocks alive at the same time (GPU)",
+            "xLabelHidden": false,
+            "yLabelHidden": false,
+            "xScale": "category",
+            "yScale": "log",
+            "legendPosition": "top",
+            "legendTitle": "blocks per cluster",
+            "legendFieldSeparator": " | ",
+            "legendFieldFormat": "{value}",
+            "showLegend": true,
+            "shortLegend": false,
+            "shortLegendLabels": {
+              "color": true,
+              "linestyle": true,
+              "marker": true
+            },
+            "yMin": "10",
+            "yMax": "10000",
+            "errorStyle": "bars",
+            "valueLabels": true
+          }
+        ],
+        "shareX": false,
+        "shareY": true,
+        "shareXMode": "none",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "top",
+        "legendTitle": "blocks per cluster",
+        "showLegend": true,
+        "shareLegend": true,
+        "facetGroupCols": [],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "groupBy": [],
+        "figureWidth": 8,
+        "figureHeight": 6,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "{value}"
+      },
+      "style": {
+        "dpi": 160,
+        "font_family": "DejaVu Sans",
+        "title_size": 16,
+        "label_size": 15,
+        "tick_size": 12,
+        "legend_size": 12,
+        "line_width": 2.2,
+        "marker_size": 6,
+        "mirror": false,
+        "grid": true,
+        "palette": [
+          "#1f77b4",
+          "#ff7f0e",
+          "#2ca02c",
+          "#9467bd",
+          "#d62728",
+          "#8c564b"
+        ]
+      }
+    },
+    {
+      "version": 3,
+      "label": "l2 topology: latency per GPC and TPC",
+      "mode": "grid",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT gpc, tpc_pos,\n       AVG(median) AS cycles,                                        -- a TPC is two SMs: their mean\n       AVG(median) - MIN(AVG(median)) OVER (PARTITION BY gpc) AS above_minimum\nFROM l2_topology\nGROUP BY gpc, tpc_pos\n",
+        "plotType": "heatmap",
+        "chartTitle": "L2 load latency (median)",
+        "x": "tpc_pos",
+        "y": [
+          "gpc"
+        ],
+        "z": "cycles",
+        "xLabel": "TPC position inside the GPC",
+        "yLabel": "GPC",
+        "xLabelHidden": false,
+        "yLabelHidden": false,
+        "xScale": "category",
+        "yScale": "category",
+        "legendFieldSeparator": " | ",
+        "legendFieldFormat": "{column}={value}",
+        "showLegend": false,
+        "shortLegend": false,
+        "shortLegendLabels": {
+          "color": true,
+          "linestyle": true,
+          "marker": true
+        },
+        "extra": {
+          "z": "cycles",
+          "z_label": "cycles"
+        },
+        "errorStyle": "bars",
+        "valueLabels": true
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 2,
+        "activePanelIndex": 0,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT gpc, tpc_pos,\n       AVG(median) AS cycles,                                        -- a TPC is two SMs: their mean\n       AVG(median) - MIN(AVG(median)) OVER (PARTITION BY gpc) AS above_minimum\nFROM l2_topology\nGROUP BY gpc, tpc_pos\n",
+            "plotType": "heatmap",
+            "chartTitle": "L2 load latency (median)",
+            "x": "tpc_pos",
+            "y": [
+              "gpc"
+            ],
+            "z": "cycles",
+            "xLabel": "TPC position inside the GPC",
+            "yLabel": "GPC",
+            "xLabelHidden": false,
+            "yLabelHidden": false,
+            "xScale": "category",
+            "yScale": "category",
+            "legendFieldSeparator": " | ",
+            "legendFieldFormat": "{column}={value}",
+            "showLegend": false,
+            "shortLegend": false,
+            "shortLegendLabels": {
+              "color": true,
+              "linestyle": true,
+              "marker": true
+            },
+            "extra": {
+              "z": "cycles",
+              "z_label": "cycles"
+            },
+            "errorStyle": "bars",
+            "valueLabels": true
+          },
+          {
+            "database": "data",
+            "sql": "SELECT gpc, tpc_pos,\n       AVG(median) AS cycles,                                        -- a TPC is two SMs: their mean\n       AVG(median) - MIN(AVG(median)) OVER (PARTITION BY gpc) AS above_minimum\nFROM l2_topology\nGROUP BY gpc, tpc_pos\n",
+            "plotType": "heatmap",
+            "chartTitle": "minus the GPC's minimum",
+            "x": "tpc_pos",
+            "y": [
+              "gpc"
+            ],
+            "z": "above_minimum",
+            "xLabel": "TPC position inside the GPC",
+            "yLabel": "GPC",
+            "xLabelHidden": false,
+            "yLabelHidden": false,
+            "xScale": "category",
+            "yScale": "category",
+            "legendFieldSeparator": " | ",
+            "legendFieldFormat": "{column}={value}",
+            "showLegend": false,
+            "shortLegend": false,
+            "shortLegendLabels": {
+              "color": true,
+              "linestyle": true,
+              "marker": true
+            },
+            "extra": {
+              "z": "above_minimum",
+              "z_label": "cycles"
+            },
+            "errorStyle": "bars",
+            "valueLabels": true
+          }
+        ],
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "none",
+        "shareYMode": "none",
+        "xgap": 0.15,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "right",
+        "legendTitle": "",
+        "showLegend": false,
+        "shareLegend": true,
+        "facetGroupCols": [],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "groupBy": [],
+        "figureWidth": "14",
+        "figureHeight": "6",
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "{value}"
+      },
+      "style": {
+        "dpi": 160,
+        "font_family": "DejaVu Sans",
+        "title_size": 16,
+        "label_size": 15,
+        "tick_size": 12,
+        "legend_size": 12,
+        "line_width": 2.2,
+        "marker_size": 6,
+        "mirror": false,
+        "grid": true,
+        "palette": [
+          "#1f77b4",
+          "#ff7f0e",
+          "#2ca02c",
+          "#9467bd",
+          "#d62728",
+          "#8c564b"
+        ]
+      }
+    }
+  ],
+  "style": {
+    "dpi": 160,
+    "font_family": "DejaVu Sans",
+    "title_size": 16,
+    "label_size": 15,
+    "tick_size": 12,
+    "legend_size": 12,
+    "line_width": 2.2,
+    "marker_size": 6,
+    "mirror": false,
+    "grid": true,
+    "palette": [
+      "#1f77b4",
+      "#ff7f0e",
+      "#2ca02c",
+      "#9467bd",
+      "#d62728",
+      "#8c564b"
+    ]
+  },
+  "script_paths": [
+    "tools"
+  ]
+}
