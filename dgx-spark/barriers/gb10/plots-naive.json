@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "activeTabIndex": 0,
+  "activeTabIndex": 3,
   "tabs": [
     {
       "version": 3,
@@ -9,41 +9,92 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT blocks, block_size,\n       cycles   -- every thread of every launch, one row each:\n                -- the box plot computes the median and the quartiles itself\nFROM barriers\nWHERE barrier = 'syncthreads'\nORDER BY blocks, block_size\n",
+        "sql": "SELECT blocks, block_size, cycles\nFROM barriers\nWHERE barrier = 'syncthreads'\nORDER BY blocks, block_size\n",
         "plotType": "box",
         "chartTitle": "__syncthreads()",
         "x": "block_size",
         "y": [
           "cycles"
         ],
-        "showLegend": false,
-        "transformScript": "",
-        "layoutScript": "",
-        "valueLabels": true,
         "xLabel": "threads per block",
         "yLabel": "cycles (every thread)",
+        "xLabelHidden": false,
+        "yLabelHidden": false,
         "xScale": "category",
+        "legendFieldSeparator": " | ",
+        "legendFieldFormat": "{column}={value}",
+        "showLegend": false,
+        "shortLegend": false,
+        "shortLegendLabels": {
+          "color": true,
+          "linestyle": true,
+          "marker": true
+        },
         "yMin": "0",
+        "yMax": "70",
         "yLines": [
           {
             "value": 33,
             "color": "#2ca02c",
-            "width": 1.2,
             "linestyle": "dash",
+            "width": 1.2,
             "label": "SMEM 33",
+            "label_orientation": "horizontal",
             "label_position": "end",
-            "label_orientation": "horizontal"
+            "label_side": "above"
           }
         ],
-        "legendPosition": "right",
-        "yMax": 70
+        "errorStyle": "bars",
+        "valueLabels": true
       },
       "grid": {
         "rows": 1,
         "cols": 1,
         "activePanelIndex": 0,
-        "shareX": false,
-        "shareY": false,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT blocks, block_size, cycles\nFROM barriers\nWHERE barrier = 'syncthreads'\nORDER BY blocks, block_size\n",
+            "plotType": "box",
+            "chartTitle": "__syncthreads()",
+            "x": "block_size",
+            "y": [
+              "cycles"
+            ],
+            "xLabel": "threads per block",
+            "yLabel": "cycles (every thread)",
+            "xLabelHidden": false,
+            "yLabelHidden": false,
+            "xScale": "category",
+            "legendFieldSeparator": " | ",
+            "legendFieldFormat": "{column}={value}",
+            "showLegend": false,
+            "shortLegend": false,
+            "shortLegendLabels": {
+              "color": true,
+              "linestyle": true,
+              "marker": true
+            },
+            "yMin": "0",
+            "yMax": "70",
+            "yLines": [
+              {
+                "value": 33,
+                "color": "#2ca02c",
+                "linestyle": "dash",
+                "width": 1.2,
+                "label": "SMEM 33",
+                "label_orientation": "horizontal",
+                "label_position": "start",
+                "label_side": "above"
+              }
+            ],
+            "errorStyle": "bars",
+            "valueLabels": true
+          }
+        ],
+        "shareX": true,
+        "shareY": true,
         "shareXMode": "both",
         "shareYMode": "both",
         "xgap": 0.08,
@@ -66,39 +117,21 @@
         "figureHeight": 5.2,
         "subplotWidth": 4,
         "subplotHeight": 3.3,
-        "facetLabelFormat": "1 block",
-        "panels": [
-          {
-            "database": "data",
-            "sql": "SELECT blocks, block_size,\n       cycles   -- every thread of every launch, one row each:\n                -- the box plot computes the median and the quartiles itself\nFROM barriers\nWHERE barrier = 'syncthreads'\nORDER BY blocks, block_size\n",
-            "plotType": "box",
-            "chartTitle": "__syncthreads()",
-            "x": "block_size",
-            "y": [
-              "cycles"
-            ],
-            "showLegend": false,
-            "transformScript": "",
-            "layoutScript": "",
-            "valueLabels": true,
-            "xLabel": "threads per block",
-            "yLabel": "cycles (every thread)",
-            "xScale": "category",
-            "yMin": "0",
-            "yLines": [
-              {
-                "value": 33,
-                "color": "#2ca02c",
-                "width": 1.2,
-                "linestyle": "dash",
-                "label": "SMEM 33",
-                "label_position": "end",
-                "label_orientation": "horizontal"
-              }
-            ],
-            "legendPosition": "right",
-            "yMax": 70
-          }
+        "facetLabelFormat": "1 block"
+      },
+      "style": {
+        "dpi": 160,
+        "font_family": "DejaVu Sans",
+        "title_size": 16,
+        "label_size": 15,
+        "tick_size": 12,
+        "legend_size": 12,
+        "line_width": 2.2,
+        "marker_size": 6,
+        "mirror": false,
+        "grid": true,
+        "palette": [
+          "#555555"
         ]
       }
     },
@@ -109,59 +142,132 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT blocks, block_size,\n       cycles   -- every thread of every launch, one row each:\n                -- the box plot computes the median and the quartiles itself\nFROM barriers\nWHERE barrier = 'cluster'\nORDER BY blocks, block_size\n",
+        "sql": "SELECT blocks, block_size, cycles\nFROM barriers\nWHERE barrier = 'cluster'\nORDER BY blocks, block_size\n",
         "plotType": "box",
         "chartTitle": "cluster.sync()",
         "x": "block_size",
         "y": [
           "cycles"
         ],
-        "showLegend": false,
-        "transformScript": "",
-        "layoutScript": "",
-        "valueLabels": true,
         "xLabel": "threads per block",
         "yLabel": "cycles (every thread)",
+        "xLabelHidden": false,
+        "yLabelHidden": false,
         "xScale": "category",
+        "legendFieldSeparator": " | ",
+        "legendFieldFormat": "{column}={value}",
+        "showLegend": false,
+        "shortLegend": false,
+        "shortLegendLabels": {
+          "color": true,
+          "linestyle": true,
+          "marker": true
+        },
         "yMin": "0",
+        "yMax": "800",
         "yLines": [
           {
             "value": 33,
             "color": "#2ca02c",
-            "width": 1.2,
             "linestyle": "dash",
+            "width": 1.2,
             "label": "SMEM 33",
+            "label_orientation": "horizontal",
             "label_position": "end",
-            "label_orientation": "horizontal"
+            "label_side": "above"
           },
           {
             "value": 200,
             "color": "#1f77b4",
-            "width": 1.2,
             "linestyle": "dash",
+            "width": 1.2,
             "label": "DSMEM 200",
+            "label_orientation": "horizontal",
             "label_position": "end",
-            "label_orientation": "horizontal"
+            "label_side": "above"
           },
           {
             "value": 340,
             "color": "#ff7f0e",
-            "width": 1.2,
             "linestyle": "dash",
+            "width": 1.2,
             "label": "L2 340",
+            "label_orientation": "horizontal",
             "label_position": "end",
-            "label_orientation": "horizontal"
+            "label_side": "above"
           }
         ],
-        "legendPosition": "right",
-        "yMax": 800
+        "errorStyle": "bars",
+        "valueLabels": true
       },
       "grid": {
         "rows": 1,
         "cols": 1,
         "activePanelIndex": 0,
-        "shareX": false,
-        "shareY": false,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT blocks, block_size, cycles\nFROM barriers\nWHERE barrier = 'cluster'\nORDER BY blocks, block_size\n",
+            "plotType": "box",
+            "chartTitle": "cluster.sync()",
+            "x": "block_size",
+            "y": [
+              "cycles"
+            ],
+            "xLabel": "threads per block",
+            "yLabel": "cycles (every thread)",
+            "xLabelHidden": false,
+            "yLabelHidden": false,
+            "xScale": "category",
+            "legendFieldSeparator": " | ",
+            "legendFieldFormat": "{column}={value}",
+            "showLegend": false,
+            "shortLegend": false,
+            "shortLegendLabels": {
+              "color": true,
+              "linestyle": true,
+              "marker": true
+            },
+            "yMin": "0",
+            "yMax": "800",
+            "yLines": [
+              {
+                "value": 33,
+                "color": "#2ca02c",
+                "linestyle": "dash",
+                "width": 1.2,
+                "label": "SMEM 33",
+                "label_orientation": "horizontal",
+                "label_position": "end",
+                "label_side": "above"
+              },
+              {
+                "value": 200,
+                "color": "#1f77b4",
+                "linestyle": "dash",
+                "width": 1.2,
+                "label": "DSMEM 200",
+                "label_orientation": "horizontal",
+                "label_position": "end",
+                "label_side": "above"
+              },
+              {
+                "value": 340,
+                "color": "#ff7f0e",
+                "linestyle": "dash",
+                "width": 1.2,
+                "label": "L2 340",
+                "label_orientation": "horizontal",
+                "label_position": "end",
+                "label_side": "above"
+              }
+            ],
+            "errorStyle": "bars",
+            "valueLabels": true
+          }
+        ],
+        "shareX": true,
+        "shareY": true,
         "shareXMode": "both",
         "shareYMode": "both",
         "xgap": 0.08,
@@ -184,57 +290,21 @@
         "figureHeight": 5.2,
         "subplotWidth": 4,
         "subplotHeight": 3.3,
-        "facetLabelFormat": "{value} blocks",
-        "panels": [
-          {
-            "database": "data",
-            "sql": "SELECT blocks, block_size,\n       cycles   -- every thread of every launch, one row each:\n                -- the box plot computes the median and the quartiles itself\nFROM barriers\nWHERE barrier = 'cluster'\nORDER BY blocks, block_size\n",
-            "plotType": "box",
-            "chartTitle": "cluster.sync()",
-            "x": "block_size",
-            "y": [
-              "cycles"
-            ],
-            "showLegend": false,
-            "transformScript": "",
-            "layoutScript": "",
-            "valueLabels": true,
-            "xLabel": "threads per block",
-            "yLabel": "cycles (every thread)",
-            "xScale": "category",
-            "yMin": "0",
-            "yLines": [
-              {
-                "value": 33,
-                "color": "#2ca02c",
-                "width": 1.2,
-                "linestyle": "dash",
-                "label": "SMEM 33",
-                "label_position": "end",
-                "label_orientation": "horizontal"
-              },
-              {
-                "value": 200,
-                "color": "#1f77b4",
-                "width": 1.2,
-                "linestyle": "dash",
-                "label": "DSMEM 200",
-                "label_position": "end",
-                "label_orientation": "horizontal"
-              },
-              {
-                "value": 340,
-                "color": "#ff7f0e",
-                "width": 1.2,
-                "linestyle": "dash",
-                "label": "L2 340",
-                "label_position": "end",
-                "label_orientation": "horizontal"
-              }
-            ],
-            "legendPosition": "right",
-            "yMax": 800
-          }
+        "facetLabelFormat": "{value} blocks"
+      },
+      "style": {
+        "dpi": 160,
+        "font_family": "DejaVu Sans",
+        "title_size": 16,
+        "label_size": 15,
+        "tick_size": 12,
+        "legend_size": 12,
+        "line_width": 2.2,
+        "marker_size": 6,
+        "mirror": false,
+        "grid": true,
+        "palette": [
+          "#555555"
         ]
       }
     },
@@ -245,50 +315,112 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT blocks, block_size,\n       cycles   -- every thread of every launch, one row each:\n                -- the box plot computes the median and the quartiles itself\nFROM barriers\nWHERE barrier = 'cluster-relaxed'\nORDER BY blocks, block_size\n",
+        "sql": "SELECT blocks, block_size, cycles\nFROM barriers\nWHERE barrier = 'cluster-relaxed'\nORDER BY blocks, block_size\n",
         "plotType": "box",
         "chartTitle": "relaxed cluster barrier",
         "x": "block_size",
         "y": [
           "cycles"
         ],
-        "showLegend": false,
-        "transformScript": "",
-        "layoutScript": "",
-        "valueLabels": true,
         "xLabel": "threads per block",
         "yLabel": "cycles (every thread)",
+        "xLabelHidden": false,
+        "yLabelHidden": false,
         "xScale": "category",
+        "legendFieldSeparator": " | ",
+        "legendFieldFormat": "{column}={value}",
+        "showLegend": false,
+        "shortLegend": false,
+        "shortLegendLabels": {
+          "color": true,
+          "linestyle": true,
+          "marker": true
+        },
         "yMin": "0",
+        "yMax": "400",
         "yLines": [
           {
             "value": 33,
             "color": "#2ca02c",
-            "width": 1.2,
             "linestyle": "dash",
+            "width": 1.2,
             "label": "SMEM 33",
+            "label_orientation": "horizontal",
             "label_position": "end",
-            "label_orientation": "horizontal"
+            "label_side": "above"
           },
           {
             "value": 200,
             "color": "#1f77b4",
-            "width": 1.2,
             "linestyle": "dash",
+            "width": 1.2,
             "label": "DSMEM 200",
+            "label_orientation": "horizontal",
             "label_position": "end",
-            "label_orientation": "horizontal"
+            "label_side": "above"
           }
         ],
-        "legendPosition": "right",
-        "yMax": 400
+        "errorStyle": "bars",
+        "valueLabels": true
       },
       "grid": {
         "rows": 1,
         "cols": 1,
         "activePanelIndex": 0,
-        "shareX": false,
-        "shareY": false,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT blocks, block_size, cycles\nFROM barriers\nWHERE barrier = 'cluster-relaxed'\nORDER BY blocks, block_size\n",
+            "plotType": "box",
+            "chartTitle": "relaxed cluster barrier",
+            "x": "block_size",
+            "y": [
+              "cycles"
+            ],
+            "xLabel": "threads per block",
+            "yLabel": "cycles (every thread)",
+            "xLabelHidden": false,
+            "yLabelHidden": false,
+            "xScale": "category",
+            "legendFieldSeparator": " | ",
+            "legendFieldFormat": "{column}={value}",
+            "showLegend": false,
+            "shortLegend": false,
+            "shortLegendLabels": {
+              "color": true,
+              "linestyle": true,
+              "marker": true
+            },
+            "yMin": "0",
+            "yMax": "400",
+            "yLines": [
+              {
+                "value": 33,
+                "color": "#2ca02c",
+                "linestyle": "dash",
+                "width": 1.2,
+                "label": "SMEM 33",
+                "label_orientation": "horizontal",
+                "label_position": "end",
+                "label_side": "above"
+              },
+              {
+                "value": 200,
+                "color": "#1f77b4",
+                "linestyle": "dash",
+                "width": 1.2,
+                "label": "DSMEM 200",
+                "label_orientation": "horizontal",
+                "label_position": "end",
+                "label_side": "below"
+              }
+            ],
+            "errorStyle": "bars",
+            "valueLabels": true
+          }
+        ],
+        "shareX": true,
+        "shareY": true,
         "shareXMode": "both",
         "shareYMode": "both",
         "xgap": 0.08,
@@ -311,48 +443,21 @@
         "figureHeight": 5.2,
         "subplotWidth": 4,
         "subplotHeight": 3.3,
-        "facetLabelFormat": "{value} blocks",
-        "panels": [
-          {
-            "database": "data",
-            "sql": "SELECT blocks, block_size,\n       cycles   -- every thread of every launch, one row each:\n                -- the box plot computes the median and the quartiles itself\nFROM barriers\nWHERE barrier = 'cluster-relaxed'\nORDER BY blocks, block_size\n",
-            "plotType": "box",
-            "chartTitle": "relaxed cluster barrier",
-            "x": "block_size",
-            "y": [
-              "cycles"
-            ],
-            "showLegend": false,
-            "transformScript": "",
-            "layoutScript": "",
-            "valueLabels": true,
-            "xLabel": "threads per block",
-            "yLabel": "cycles (every thread)",
-            "xScale": "category",
-            "yMin": "0",
-            "yLines": [
-              {
-                "value": 33,
-                "color": "#2ca02c",
-                "width": 1.2,
-                "linestyle": "dash",
-                "label": "SMEM 33",
-                "label_position": "end",
-                "label_orientation": "horizontal"
-              },
-              {
-                "value": 200,
-                "color": "#1f77b4",
-                "width": 1.2,
-                "linestyle": "dash",
-                "label": "DSMEM 200",
-                "label_position": "end",
-                "label_orientation": "horizontal"
-              }
-            ],
-            "legendPosition": "right",
-            "yMax": 400
-          }
+        "facetLabelFormat": "{value} blocks"
+      },
+      "style": {
+        "dpi": 160,
+        "font_family": "DejaVu Sans",
+        "title_size": 16,
+        "label_size": 15,
+        "tick_size": 12,
+        "legend_size": 12,
+        "line_width": 2.2,
+        "marker_size": 6,
+        "mirror": false,
+        "grid": true,
+        "palette": [
+          "#555555"
         ]
       }
     },
@@ -363,59 +468,132 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT blocks, block_size,\n       cycles   -- every thread of every launch, one row each:\n                -- the box plot computes the median and the quartiles itself\nFROM barriers\nWHERE barrier = 'grid'\nORDER BY blocks, block_size\n",
+        "sql": "SELECT blocks, block_size, cycles\nFROM barriers\nWHERE barrier = 'grid'\nORDER BY blocks, block_size\n",
         "plotType": "box",
         "chartTitle": "grid.sync()",
         "x": "block_size",
         "y": [
           "cycles"
         ],
-        "showLegend": false,
-        "transformScript": "",
-        "layoutScript": "",
-        "valueLabels": true,
         "xLabel": "threads per block",
         "yLabel": "cycles (every thread)",
+        "xLabelHidden": false,
+        "yLabelHidden": false,
         "xScale": "category",
+        "legendFieldSeparator": " | ",
+        "legendFieldFormat": "{column}={value}",
+        "showLegend": false,
+        "shortLegend": false,
+        "shortLegendLabels": {
+          "color": true,
+          "linestyle": true,
+          "marker": true
+        },
         "yMin": "0",
+        "yMax": "1800",
         "yLines": [
           {
             "value": 200,
             "color": "#1f77b4",
-            "width": 1.2,
             "linestyle": "dash",
+            "width": 1.2,
             "label": "DSMEM 200",
+            "label_orientation": "horizontal",
             "label_position": "end",
-            "label_orientation": "horizontal"
+            "label_side": "above"
           },
           {
             "value": 340,
             "color": "#ff7f0e",
-            "width": 1.2,
             "linestyle": "dash",
+            "width": 1.2,
             "label": "L2 340",
+            "label_orientation": "horizontal",
             "label_position": "end",
-            "label_orientation": "horizontal"
+            "label_side": "above"
           },
           {
             "value": 966,
             "color": "#d62728",
-            "width": 1.2,
             "linestyle": "dash",
+            "width": 1.2,
             "label": "GMEM 966",
+            "label_orientation": "horizontal",
             "label_position": "end",
-            "label_orientation": "horizontal"
+            "label_side": "above"
           }
         ],
-        "legendPosition": "right",
-        "yMax": 1800
+        "errorStyle": "bars",
+        "valueLabels": true
       },
       "grid": {
         "rows": 1,
         "cols": 1,
         "activePanelIndex": 0,
-        "shareX": false,
-        "shareY": false,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT blocks, block_size, cycles\nFROM barriers\nWHERE barrier = 'grid'\nORDER BY blocks, block_size\n",
+            "plotType": "box",
+            "chartTitle": "grid.sync()",
+            "x": "block_size",
+            "y": [
+              "cycles"
+            ],
+            "xLabel": "threads per block",
+            "yLabel": "cycles (every thread)",
+            "xLabelHidden": false,
+            "yLabelHidden": false,
+            "xScale": "category",
+            "legendFieldSeparator": " | ",
+            "legendFieldFormat": "{column}={value}",
+            "showLegend": false,
+            "shortLegend": false,
+            "shortLegendLabels": {
+              "color": true,
+              "linestyle": true,
+              "marker": true
+            },
+            "yMin": "0",
+            "yMax": "1800",
+            "yLines": [
+              {
+                "value": 200,
+                "color": "#1f77b4",
+                "linestyle": "dash",
+                "width": 1.2,
+                "label": "DSMEM 200",
+                "label_orientation": "horizontal",
+                "label_position": "end",
+                "label_side": "below"
+              },
+              {
+                "value": 340,
+                "color": "#ff7f0e",
+                "linestyle": "dash",
+                "width": 1.2,
+                "label": "L2 340",
+                "label_orientation": "horizontal",
+                "label_position": "end",
+                "label_side": "above"
+              },
+              {
+                "value": 966,
+                "color": "#d62728",
+                "linestyle": "dash",
+                "width": 1.2,
+                "label": "GMEM 966",
+                "label_orientation": "horizontal",
+                "label_position": "end",
+                "label_side": "above"
+              }
+            ],
+            "errorStyle": "bars",
+            "valueLabels": true
+          }
+        ],
+        "shareX": true,
+        "shareY": true,
         "shareXMode": "both",
         "shareYMode": "both",
         "xgap": 0.08,
@@ -438,57 +616,21 @@
         "figureHeight": 5.2,
         "subplotWidth": 4,
         "subplotHeight": 3.3,
-        "facetLabelFormat": "{value} blocks",
-        "panels": [
-          {
-            "database": "data",
-            "sql": "SELECT blocks, block_size,\n       cycles   -- every thread of every launch, one row each:\n                -- the box plot computes the median and the quartiles itself\nFROM barriers\nWHERE barrier = 'grid'\nORDER BY blocks, block_size\n",
-            "plotType": "box",
-            "chartTitle": "grid.sync()",
-            "x": "block_size",
-            "y": [
-              "cycles"
-            ],
-            "showLegend": false,
-            "transformScript": "",
-            "layoutScript": "",
-            "valueLabels": true,
-            "xLabel": "threads per block",
-            "yLabel": "cycles (every thread)",
-            "xScale": "category",
-            "yMin": "0",
-            "yLines": [
-              {
-                "value": 200,
-                "color": "#1f77b4",
-                "width": 1.2,
-                "linestyle": "dash",
-                "label": "DSMEM 200",
-                "label_position": "end",
-                "label_orientation": "horizontal"
-              },
-              {
-                "value": 340,
-                "color": "#ff7f0e",
-                "width": 1.2,
-                "linestyle": "dash",
-                "label": "L2 340",
-                "label_position": "end",
-                "label_orientation": "horizontal"
-              },
-              {
-                "value": 966,
-                "color": "#d62728",
-                "width": 1.2,
-                "linestyle": "dash",
-                "label": "GMEM 966",
-                "label_position": "end",
-                "label_orientation": "horizontal"
-              }
-            ],
-            "legendPosition": "right",
-            "yMax": 1800
-          }
+        "facetLabelFormat": "{value} blocks"
+      },
+      "style": {
+        "dpi": 160,
+        "font_family": "DejaVu Sans",
+        "title_size": 16,
+        "label_size": 15,
+        "tick_size": 12,
+        "legend_size": 12,
+        "line_width": 2.2,
+        "marker_size": 6,
+        "mirror": false,
+        "grid": true,
+        "palette": [
+          "#555555"
         ]
       }
     }

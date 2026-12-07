@@ -9,7 +9,7 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT blocks, block_size,\n       cycles   -- every thread of every launch (its mean over 101 barriers), one row each:\n                -- the box plot computes the median and the quartiles itself\nFROM barriers_warmed\nWHERE barrier = 'syncthreads'\nORDER BY blocks, block_size\n",
+        "sql": "SELECT blocks, block_size, cycles\nFROM barriers_warmed\nWHERE barrier = 'syncthreads'\nORDER BY blocks, block_size\n",
         "plotType": "box",
         "chartTitle": "__syncthreads(), warmed",
         "x": "block_size",
@@ -70,7 +70,7 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT blocks, block_size,\n       cycles   -- every thread of every launch (its mean over 101 barriers), one row each:\n                -- the box plot computes the median and the quartiles itself\nFROM barriers_warmed\nWHERE barrier = 'syncthreads'\nORDER BY blocks, block_size\n",
+            "sql": "SELECT blocks, block_size, cycles\nFROM barriers_warmed\nWHERE barrier = 'syncthreads'\nORDER BY blocks, block_size\n",
             "plotType": "box",
             "chartTitle": "__syncthreads(), warmed",
             "x": "block_size",
@@ -109,7 +109,7 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT blocks, block_size,\n       cycles   -- every thread of every launch (its mean over 101 barriers), one row each:\n                -- the box plot computes the median and the quartiles itself\nFROM barriers_warmed\nWHERE barrier = 'cluster'\nORDER BY blocks, block_size\n",
+        "sql": "SELECT blocks, block_size, cycles\nFROM barriers_warmed\nWHERE barrier = 'cluster'\nORDER BY blocks, block_size\n",
         "plotType": "box",
         "chartTitle": "cluster.sync(), warmed",
         "x": "block_size",
@@ -188,7 +188,7 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT blocks, block_size,\n       cycles   -- every thread of every launch (its mean over 101 barriers), one row each:\n                -- the box plot computes the median and the quartiles itself\nFROM barriers_warmed\nWHERE barrier = 'cluster'\nORDER BY blocks, block_size\n",
+            "sql": "SELECT blocks, block_size, cycles\nFROM barriers_warmed\nWHERE barrier = 'cluster'\nORDER BY blocks, block_size\n",
             "plotType": "box",
             "chartTitle": "cluster.sync(), warmed",
             "x": "block_size",
@@ -245,7 +245,7 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT blocks, block_size,\n       cycles   -- every thread of every launch (its mean over 101 barriers), one row each:\n                -- the box plot computes the median and the quartiles itself\nFROM barriers_warmed\nWHERE barrier = 'cluster-relaxed'\nORDER BY blocks, block_size\n",
+        "sql": "SELECT blocks, block_size, cycles\nFROM barriers_warmed\nWHERE barrier = 'cluster-relaxed'\nORDER BY blocks, block_size\n",
         "plotType": "box",
         "chartTitle": "relaxed cluster barrier, warmed",
         "x": "block_size",
@@ -315,7 +315,7 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT blocks, block_size,\n       cycles   -- every thread of every launch (its mean over 101 barriers), one row each:\n                -- the box plot computes the median and the quartiles itself\nFROM barriers_warmed\nWHERE barrier = 'cluster-relaxed'\nORDER BY blocks, block_size\n",
+            "sql": "SELECT blocks, block_size, cycles\nFROM barriers_warmed\nWHERE barrier = 'cluster-relaxed'\nORDER BY blocks, block_size\n",
             "plotType": "box",
             "chartTitle": "relaxed cluster barrier, warmed",
             "x": "block_size",
@@ -363,7 +363,7 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT blocks, block_size,\n       cycles   -- every thread of every launch (its mean over 101 barriers), one row each:\n                -- the box plot computes the median and the quartiles itself\nFROM barriers_warmed\nWHERE barrier = 'grid'\nORDER BY blocks, block_size\n",
+        "sql": "SELECT blocks, block_size, cycles\nFROM barriers_warmed\nWHERE barrier = 'grid'\nORDER BY blocks, block_size\n",
         "plotType": "box",
         "chartTitle": "grid.sync(), warmed",
         "x": "block_size",
@@ -442,7 +442,7 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT blocks, block_size,\n       cycles   -- every thread of every launch (its mean over 101 barriers), one row each:\n                -- the box plot computes the median and the quartiles itself\nFROM barriers_warmed\nWHERE barrier = 'grid'\nORDER BY blocks, block_size\n",
+            "sql": "SELECT blocks, block_size, cycles\nFROM barriers_warmed\nWHERE barrier = 'grid'\nORDER BY blocks, block_size\n",
             "plotType": "box",
             "chartTitle": "grid.sync(), warmed",
             "x": "block_size",
