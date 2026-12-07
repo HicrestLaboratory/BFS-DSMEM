@@ -280,16 +280,18 @@
   in the \emph{same} GPC.
 
   \vspace{0.6em}
-  \textbf{Method.} Launch of 4 clusters $\times$ 12 blocks.
+  \textbf{Method.} Many cluster launches, merged with a union-find (\texttt{common/topology.cuh}).
   \begin{itemize}\itemsep3pt
     \item every block reads the \texttt{\%smid} register and reports the \textbf{SM it
           ran on} and the \textbf{cluster it belongs to}
-    \item \textbf{52\,KB of shared memory per block} forces one block per SM, so a
-          12-block cluster covers 12 \emph{distinct} SMs
-    \item cluster size 12 $=$ one GPC's SM count, so \textbf{4 clusters cover all 48 SMs}
-          exactly once and each cluster is a GPC
-    \item \textbf{tried many trials}, but the result is always the same and all 48 SMs
-          are observed every time, so one launch is enough
+    \item \textbf{51\,KiB of shared memory per block} (half an SM $+$ 1\,KiB) forces one
+          block per SM, so a cluster of $n$ blocks covers $n$ \emph{distinct} SMs
+    \item cluster sizes from the largest the GPU accepts (\textbf{12}) down to 2, each launched
+          with 1, 2, \dots\ clusters at once, so the scheduler places them differently
+    \item every ``these SMs were in one cluster'' fact goes into a \textbf{union-find}: the
+          final groups are the GPCs
+    \item on GB10 one launch of 4 clusters of 12 already gives the 4 GPCs; every other
+          launch only confirms it
   \end{itemize}
 
 \end{frame}
