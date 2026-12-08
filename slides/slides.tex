@@ -1364,22 +1364,6 @@ __global__ void barrier() {
   \end{itemize}
 \end{frame}
 
-\begin{frame}{Pieces: \texttt{cluster.sync()}}
-  \centering
-  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-fence_cluster-sync-mean-of-1000-iterations-after-warmup.png}
-
-  \vspace{0.2em}
-  {\footnotesize 381 $\to$ 623 cycles (32 $\to$ 1024 threads), the same with 2 and 12 blocks.}
-\end{frame}
-
-\begin{frame}{Pieces: relaxed arrive $+$ wait}
-  \centering
-  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-fence_cluster-sync-relaxed-mean-of-1000-iterations-after-warmup.png}
-
-  \vspace{0.2em}
-  {\footnotesize 98 $\to$ 167 cycles: the barrier without its fence, the same with 2 and 12 blocks.}
-\end{frame}
-
 \begin{frame}{Pieces: \texttt{fence.acq\_rel.cluster}}
   \centering
   \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-fence_fence-acq-rel-cluster-mean-of-1000-iterations-after-warmup.png}
