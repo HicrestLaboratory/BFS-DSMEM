@@ -276,8 +276,9 @@
             "width": 1.2,
             "linestyle": "dash",
             "label": "DSMEM 210",
-            "label_position": "start",
-            "label_orientation": "horizontal"
+            "label_position": "end",
+            "label_orientation": "horizontal",
+            "label_side": "above"
           }
         ],
         "legendPosition": "right",
@@ -346,8 +347,9 @@
                 "width": 1.2,
                 "linestyle": "dash",
                 "label": "DSMEM 210",
-                "label_position": "start",
-                "label_orientation": "horizontal"
+                "label_position": "end",
+                "label_orientation": "horizontal",
+                "label_side": "above"
               }
             ],
             "legendPosition": "right",
@@ -386,7 +388,8 @@
             "linestyle": "dash",
             "label": "DSMEM 210",
             "label_position": "start",
-            "label_orientation": "horizontal"
+            "label_orientation": "horizontal",
+            "label_side": "below"
           },
           {
             "value": 283,
@@ -465,7 +468,8 @@
                 "linestyle": "dash",
                 "label": "DSMEM 210",
                 "label_position": "start",
-                "label_orientation": "horizontal"
+                "label_orientation": "horizontal",
+                "label_side": "below"
               },
               {
                 "value": 283,

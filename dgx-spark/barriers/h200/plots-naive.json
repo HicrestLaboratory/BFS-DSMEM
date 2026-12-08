@@ -276,8 +276,9 @@
             "width": 1.2,
             "linestyle": "dash",
             "label": "DSMEM 210",
-            "label_position": "start",
-            "label_orientation": "horizontal"
+            "label_position": "end",
+            "label_orientation": "horizontal",
+            "label_side": "below"
           }
         ],
         "legendPosition": "right",
@@ -346,8 +347,9 @@
                 "width": 1.2,
                 "linestyle": "dash",
                 "label": "DSMEM 210",
-                "label_position": "start",
-                "label_orientation": "horizontal"
+                "label_position": "end",
+                "label_orientation": "horizontal",
+                "label_side": "below"
               }
             ],
             "legendPosition": "right",

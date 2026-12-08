@@ -350,7 +350,7 @@
             "label": "DSMEM 200",
             "label_orientation": "horizontal",
             "label_position": "end",
-            "label_side": "above"
+            "label_side": "below"
           }
         ],
         "valueLabels": true
@@ -404,7 +404,7 @@
                 "label": "DSMEM 200",
                 "label_orientation": "horizontal",
                 "label_position": "end",
-                "label_side": "above"
+                "label_side": "below"
               }
             ],
             "valueLabels": true

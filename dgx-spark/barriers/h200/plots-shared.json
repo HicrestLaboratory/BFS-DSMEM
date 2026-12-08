@@ -373,7 +373,7 @@
             "label": "DSMEM 210",
             "label_orientation": "horizontal",
             "label_position": "start",
-            "label_side": "above"
+            "label_side": "below"
           }
         ],
         "valueLabels": true
@@ -427,7 +427,7 @@
                 "label": "DSMEM 210",
                 "label_orientation": "horizontal",
                 "label_position": "start",
-                "label_side": "above"
+                "label_side": "below"
               }
             ],
             "valueLabels": true
