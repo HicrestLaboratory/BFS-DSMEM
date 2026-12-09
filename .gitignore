@@ -23,6 +23,6 @@ slides/**
 !slides/**/*.pdf
 !slides/**/*.png
 slides/_minted*/
-slides/slides-h200*
+slides/**/._*
 cuda_micro_bench/
 build/
