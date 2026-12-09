@@ -887,14 +887,66 @@ barrier.cluster.wait;    // acquire
     \texttt{fence.sc.gpu}          & \texttt{MEMBAR.\textbf{SC}.GPU}  & \texttt{ERRBAR} & \texttt{CGAERRBAR} & \texttt{CCTL.IVALL} \\
     \texttt{fence.acq\_rel.sys}     & \texttt{MEMBAR.ALL.\textbf{SYS}} & \texttt{ERRBAR} & \texttt{CGAERRBAR} & \texttt{CCTL.IVALL} \\
     \midrule
-    \texttt{barrier.cluster.arrive} & \texttt{MEMBAR.ALL.GPU} & \texttt{ERRBAR} & \texttt{CGAERRBAR} & \\
-    \texttt{barrier.cluster.wait}   & & & & \texttt{CCTL.IVALL} \\
+    \texttt{barrier.cluster.arrive} & \multicolumn{3}{l}{\texttt{fence.release.gpu} + \texttt{UCGABAR\_ARV}} & \\
+    \texttt{barrier.cluster.wait}   & & & & \texttt{UCGABAR\_WAIT} + \texttt{CCTL.IVALL} \\
     \bottomrule
   \end{tabular}
   \begin{tikzpicture}[remember picture, overlay]
     \draw[asmop, thick, decorate, decoration={brace, amplitude=4pt}] (nocl-top) -- (nocl-bot)
       node[midway, right=6pt, align=left, font=\scriptsize\bfseries] {No cluster scope\\in hardware!};
   \end{tikzpicture}
+\end{frame}
+
+% ============================================================ memory model
+\begin{frame}{Memory model: weak, not serialized}
+  \vspace{0.8em}
+  \scriptsize
+  \begin{itemize}\itemsep3pt
+    \item A \textbf{memory model} answers one question: when threads read and write the same memory concurrently,
+          which values can a read return? Equivalently: in which order do the writes of one thread become visible to the others?
+    \item The intuitive answer is \textbf{sequential consistency} (SC): the operations of all threads behave as if executed
+          one at a time, in a single order that respects the program order of each thread.
+          Everybody sees the same history: memory is \emph{serialized}.
+    \item The GPU does \textbf{not} guarantee SC. The PTX memory model (\emph{PTX ISA}, ch.~8; formalized by Lustig et al., ASPLOS'19)
+          is \textbf{weak}: writes become visible ``in a partial and non-identical order''. A thread may see another thread's writes
+          in a different order than they were issued, and two threads may disagree on that order.
+          This is what lets per-SM L1 caches, write buffers and the interconnect work without waiting for each other.
+    \item It is also \textbf{scoped}: every synchronizing operation says \emph{for whom} it must hold (block, cluster, GPU, system).
+          A wider scope costs more, because the writes must travel further in the memory hierarchy.
+    \item Consequence: nothing is ordered for free. The program states \emph{where} order matters
+          (release/acquire, barriers, fences) and \emph{for whom} (the scope); everything else may be reordered.
+    \item The model is defined by PTX, not by the chip: GB10 (\texttt{sm\_121}) and H200 (\texttt{sm\_90}) follow the same rules;
+          only the cost of the instructions differs.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Memory model: what is ordered, and how}
+  \vspace{0.8em}
+  \footnotesize
+  \centering
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabular}{>{\raggedright\arraybackslash}p{0.36\linewidth}>{\raggedright\arraybackslash}p{0.56\linewidth}}
+    \toprule
+    guarantee & how \\
+    \midrule
+    one order of the writes to \textbf{one location} & always (coherence, \emph{SC per location}) \\
+    my writes before $\Rightarrow$ visible to your reads after & \textbf{release} $\to$ \textbf{acquire}: \texttt{st.release}/\texttt{ld.acquire},
+      \texttt{fence.acq\_rel}, \texttt{\_\_syncthreads()}, \texttt{cluster.sync()} \\
+    one global order of everything (SC) & only \texttt{fence.sc} / \texttt{seq\_cst} atomics that see each other \\
+    plain/relaxed accesses to \textbf{different} locations & \textbf{no order} \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.3em}
+  \raggedright
+  \begin{itemize}\itemsep2pt
+    \item Every strong operation has a \textbf{scope}:
+          \texttt{.cta} $\subset$ \texttt{.cluster} $\subset$ \texttt{.gpu} $\subset$ \texttt{.sys}.
+          A scope too narrow for the other thread (e.g.\ \texttt{.cta} towards another block) is a data race.
+    \item Typical case, producer and consumer: the producer writes the data, then sets a flag with a \textbf{release};
+          the consumer waits for the flag with an \textbf{acquire}, and only then reads the data.
+          Without them, the consumer may see the flag set and still read the old data.
+  \end{itemize}
 \end{frame}
 
 \begin{frame}[fragile]{Reading the \texttt{cluster.sync()} SASS}
@@ -1404,28 +1456,48 @@ __global__ void barrier() {
   {\footnotesize Block scope (\texttt{MEMBAR.ALL.CTA}): 7 $\to$ 38 cycles.}
 \end{frame}
 
-\begin{frame}{Pieces: release restricted to shared memory}
+\begin{frame}{Pieces: \texttt{fence.release.sync\_restrict::shared::cta.cluster}}
   \centering
-  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-fence_fence-release-sync-restrict-shared-cta-cluster-mean-of-1000-iterations-after-warmup.png}
+  \includegraphics[width=0.94\linewidth,height=0.6\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-fence_fence-release-sync-restrict-shared-cta-cluster-mean-of-1000-iterations-after-warmup.png}
 
   \vspace{0.2em}
   {\footnotesize 7 $\to$ 160 cycles: cheap only for small blocks.}
+
+  \raggedright\scriptsize
+  A cluster-scope release that orders \textbf{only the block's own shared memory} (\texttt{.shared::cta}), not global memory:
+  SASS \texttt{MEMBAR.ALL.CTA} + \texttt{FENCE.VIEW.ASYNC.S}, no \texttt{MEMBAR.ALL.GPU} / \texttt{CCTL.IVALL}
+  (vs 281--312 for \texttt{fence.release.cluster}).
+  Use: the producer writes its own smem, this fence, then \texttt{mbarrier.arrive.relaxed} on the consumer's mbarrier;
+  the consumer then reads the data via DSMEM (\emph{pull}).
 \end{frame}
 
-\begin{frame}{Pieces: acquire restricted to shared memory}
+\begin{frame}{Pieces: \texttt{fence.acquire.sync\_restrict::shared::cluster.cluster}}
   \centering
-  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-fence_fence-acquire-sync-restrict-shared-cluster-cluster-mean-of-1000-iterations-after-warmup.png}
+  \includegraphics[width=0.94\linewidth,height=0.6\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-fence_fence-acquire-sync-restrict-shared-cluster-cluster-mean-of-1000-iterations-after-warmup.png}
 
   \vspace{0.2em}
   {\footnotesize Free: 1 cycle at every block size.}
+
+  \raggedright\scriptsize
+  The matching acquire, for the smem of the \textbf{whole cluster} (\texttt{.shared::cluster}): no SASS instruction,
+  it only stops the compiler from moving loads above it.
+  Use: \texttt{mbarrier.try\_wait.relaxed} on my mbarrier, this fence, then DSMEM loads: 2--40$\times$ cheaper hand-off
+  than \texttt{acq\_rel.cluster} (most for small blocks). Limits: global memory is not ordered; writes \emph{pushed} into a remote smem
+  are not covered (our reading of the PTX ISA).
 \end{frame}
 
 \begin{frame}{Pieces: \texttt{fence.proxy.async.shared::cluster}}
   \centering
-  \includegraphics[width=0.94\linewidth,height=0.72\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-fence_fence-proxy-async-shared-cluster-mean-of-1000-iterations-after-warmup.png}
+  \includegraphics[width=0.94\linewidth,height=0.6\textheight,keepaspectratio]{dgx-spark/images/barriers/plots-fence_fence-proxy-async-shared-cluster-mean-of-1000-iterations-after-warmup.png}
 
   \vspace{0.2em}
   {\footnotesize 161 $\to$ 189 on position 0; it also depends on the position (141--160 with 12 blocks at 32 threads).}
+
+  \raggedright\scriptsize
+  A \emph{proxy} fence: it orders ordinary loads/stores/atomics (\emph{generic proxy}) against the copy engines
+  (\emph{async proxy}: TMA, \texttt{cp.async.bulk}), which reach shared memory through a separate path,
+  e.g.\ smem written with \texttt{st} before a TMA store reads it.
+  Not a cheaper cluster fence: SASS \texttt{MEMBAR.ALL.GPU} + \texttt{FENCE.VIEW.ASYNC.S}, hence a cost close to a full release.
 \end{frame}
 
 % ============================================================ barriers: paper
