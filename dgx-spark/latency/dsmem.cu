@@ -132,8 +132,8 @@ int main(int argc, char** argv) {
     std::vector<int> smid_of(cs, -1);
     int smid_changes = 0;
 
-    for (int reader = 0; reader < cs; reader++) {
-        for (int target = 0; target < cs; target++) {
+    for (int reader = cs - 1; reader >= 0; reader--) {
+        for (int target = cs - 1; target >= 0; target--) {
             std::vector<double> v;
             int sr = -1, st = -1;
             for (int rep = 0; rep < a.reps;) {
