@@ -14,11 +14,11 @@
 //
 // THE BARRIERS (--barrier)
 //   syncthreads  __syncthreads(): the threads of one block.
-//   cluster      cluster.sync(): the blocks of ONE cluster of --blocks blocks.
+//   cluster      cluster.sync(): the blocks of ONE cluster of --cluster-size blocks.
 //   cluster-relaxed  the same barrier with a relaxed arrive: no write is made
 //                visible, so the difference to `cluster` is the price of the
 //                release.
-//   grid         grid.sync() of cooperative groups: the --blocks blocks of a
+//   grid         grid.sync() of cooperative groups: the --cluster-size blocks of a
 //                cooperative launch.
 //
 // THE MEASUREMENT
@@ -37,7 +37,7 @@
 //   shared-memory load after the barrier to fix this.
 //
 // Build: make barriers-once
-// Run:   build/barriers-once --barrier grid --blocks 12 --block-size 128 --reps 11
+// Run:   build/barriers-once --barrier grid --cluster-size 12 --block-size 128 --reps 11
 
 #include <cooperative_groups.h>
 
@@ -89,7 +89,7 @@ __global__ void grid_sync_kernel() {
 
 int main(int argc, char** argv) {
     Args a;
-    a.blocks = -1;
+    a.cluster_size = -1;
     a.reps = 11;
     a.warmup = 10;
     parse_args(argc, argv, &a, "barriers-once", BARRIER_USAGE);
@@ -103,43 +103,43 @@ int main(int argc, char** argv) {
         fprintf(stderr, "barriers-once: --barrier must be syncthreads, cluster, cluster-relaxed or grid\n");
         return 1;
     }
-    if (a.block_size < 1 || a.block_size > MAX_THREADS || a.blocks < 1 || a.blocks > MAX_BLOCKS) {
-        fprintf(stderr, "barriers-once: --block-size must be 1..%d and --blocks 1..%d\n", MAX_THREADS,
+    if (a.block_size < 1 || a.block_size > MAX_THREADS || a.cluster_size < 1 || a.cluster_size > MAX_BLOCKS) {
+        fprintf(stderr, "barriers-once: --block-size must be 1..%d and --cluster-size 1..%d\n", MAX_THREADS,
                 MAX_BLOCKS);
         return 1;
     }
 
-    // grid.sync() needs a cooperative launch of --blocks blocks; the other
-    // barriers run in ONE cluster of --blocks blocks (as in the paper).
+    // grid.sync() needs a cooperative launch of --cluster-size blocks; the other
+    // barriers run in ONE cluster of --cluster-size blocks (as in the paper).
     const bool grid = (kernel == (const void*)grid_sync_kernel);
     cudaLaunchAttribute attr;
-    cudaLaunchConfig_t cfg = cluster_config(a.blocks, a.block_size, a.blocks, &attr);
+    cudaLaunchConfig_t cfg = cluster_config(a.cluster_size, a.block_size, a.cluster_size, &attr);
     if (!grid) allow_big_clusters(kernel);
 
     char extra[200];
-    snprintf(extra, sizeof extra, "# barrier: %s\n# blocks: %d\n", barrier, a.blocks);
+    snprintf(extra, sizeof extra, "# barrier: %s\n# blocks: %d\n", barrier, a.cluster_size);
     print_header(argc, argv, a, 0, extra,
                  "benchmark,barrier,block_size,blocks,seed,rep,block,thread,cycles\n");
 
     for (int w = 0; w < a.warmup; w++) {
-        if (grid) CUDA_CHECK(cudaLaunchCooperativeKernel(kernel, a.blocks, a.block_size, nullptr));
+        if (grid) CUDA_CHECK(cudaLaunchCooperativeKernel(kernel, a.cluster_size, a.block_size, nullptr));
         else      CUDA_CHECK(cudaLaunchKernelExC(&cfg, kernel, nullptr));
         CUDA_CHECK(cudaDeviceSynchronize());
     }
     std::vector<double> all;   // every measurement, for the summary
     for (int rep = 0; rep < a.reps; rep++) {
-        if (grid) CUDA_CHECK(cudaLaunchCooperativeKernel(kernel, a.blocks, a.block_size, nullptr));
+        if (grid) CUDA_CHECK(cudaLaunchCooperativeKernel(kernel, a.cluster_size, a.block_size, nullptr));
         else      CUDA_CHECK(cudaLaunchKernelExC(&cfg, kernel, nullptr));
         CUDA_CHECK(cudaDeviceSynchronize());
-        for (int block = 0; block < a.blocks; block++)
+        for (int block = 0; block < a.cluster_size; block++)
             for (int thread = 0; thread < a.block_size; thread++) {
-                printf("barriers-once,%s,%d,%d,%d,%d,%d,%d,%lld\n", barrier, a.block_size, a.blocks,
+                printf("barriers-once,%s,%d,%d,%d,%d,%d,%d,%lld\n", barrier, a.block_size, a.cluster_size,
                        a.seed, rep, block, thread, arrive_time[block][thread]);
                 all.push_back((double)arrive_time[block][thread]);
             }
     }
 
-    fprintf(stderr, "barriers-once %s: %d blocks x %d threads\n", barrier, a.blocks, a.block_size);
+    fprintf(stderr, "barriers-once %s: %d blocks x %d threads\n", barrier, a.cluster_size, a.block_size);
     print_stats_line("cycles", all);
     return 0;
 }

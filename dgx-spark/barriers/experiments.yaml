@@ -37,7 +37,7 @@ jobs:
     tag: "{program}_{barrier}_blocks_1_block_size_{block_size}"
     variables:
       barrier: [syncthreads]
-    command: "build/{program} --barrier {barrier} --blocks 1 --block-size {block_size} --reps {reps}"
+    command: "build/{program} --barrier {barrier} --cluster-size 1 --block-size {block_size} --reps {reps}"
 
   # Cluster barriers (one cluster of {blocks} blocks) and grid barrier
   # (a cooperative launch of {blocks} blocks). max = the largest cluster
@@ -47,7 +47,7 @@ jobs:
     variables:
       barrier: [cluster, cluster-relaxed, grid]
       blocks: [2, max]
-    command: "build/{program} --barrier {barrier} --blocks {blocks} --block-size {block_size} --reps {reps}"
+    command: "build/{program} --barrier {barrier} --cluster-size {blocks} --block-size {block_size} --reps {reps}"
 
   # Every piece of cluster.sync() and every fence (gb10/plots-fence.json).
   - config: local

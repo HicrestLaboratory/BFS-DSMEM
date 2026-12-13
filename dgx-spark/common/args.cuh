@@ -19,7 +19,7 @@ struct Args {
     int seed = 42;          // RNG seed
     int warmup = 1;         // untimed passes (or launches) before the timed ones
     int block_size = 128;   // threads per block
-    int cluster_size = 2;   // blocks per cluster
+    int cluster_size = 2;   // blocks per cluster; barriers*.cu: also the blocks of grid.sync()
     // The latency programs (latency/, topology/l2_topology.cu):
     size_t buffer_kib = 0;  // chase buffer in KiB; 0 = the program's default
     int stride_bytes = 0;   // 0 = random cycle; > 0 = fixed stride in bytes.
@@ -45,7 +45,6 @@ struct Args {
     const char* memory = nullptr;  // where the atomics go
     // barriers/barriers*.cu:
     const char* barrier = nullptr; // syncthreads | cluster | cluster-relaxed | grid
-    int blocks = 0;                // blocks, 1..16, or max
     // atomics/stencil.cu:
     int tile = 64;                 // cells per side of a block's tile: 8 | 16 | 32 | 64
     int sync_every_pass = 0;       // 1 = cluster.sync() after every pass
@@ -108,7 +107,6 @@ inline void parse_args(int argc, char** argv, Args* a, const char* prog,
         else if (strcmp(f, "--op") == 0)            a->op = v;
         else if (strcmp(f, "--memory") == 0)        a->memory = v;
         else if (strcmp(f, "--barrier") == 0)       a->barrier = v;
-        else if (strcmp(f, "--blocks") == 0)        a->blocks = parse_cluster_count(v);
         else if (strcmp(f, "--tile") == 0)          a->tile = atoi(v);
         else if (strcmp(f, "--sync-every-pass") == 0) a->sync_every_pass = atoi(v);
         else if (strcmp(f, "--method") == 0) {

@@ -43,7 +43,7 @@ __global__ void max_cluster_probe() {}
 
 // The largest cluster the GPU schedules, for blocks of one warp and no
 // dynamic shared memory: 12 on GB10, 16 on H100 / H200. `--cluster-size max`
-// and `--blocks max` (parse_args()).
+// (parse_args()).
 inline int max_cluster_size() {
     allow_big_clusters((const void*)max_cluster_probe);
     cudaLaunchConfig_t cfg = {};
