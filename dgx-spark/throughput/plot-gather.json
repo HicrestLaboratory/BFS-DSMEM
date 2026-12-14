@@ -1,0 +1,366 @@
+{
+  "version": 3,
+  "activeTabIndex": 0,
+  "style": {
+    "dpi": 160,
+    "font_family": "DejaVu Sans",
+    "title_size": 16,
+    "label_size": 15,
+    "tick_size": 12,
+    "legend_size": 12,
+    "line_width": 2.2,
+    "marker_size": 6,
+    "mirror": false,
+    "grid": true,
+    "palette": [
+      "#17becf",
+      "#9467bd",
+      "#d62728",
+      "#0b6e78",
+      "#4b2c75",
+      "#7a1313",
+      "#7f7f7f"
+    ]
+  },
+  "script_paths": [
+    "tools"
+  ],
+  "tabs": [
+    {
+      "version": 3,
+      "label": "gather: by cluster size",
+      "mode": "grid",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT CASE method WHEN 'dsmem-push' THEN 'dsmem push'\n            WHEN 'dsmem-pull' THEN 'dsmem pull'\n            ELSE 'global memory' END AS way,\n       bytes, cycles\nFROM gather\nWHERE cluster_size = 2 AND root = 0\n",
+        "plotType": "line",
+        "chartTitle": "2 blocks: 1 sender -> root 0 (SM 0)",
+        "x": "bytes",
+        "y": [
+          "cycles"
+        ],
+        "showLegend": true,
+        "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['way', 'bytes'], 'cycles', center='median', err='minmax')\n",
+        "layoutScript": "",
+        "errorStyle": "bars",
+        "legendFieldFormat": "{value}",
+        "group": [
+          "way"
+        ],
+        "xLabel": "bytes per sender",
+        "yLabel": "cycles",
+        "xScale": "log2",
+        "yScale": "log2",
+        "tickFormatter": "from plot_helpers import bytes_on_x as format_tick",
+        "errorYLow": "cycles_err_low",
+        "errorYHigh": "cycles_err_high",
+        "legendPosition": "inside-top-left"
+      },
+      "grid": {
+        "rows": 2,
+        "cols": 2,
+        "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "none",
+        "shareYMode": "none",
+        "xgap": 0.15,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "inside-top-left",
+        "legendTitle": "",
+        "showLegend": true,
+        "shareLegend": false,
+        "facetGroupCols": [],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "groupBy": [],
+        "figureWidth": 13,
+        "figureHeight": 9,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "{value}",
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT CASE method WHEN 'dsmem-push' THEN 'dsmem push'\n            WHEN 'dsmem-pull' THEN 'dsmem pull'\n            ELSE 'global memory' END AS way,\n       bytes, cycles\nFROM gather\nWHERE cluster_size = 2 AND root = 0\n",
+            "plotType": "line",
+            "chartTitle": "2 blocks: 1 sender -> root 0 (SM 0)",
+            "x": "bytes",
+            "y": [
+              "cycles"
+            ],
+            "showLegend": true,
+            "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['way', 'bytes'], 'cycles', center='median', err='minmax')\n",
+            "layoutScript": "",
+            "errorStyle": "bars",
+            "legendFieldFormat": "{value}",
+            "group": [
+              "way"
+            ],
+            "xLabel": "bytes per sender",
+            "yLabel": "cycles",
+            "xScale": "log2",
+            "yScale": "log2",
+            "tickFormatter": "from plot_helpers import bytes_on_x as format_tick",
+            "errorYLow": "cycles_err_low",
+            "errorYHigh": "cycles_err_high",
+            "legendPosition": "inside-top-left"
+          },
+          {
+            "database": "data",
+            "sql": "SELECT CASE method WHEN 'dsmem-push' THEN 'dsmem push'\n            WHEN 'dsmem-pull' THEN 'dsmem pull'\n            ELSE 'global memory' END AS way,\n       bytes, cycles\nFROM gather\nWHERE cluster_size = 4 AND root = 0\n",
+            "plotType": "line",
+            "chartTitle": "4 blocks: 3 senders -> root 0 (SM 0)",
+            "x": "bytes",
+            "y": [
+              "cycles"
+            ],
+            "showLegend": true,
+            "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['way', 'bytes'], 'cycles', center='median', err='minmax')\n",
+            "layoutScript": "",
+            "errorStyle": "bars",
+            "legendFieldFormat": "{value}",
+            "group": [
+              "way"
+            ],
+            "xLabel": "bytes per sender",
+            "yLabel": "cycles",
+            "xScale": "log2",
+            "yScale": "log2",
+            "tickFormatter": "from plot_helpers import bytes_on_x as format_tick",
+            "errorYLow": "cycles_err_low",
+            "errorYHigh": "cycles_err_high",
+            "legendPosition": "inside-top-left"
+          },
+          {
+            "database": "data",
+            "sql": "SELECT CASE method WHEN 'dsmem-push' THEN 'dsmem push'\n            WHEN 'dsmem-pull' THEN 'dsmem pull'\n            ELSE 'global memory' END AS way,\n       bytes, cycles\nFROM gather\nWHERE cluster_size = 8 AND root = 0\n",
+            "plotType": "line",
+            "chartTitle": "8 blocks: 7 senders -> root 0 (SM 0)",
+            "x": "bytes",
+            "y": [
+              "cycles"
+            ],
+            "showLegend": true,
+            "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['way', 'bytes'], 'cycles', center='median', err='minmax')\n",
+            "layoutScript": "",
+            "errorStyle": "bars",
+            "legendFieldFormat": "{value}",
+            "group": [
+              "way"
+            ],
+            "xLabel": "bytes per sender",
+            "yLabel": "cycles",
+            "xScale": "log2",
+            "yScale": "log2",
+            "tickFormatter": "from plot_helpers import bytes_on_x as format_tick",
+            "errorYLow": "cycles_err_low",
+            "errorYHigh": "cycles_err_high",
+            "legendPosition": "inside-top-left"
+          },
+          {
+            "database": "data",
+            "sql": "SELECT CASE method WHEN 'dsmem-push' THEN 'dsmem push'\n            WHEN 'dsmem-pull' THEN 'dsmem pull'\n            ELSE 'global memory' END AS way,\n       bytes, cycles\nFROM gather\nWHERE cluster_size = 12 AND root = 0\n",
+            "plotType": "line",
+            "chartTitle": "12 blocks: 11 senders -> root 0 (SM 0)",
+            "x": "bytes",
+            "y": [
+              "cycles"
+            ],
+            "showLegend": true,
+            "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['way', 'bytes'], 'cycles', center='median', err='minmax')\n",
+            "layoutScript": "",
+            "errorStyle": "bars",
+            "legendFieldFormat": "{value}",
+            "group": [
+              "way"
+            ],
+            "xLabel": "bytes per sender",
+            "yLabel": "cycles",
+            "xScale": "log2",
+            "yScale": "log2",
+            "tickFormatter": "from plot_helpers import bytes_on_x as format_tick",
+            "errorYLow": "cycles_err_low",
+            "errorYHigh": "cycles_err_high",
+            "legendPosition": "inside-top-left"
+          }
+        ]
+      }
+    },
+    {
+      "version": 3,
+      "label": "gather: where the root is",
+      "mode": "grid",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT CASE root WHEN 0 THEN 'root 0 (SM 0): ' ELSE 'root 10 (SM 40): ' END || CASE method WHEN 'dsmem-push' THEN 'dsmem push'\n            WHEN 'dsmem-pull' THEN 'dsmem pull'\n            ELSE 'global memory' END AS way,\n       bytes, cycles\nFROM gather\nWHERE cluster_size = 12\n",
+        "plotType": "line",
+        "chartTitle": "12 blocks: 11 senders -> root 0 (SM 0) or root 10 (SM 40)",
+        "x": "bytes",
+        "y": [
+          "cycles"
+        ],
+        "showLegend": true,
+        "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['way', 'bytes'], 'cycles', center='median', err='minmax')\n",
+        "layoutScript": "",
+        "errorStyle": "bars",
+        "legendFieldFormat": "{value}",
+        "group": [
+          "way"
+        ],
+        "xLabel": "bytes per sender",
+        "yLabel": "cycles (max of root and senders)",
+        "xScale": "log2",
+        "yScale": "log2",
+        "tickFormatter": "from plot_helpers import bytes_on_x as format_tick",
+        "errorYLow": "cycles_err_low",
+        "errorYHigh": "cycles_err_high",
+        "legendPosition": "inside-top-left"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "none",
+        "shareYMode": "none",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "inside-top-left",
+        "legendTitle": "",
+        "showLegend": true,
+        "shareLegend": false,
+        "facetGroupCols": [],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "groupBy": [],
+        "figureWidth": 13,
+        "figureHeight": 6.5,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "{value}",
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT CASE root WHEN 0 THEN 'root 0 (SM 0): ' ELSE 'root 10 (SM 40): ' END || CASE method WHEN 'dsmem-push' THEN 'dsmem push'\n            WHEN 'dsmem-pull' THEN 'dsmem pull'\n            ELSE 'global memory' END AS way,\n       bytes, cycles\nFROM gather\nWHERE cluster_size = 12\n",
+            "plotType": "line",
+            "chartTitle": "12 blocks: 11 senders -> root 0 (SM 0) or root 10 (SM 40)",
+            "x": "bytes",
+            "y": [
+              "cycles"
+            ],
+            "showLegend": true,
+            "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['way', 'bytes'], 'cycles', center='median', err='minmax')\n",
+            "layoutScript": "",
+            "errorStyle": "bars",
+            "legendFieldFormat": "{value}",
+            "group": [
+              "way"
+            ],
+            "xLabel": "bytes per sender",
+            "yLabel": "cycles (max of root and senders)",
+            "xScale": "log2",
+            "yScale": "log2",
+            "tickFormatter": "from plot_helpers import bytes_on_x as format_tick",
+            "errorYLow": "cycles_err_low",
+            "errorYHigh": "cycles_err_high",
+            "legendPosition": "inside-top-left"
+          }
+        ]
+      }
+    },
+    {
+      "version": 3,
+      "label": "gather: dedicated kernel vs trace replay",
+      "mode": "grid",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT 'gather.cu: ' || CASE method WHEN 'dsmem-push' THEN 'dsmem push'\n            WHEN 'dsmem-pull' THEN 'dsmem pull'\n            ELSE 'global memory' END AS way, bytes, cycles\nFROM gather\nWHERE cluster_size = 12 AND root = 0\nUNION ALL\nSELECT 'trace replay: ' || CASE method WHEN 'dsmem-push' THEN 'dsmem push'\n            WHEN 'dsmem-pull' THEN 'dsmem pull'\n            WHEN 'gmem-ldst' THEN 'global memory'\n            ELSE 'only the barriers' END AS way,\n       avg_msgsize AS bytes, cycles_per_exchange AS cycles\nFROM a2av\nWHERE distribution = 'GATHER-SM0-SM1' AND nranks = 12 AND rank = 0\n  AND method IN ('dsmem-push', 'dsmem-pull', 'gmem-ldst', 'cluster-sync')\n",
+        "plotType": "line",
+        "chartTitle": "12 blocks, root 0: gather.cu vs throughput.cu replaying SYNTH_GATHER-SM0-SM1",
+        "x": "bytes",
+        "y": [
+          "cycles"
+        ],
+        "showLegend": true,
+        "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['way', 'bytes'], 'cycles', center='median', err='minmax')\n",
+        "layoutScript": "",
+        "errorStyle": "bars",
+        "legendFieldFormat": "{value}",
+        "group": [
+          "way"
+        ],
+        "xLabel": "bytes per sender",
+        "yLabel": "cycles per gather",
+        "xScale": "log2",
+        "yScale": "log2",
+        "tickFormatter": "from plot_helpers import bytes_on_x as format_tick",
+        "errorYLow": "cycles_err_low",
+        "errorYHigh": "cycles_err_high",
+        "legendPosition": "inside-top-left"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "none",
+        "shareYMode": "none",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "inside-top-left",
+        "legendTitle": "",
+        "showLegend": true,
+        "shareLegend": false,
+        "facetGroupCols": [],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "groupBy": [],
+        "figureWidth": 13,
+        "figureHeight": 6.5,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "{value}",
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT 'gather.cu: ' || CASE method WHEN 'dsmem-push' THEN 'dsmem push'\n            WHEN 'dsmem-pull' THEN 'dsmem pull'\n            ELSE 'global memory' END AS way, bytes, cycles\nFROM gather\nWHERE cluster_size = 12 AND root = 0\nUNION ALL\nSELECT 'trace replay: ' || CASE method WHEN 'dsmem-push' THEN 'dsmem push'\n            WHEN 'dsmem-pull' THEN 'dsmem pull'\n            WHEN 'gmem-ldst' THEN 'global memory'\n            ELSE 'only the barriers' END AS way,\n       avg_msgsize AS bytes, cycles_per_exchange AS cycles\nFROM a2av\nWHERE distribution = 'GATHER-SM0-SM1' AND nranks = 12 AND rank = 0\n  AND method IN ('dsmem-push', 'dsmem-pull', 'gmem-ldst', 'cluster-sync')\n",
+            "plotType": "line",
+            "chartTitle": "12 blocks, root 0: gather.cu vs throughput.cu replaying SYNTH_GATHER-SM0-SM1",
+            "x": "bytes",
+            "y": [
+              "cycles"
+            ],
+            "showLegend": true,
+            "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['way', 'bytes'], 'cycles', center='median', err='minmax')\n",
+            "layoutScript": "",
+            "errorStyle": "bars",
+            "legendFieldFormat": "{value}",
+            "group": [
+              "way"
+            ],
+            "xLabel": "bytes per sender",
+            "yLabel": "cycles per gather",
+            "xScale": "log2",
+            "yScale": "log2",
+            "tickFormatter": "from plot_helpers import bytes_on_x as format_tick",
+            "errorYLow": "cycles_err_low",
+            "errorYHigh": "cycles_err_high",
+            "legendPosition": "inside-top-left"
+          }
+        ]
+      }
+    }
+  ]
+}

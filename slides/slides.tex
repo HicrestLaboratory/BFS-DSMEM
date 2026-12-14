@@ -1730,6 +1730,58 @@ cluster.sync();
   \texttt{uint8\_t} (\textbf{1\,B}) elements...
 \end{frame}
 
+% ============================================================ gather: method
+\begin{frame}{Gather: $N-1$ senders, one root}
+  \vspace{0.3em}
+  \footnotesize
+  The first collective: every block of a cluster but the root sends \textbf{$S$ bytes}, and at the end
+  the root has all $(N-1)\,S$ of them in its shared memory (\texttt{gather.cu}, the p2p kernels widened
+  to $N-1$ senders):
+  \begin{itemize}\itemsep3pt
+    \item \textbf{DSMEM push}: every sender writes its bytes into its slot of the root's shared memory.
+    \item \textbf{DSMEM pull}: every sender writes its own shared memory; the root copies all of them.
+    \item \textbf{GMEM}: every sender writes its slot of a global buffer; the root copies it.
+  \end{itemize}
+  \vspace{0.3em}
+  Time $=$ the slower of root and senders: senders write, \texttt{cluster.sync()}, root copies.
+  $S$ from 128\,B to 8\,KiB (at $N = 12$ the root receives 88\,KiB of its 99), 256 threads per block,
+  16-byte accesses. Root 0 sits on SM 0 (worst TPC), root 10 on SM 40 (best).
+  Every word is checked after the timed part.
+\end{frame}
+
+\begin{frame}{Gather: by cluster size}
+  \centering
+  \includegraphics[width=0.96\linewidth,height=0.8\textheight,keepaspectratio]{dgx-spark/images/throughput/plot-gather_gather-by-cluster-size.png}
+\end{frame}
+
+\begin{frame}{Gather: where the root is}
+  \centering
+  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{dgx-spark/images/throughput/plot-gather_gather-where-the-root-is.png}
+\end{frame}
+
+\begin{frame}{Gather: dedicated kernel vs trace replay}
+  \centering
+  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{dgx-spark/images/throughput/plot-gather_gather-dedicated-kernel-vs-trace-replay.png}
+\end{frame}
+
+\begin{frame}{Gather: what we learn}
+  \vspace{0.3em}
+  \footnotesize
+  \begin{itemize}\itemsep4pt
+    \item \textbf{Small messages: the barrier is the cost.} At 128\,B per sender and $N = 12$ all three
+          take $\sim$1300 cycles; with $N = 2$ the push wins up to 512\,B (747 vs 1297 at 128\,B).
+    \item \textbf{Large messages: GMEM wins.} $N = 12$, 8\,KiB: push 43576, pull 21533, GMEM 10065 cycles.
+          Everything enters through one SM: the root takes $\sim$2\,B/cycle by push, $\sim$4 by pull,
+          $\sim$10 from L2. More senders do not add bandwidth.
+    \item \textbf{The root's TPC doubles DSMEM}: root on SM 40 instead of SM 0, push 21280, pull 12597;
+          GMEM barely moves (9388).
+    \item \textbf{The trace replay costs only its barriers}: +900--2500 cycles at small $S$
+          (two \texttt{cluster.sync()} per exchange, 1444 cycles with no data), within $\sim$10\,\% at 8\,KiB.
+    \item \textbf{H200 SXM} (same kernels, on Modal): push 3665 vs GMEM 8896 cycles at $N = 12$, 8\,KiB;
+          its root takes $\sim$34\,B/cycle by push, from any SM.
+  \end{itemize}
+\end{frame}
+
 % ============================================================ a2av: method
 \begin{frame}{Unbalanced communication: all-to-all-v in a cluster}
   \vspace{0.3em}
