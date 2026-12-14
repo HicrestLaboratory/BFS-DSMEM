@@ -19,7 +19,7 @@ struct Args {
     int reps = 101;         // repetitions; one CSV row (or one group of rows) each
     int steps = 16384;      // operations per repetition (loads, atomics, ...)
     int seed = 42;          // RNG seed
-    int warmup = 1;         // untimed passes (or launches) before the timed ones
+    int warmup = 10;         // untimed passes (or launches) before the timed ones
     int block_size = 128;   // threads per block
     int cluster_size = 2;   // blocks per cluster; barriers*.cu: also the blocks of grid.sync()
     // The latency programs (latency/, topology/l2_topology.cu):
@@ -69,7 +69,7 @@ const char* COMMON_USAGE =
     "  --reps N          repetitions, one CSV row each        (default 101)\n"
     "  --steps N         dependent loads per repetition       (default 16384)\n"
     "  --seed N          RNG seed for the permutation         (default 42)\n"
-    "  --warmup N        untimed passes before the timed one  (default 1)\n"
+    "  --warmup N        untimed passes before the timed one  (default 10)\n"
     "  --stride B        fixed stride of B bytes (multiple of 4);\n"
     "                    without it the chase is a random cycle\n";
 
