@@ -109,7 +109,9 @@ run at the same time, with and without clusters)
 Table `p2p` (dgx-spark/throughput/p2p.cu: the paper's copy.cu, --bytes from
 rank src to rank dst through DSMEM or global memory)
   tag, method (dsmem-push | dsmem-pull | gmem-ldst), src, dst (1 -> 0 in a
-  2-block cluster; 11 -> 10 in a 12-block one), bytes, block_size, seed, rep
+  2-block cluster; 11 -> 10 in a 12-block one), bytes, width (bytes per
+  access: 4 or 16; NULL in the jobs from before the flag, which used 4),
+  block_size (block_size / 32 warps send, as many receive), seed, rep
   cycles_receiver, cycles_sender   the time of each block, in SM cycles
   cycles         max of the two: the transfer
 
@@ -214,7 +216,7 @@ TABLES = {
     "max_blocks_per_sm",
   ]),
   "p2p": ("p2p", [
-    "method", "src", "dst", "bytes", "block_size", "seed", "rep",
+    "method", "src", "dst", "bytes", "width", "block_size", "seed", "rep",
     "cycles_receiver", "cycles_sender", "cycles",
   ]),
   "gather": ("gather", [
