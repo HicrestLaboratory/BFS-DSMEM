@@ -29,12 +29,7 @@
 // CORRECTNESS
 //   Every word carries its sender, its index and the launch number. After
 //   the timed part, the root checks every word of its slots; any mismatch
-//   stops the program. To see the check fire, build with an injected error:
-//       nvcc ... -DGATHER_INJECT=1   no barrier between sending and receiving,
-//                                    and the senders start 20000 cycles late
-//                                    (otherwise the race is usually won by
-//                                    the senders, and the check cannot see it)
-//       nvcc ... -DGATHER_INJECT=2   every sender writes word w at w + 1
+//   stops the program.
 //
 // Build: make gather
 // Run:   build/gather --method dsmem-pull --cluster-size 12 --dst 10 --bytes 4096
@@ -47,10 +42,6 @@
 #include "../common/output.cuh"    // print_header(), print_stats_line()
 
 namespace cg = cooperative_groups;
-
-#ifndef GATHER_INJECT
-#define GATHER_INJECT 0   // 0 = the real program; 1, 2 = an injected error (see CORRECTNESS)
-#endif
 
 constexpr int MAX_RANKS = 16;   // the largest cluster: 12 on GB10, 16 on H100 / H200
 
@@ -68,21 +59,6 @@ __device__ __forceinline__ int rank_of(int slot, int root) { return slot < root 
 // Word w of sender `rank` in launch `launch`.
 __device__ __forceinline__ uint4 word(int rank, int w, int launch) {
     return make_uint4(rank, w, launch, 0xC0FFEE);
-}
-
-// Where a sender writes its word w (GATHER_INJECT 2: in the wrong place).
-__device__ __forceinline__ int place(int w, int words) {
-    return GATHER_INJECT == 2 ? (w + 1) % words : w;
-}
-
-// The barrier between sending and receiving (GATHER_INJECT 1: none).
-__device__ __forceinline__ void delivered(cg::cluster_group& cluster) {
-    if (GATHER_INJECT != 1) cluster.sync();
-}
-
-// GATHER_INJECT 1: the senders start late, so the missing barrier shows.
-__device__ __forceinline__ void late_sender() {
-    if (GATHER_INJECT == 1) spin(20000);
 }
 
 // The end of every kernel, after the timed part: my time, then the root
@@ -123,13 +99,10 @@ __global__ void push(int words, int root, int launch, uint4* /*global_slots*/) {
     cluster.sync();
     const long long start = clock64();
 
-    if (rank != root) {
-        late_sender();
-        for (int w = threadIdx.x; w < words; w += blockDim.x)
-            my_slot[place(w, words)] = word(rank, w, launch);
-    }
+    if (rank != root)
+        for (int w = threadIdx.x; w < words; w += blockDim.x) my_slot[w] = word(rank, w, launch);
 
-    delivered(cluster);   // every slot written and visible
+    cluster.sync();   // every slot written and visible
 
     finish(cluster, rank, root, start, smem, words, launch);
 }
@@ -151,13 +124,10 @@ __global__ void pull(int words, int root, int launch, uint4* /*global_slots*/) {
     cluster.sync();   // also: sender[] is written
     const long long start = clock64();
 
-    if (rank != root) {
-        late_sender();
-        for (int w = threadIdx.x; w < words; w += blockDim.x)
-            smem[place(w, words)] = word(rank, w, launch);
-    }
+    if (rank != root)
+        for (int w = threadIdx.x; w < words; w += blockDim.x) smem[w] = word(rank, w, launch);
 
-    delivered(cluster);   // every sender's bytes written and visible
+    cluster.sync();   // every sender's bytes written and visible
 
     if (rank == root)
         for (int i = threadIdx.x; i < total; i += blockDim.x) smem[i] = sender[i / words][i % words];
@@ -180,13 +150,10 @@ __global__ void global(int words, int root, int launch, uint4* global_slots) {
     cluster.sync();
     const long long start = clock64();
 
-    if (rank != root) {
-        late_sender();
-        for (int w = threadIdx.x; w < words; w += blockDim.x)
-            my_slot[place(w, words)] = word(rank, w, launch);
-    }
+    if (rank != root)
+        for (int w = threadIdx.x; w < words; w += blockDim.x) my_slot[w] = word(rank, w, launch);
 
-    delivered(cluster);   // every slot written and visible
+    cluster.sync();   // every slot written and visible
 
     if (rank == root)
         for (int i = threadIdx.x; i < total; i += blockDim.x) smem[i] = global_slots[i];
