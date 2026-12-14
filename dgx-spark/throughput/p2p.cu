@@ -8,10 +8,11 @@
 // THE METHODS (--method, --src S --dst D: the data goes from rank S to rank D)
 //   dsmem-push  rank 1 writes into rank 0's shared memory, rank 0 reads it
 //               locally                                        (--src 1 --dst 0)
-//   dsmem-pull  rank 1 writes its own shared memory, rank 0 reads it
-//               remotely                                       (--src 1 --dst 0)
 //               or the same between ranks 11 and 10 of a 12-block cluster,
 //               the fastest DSMEM pair                         (--src 11 --dst 10)
+//   dsmem-pull  rank 1 writes its own shared memory, rank 0 reads it
+//               remotely                                       (--src 1 --dst 0)
+//               or the same between ranks 11 and 10            (--src 11 --dst 10)
 //   gmem-ldst   rank 1 writes a global buffer, rank 0 reads it (--src 1 --dst 0)
 //
 // THE MEASUREMENT
@@ -263,6 +264,63 @@ void pull_v2(int bytes) {
     cluster.sync();
 }
 
+// -----------------------------------------------------------------------------
+// PUSH V2: remote writes between ranks 11 and 10 in a 12-block cluster
+//
+//   - Rank 11 writes data into rank 10's shared memory.
+//   - Rank 10 reads it from its own shared memory.
+// -----------------------------------------------------------------------------
+template <class T>
+__global__ __cluster_dims__(12, 1, 1)
+void push_v2(int bytes) {
+    cg::cluster_group cluster = cg::this_cluster();
+
+    int counter = 0;
+
+    __shared__ T sdata[MAX_BYTES / sizeof(T)];
+
+    const int max_index = bytes / sizeof(T);
+    const int rank = cluster.block_rank();
+
+    // Map rank 10's shared memory: rank 11 writes into it.
+    T* remote_sdata = cluster.map_shared_rank(sdata, 10);
+
+    cluster.sync();
+
+    const long long start = clock64();
+
+    // Rank 11 is the sender: write directly into rank 10's shared memory.
+    if (rank == 11) {
+        for (int i = threadIdx.x; i < max_index; i += blockDim.x) {
+            remote_sdata[i] = element<T>(i);
+        }
+    }
+
+    // Every remote write complete and visible before rank 10 reads.
+    cluster.sync();
+
+    // Rank 10 is the receiver: read its own shared memory.
+    if (rank == 10) {
+        for (int i = threadIdx.x; i < max_index; i += blockDim.x) {
+            counter += fold(sdata[i]);
+        }
+    }
+
+    __syncthreads();
+
+    const long long end = clock64();
+
+    if (threadIdx.x == 0) {
+        if (rank == 10) d_time[0] = end - start;
+        if (rank == 11) d_time[1] = end - start;
+    }
+
+    atomicAdd(&d_data[0], counter);
+
+    cluster.sync();
+}
+
+
 
 // -----------------------------------------------------------------------------
 // GLOBAL: transfer through global memory
@@ -340,6 +398,7 @@ void (*pick(const char* method, bool pair_0_1, bool pair_10_11))(int) {
     if (strcmp(method, "dsmem-pull") == 0 && pair_0_1) return pull<T>;
     if (strcmp(method, "gmem-ldst") == 0 && pair_0_1)  return global<T>;
     if (strcmp(method, "dsmem-pull") == 0 && pair_10_11) return pull_v2<T>;
+    if (strcmp(method, "dsmem-push") == 0 && pair_10_11) return push_v2<T>;
     return nullptr;
 }
 
@@ -355,7 +414,7 @@ int main(int argc, char** argv) {
     a.warmup = 10;
     parse_args(argc, argv, &a, "p2p",
                "  --method M        dsmem-push | dsmem-pull | gmem-ldst   (default dsmem-pull)\n"
-               "  --src S --dst D   1 0, or (dsmem-pull only) 11 10       (default 1 0)\n"
+               "  --src S --dst D   1 0, or (dsmem-push, dsmem-pull) 11 10 (default 1 0)\n"
                "  --bytes N         bytes moved, a multiple of --width, up to 32768 (default 128)\n"
                "  --width B         bytes per access: 4 (int) | 16 (uint4) (default 4)\n"
                "  --block-size N    threads per block, 1..1024           (default 256)\n"
@@ -374,7 +433,7 @@ int main(int argc, char** argv) {
     const int blocks = pair_10_11 ? 12 : 2;
     if (!kernel) {
         fprintf(stderr, "p2p: --method must be dsmem-push, dsmem-pull or gmem-ldst with --src 1 "
-                        "--dst 0, or dsmem-pull with --src 11 --dst 10\n");
+                        "--dst 0, or dsmem-push or dsmem-pull with --src 11 --dst 10\n");
         return 1;
     }
     if (a.bytes < a.width || a.bytes > MAX_BYTES || a.bytes % a.width) {
