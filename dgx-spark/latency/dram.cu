@@ -20,9 +20,9 @@
 
 int main(int argc, char** argv) {
     Args a;
+    a.buffer_kib = 1ull << 20;   // 1 GiB
     parse_args(argc, argv, &a, "dram",
                "  --buffer-kib N    chase buffer size in KiB             (default 1048576 = 1 GiB)\n");
-    if (a.buffer_kib == 0) a.buffer_kib = 1ull << 20;  // 1 GiB
     size_t n = a.buffer_kib * 1024 / sizeof(unsigned);   // elements in the buffer
 
     // A stride walk repeats after cycle_length elements. If the warm-up plus

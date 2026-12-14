@@ -92,9 +92,9 @@ std::vector<std::vector<int>> tpcs_of(const Topology& t, int g) {
 
 int main(int argc, char** argv) {
     Args a;
+    a.buffer_kib = 6 * 1024;   // 6 MiB
     parse_args(argc, argv, &a, "l2_topology",
                "  --buffer-kib N    chase buffer size in KiB             (default 6144 = 6 MiB)\n");
-    if (a.buffer_kib == 0) a.buffer_kib = 6 * 1024;   // 6 MiB
     int steps = a.steps;
 
     cudaDeviceProp prop;

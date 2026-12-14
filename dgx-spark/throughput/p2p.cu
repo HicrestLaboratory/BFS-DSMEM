@@ -321,6 +321,7 @@ int main(int argc, char** argv) {
     a.method = 0;   // dsmem-pull
     a.src = 1;
     a.dst = 0;
+    a.bytes = 128;
     a.block_size = 256;
     a.reps = 21;
     a.warmup = 10;

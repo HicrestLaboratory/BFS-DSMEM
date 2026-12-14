@@ -31,9 +31,9 @@
 
 int main(int argc, char** argv) {
     Args a;
+    a.buffer_kib = 32;
     parse_args(argc, argv, &a, "l1",
                "  --buffer-kib N    chase buffer size in KiB             (default 32)\n");
-    if (a.buffer_kib == 0) a.buffer_kib = 32;
     size_t n = a.buffer_kib * 1024 / sizeof(unsigned);   // elements in the buffer
 
     // The in-kernel warm-up is the ONLY thing that puts the buffer in L1, so

@@ -107,6 +107,7 @@ int main(int argc, char** argv) {
     a.clusters = 0;           // 0 = fill the chip
     a.pattern = PAT_RING;
     a.access = ACCESS_COALESCED;
+    a.chasers = 0;            // all of them
     parse_args(argc, argv, &a, "cluster_gpu",
                "  --cluster-size N  blocks per cluster, 2..12              (default 2)\n"
                "  --clusters N      clusters to launch; 0 = fill every SM   (default 0)\n"

@@ -80,6 +80,9 @@ __global__ void loaded_chase(const unsigned* __restrict__ perm, int pattern,
 int main(int argc, char** argv) {
     Args a;
     a.cluster_size = 12;   // Args' default of 2 means "unset" for this program
+    a.pattern = PAT_BROADCAST;
+    a.access = 0;          // random
+    a.chasers = 0;         // all of them
     parse_args(argc, argv, &a, "cluster",
                "  --cluster-size N  blocks in the cluster, 2..12          (default 12)\n"
                "  --block-size N    threads per block, multiple of 32     (default 128)\n"

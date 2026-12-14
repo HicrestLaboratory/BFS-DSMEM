@@ -677,6 +677,7 @@ static void launch(Params& params, const cudaLaunchConfig_t& cfg, int rounds, in
 int main(int argc, char** argv) {
     Args a;
     a.method = DSMEM_PUSH;
+    a.rounds = 1000;
     parse_args(argc, argv, &a, "a2av",
                "  --trace FILE      axccl ALL2ALLV_<DIST>_pairs.log to replay   (required)\n"
                "  --avg-msgsize N   which of its average message sizes          (required)\n"

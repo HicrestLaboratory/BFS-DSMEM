@@ -78,6 +78,7 @@ static int cluster_on_gpc(const unsigned* smids, int clusters, int cs, const Top
 int main(int argc, char** argv) {
     Args a;
     a.cluster_size = -1;
+    a.gpc = 0;
     parse_args(argc, argv, &a, "dsmem",
                "  --cluster-size N  blocks per cluster, N or max (the largest cluster)\n"
                "  --gpc N           which GPC is measured (see build/gpc)   (default 0)\n");

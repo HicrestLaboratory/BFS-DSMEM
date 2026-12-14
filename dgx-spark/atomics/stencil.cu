@@ -426,6 +426,8 @@ int main(int argc, char** argv) {
     a.steps = 1024;
     a.reps = 21;
     a.cluster_size = -1;
+    a.tile = 64;
+    a.sync_every_pass = 0;
     parse_args(argc, argv, &a, "stencil",
                "  --memory M        dsmem | global | smem-gmem-halo | smem-dsmem-halo (default dsmem)\n"
                "  --op OP           or | add | cas                        (default add)\n"

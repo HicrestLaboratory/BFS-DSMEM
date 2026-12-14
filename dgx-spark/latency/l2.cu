@@ -19,13 +19,12 @@
 #include "../common/output.cuh"   // print_header(), cycle_length()
 
 int main(int argc, char** argv) {
-    Args a;
-    parse_args(argc, argv, &a, "l2",
-               "  --buffer-kib N    chase buffer size in KiB             (default L2 size / 4)\n");
-
     cudaDeviceProp prop;
     CUDA_CHECK(cudaGetDeviceProperties(&prop, 0));
-    if (a.buffer_kib == 0) a.buffer_kib = (size_t)prop.l2CacheSize / 4 / 1024;
+    Args a;
+    a.buffer_kib = (size_t)prop.l2CacheSize / 4 / 1024;
+    parse_args(argc, argv, &a, "l2",
+               "  --buffer-kib N    chase buffer size in KiB             (default L2 size / 4)\n");
     size_t n = a.buffer_kib * 1024 / sizeof(unsigned);   // elements in the buffer
     print_header(argc, argv, a, n);
 

@@ -221,6 +221,7 @@ int main(int argc, char** argv) {
     Args a;
     a.block_size = 1024;
     a.steps = 4096;
+    a.width = 16;
     parse_args(argc, argv, &a, "smem_bandwidth",
                "  --op OP           read | write                          (default read)\n"
                "  --width B         bytes per access: 4 | 8 | 16          (default 16)\n"
