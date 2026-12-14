@@ -23,6 +23,8 @@
 //   average message size (--avg-msgsize): MPI rank i becomes block i of the
 //   cluster, and sendsize(i -> j) becomes the bytes block i delivers into the
 //   shared memory of block j. No MPI is involved: the file is only a recipe.
+//   A file with several cluster sizes (nranks) for the same message size, as
+//   the synthetic SYNTH_GATHER-* traces, needs --cluster-size to pick one.
 //
 // THE METHODS (--method)
 //   Directly from SM to SM through DSMEM:
@@ -567,9 +569,10 @@ static std::vector<std::string> split_csv(const std::string& line) {
     return fields;
 }
 
-// Read the pattern of one average message size. Exits with a message (listing
-// the sizes the file does have) if anything is missing.
-static Pattern read_trace(const char* path, size_t avg_msgsize) {
+// Read the pattern of one average message size (and, if nranks > 0, of that
+// cluster size only). Exits with a message (listing the sizes the file does
+// have) if anything is missing.
+static Pattern read_trace(const char* path, size_t avg_msgsize, int nranks) {
     FILE* f = fopen(path, "r");
     if (!f) { fprintf(stderr, "a2av: cannot open --trace %s\n", path); exit(1); }
 
@@ -592,10 +595,11 @@ static Pattern read_trace(const char* path, size_t avg_msgsize) {
                 }
             continue;
         }
+        const int p = atoi(fields[column["nranks"]].c_str());
+        if (nranks > 0 && p != nranks) continue;
         const size_t size = strtoull(fields[column["avg_msgsize"]].c_str(), nullptr, 10);
         lines_per_size[size]++;
         if (size != avg_msgsize) continue;
-        const int p = atoi(fields[column["nranks"]].c_str());
         if (pat.p == 0) {
             pat.p = p;
             pat.bytes.assign(p, std::vector<long long>(p, -1));   // -1 = not seen yet
@@ -603,8 +607,9 @@ static Pattern read_trace(const char* path, size_t avg_msgsize) {
         const int src = atoi(fields[column["src_rank"]].c_str());
         const int dst = atoi(fields[column["dst_rank"]].c_str());
         if (p != pat.p || src < 0 || src >= p || dst < 0 || dst >= p || pat.bytes[src][dst] >= 0) {
-            fprintf(stderr, "a2av: %s: bad or repeated line for avg_msgsize %zu: %s\n", path,
-                    avg_msgsize, line.c_str());
+            fprintf(stderr, "a2av: %s: bad or repeated line for avg_msgsize %zu (several cluster "
+                            "sizes? pick one with --cluster-size): %s\n", path, avg_msgsize,
+                    line.c_str());
             exit(1);
         }
         pat.bytes[src][dst] = strtoll(fields[column["sendsize"]].c_str(), nullptr, 10);
@@ -612,7 +617,8 @@ static Pattern read_trace(const char* path, size_t avg_msgsize) {
     fclose(f);
 
     if (pat.p == 0) {
-        fprintf(stderr, "a2av: %s has no lines for --avg-msgsize %zu. It has:", path, avg_msgsize);
+        fprintf(stderr, "a2av: %s has no lines for --avg-msgsize %zu%s. It has:", path, avg_msgsize,
+                nranks > 0 ? " and --cluster-size" : "");
         for (const std::pair<const size_t, int>& entry : lines_per_size)
             fprintf(stderr, " %zu", entry.first);
         fprintf(stderr, "\n");
@@ -678,13 +684,16 @@ int main(int argc, char** argv) {
     Args a;
     a.method = DSMEM_PUSH;
     a.rounds = 1000;
+    a.cluster_size = 0;   // 0 = the trace has one cluster size per message size: take it
     parse_args(argc, argv, &a, "a2av",
                "  --trace FILE      axccl ALL2ALLV_<DIST>_pairs.log to replay   (required)\n"
                "  --avg-msgsize N   which of its average message sizes          (required)\n"
+               "  --cluster-size N  which of its cluster sizes (nranks), for a trace that\n"
+               "                    has several                          (default: its only one)\n"
                "  --method M        dsmem-push | dsmem-pull | dsmem-bulk | gmem-ldst |\n"
                "                    gmem-tma | cluster-sync              (default dsmem-push)\n"
                "  --rounds N        exchanges per repetition             (default 1000)\n"
-               "  --warmup N        untimed passes of --rounds exchanges (default 1)\n"
+               "  --warmup N        untimed passes of --rounds exchanges (default 10)\n"
                "  --block-size N    threads per block                    (default 128)\n");
     if (!a.trace) { fprintf(stderr, "a2av: --trace is required (try --help)\n"); return 1; }
     if (a.block_size < 32 || a.block_size > 1024 || a.block_size % 32) {
@@ -694,7 +703,7 @@ int main(int argc, char** argv) {
     if (a.rounds < 1) { fprintf(stderr, "a2av: --rounds must be >= 1\n"); return 1; }
 
     // ---- the pattern
-    const Pattern pat = read_trace(a.trace, a.avg_msgsize);
+    const Pattern pat = read_trace(a.trace, a.avg_msgsize, a.cluster_size);
     const int p = pat.p;
     if (p < 2 || p > 12) {
         fprintf(stderr, "a2av: the trace has %d ranks; one cluster holds 2..12 blocks\n", p);

@@ -113,6 +113,14 @@ rank src to rank dst through DSMEM or global memory)
   cycles_receiver, cycles_sender   the time of each block, in SM cycles
   cycles         max of the two: the transfer
 
+Table `gather` (dgx-spark/throughput/gather.cu: every block of one cluster
+but the root sends `bytes` to the root)
+  tag, method (dsmem-push | dsmem-pull | gmem-ldst), cluster_size, root (its
+  rank), root_sm (its SM), bytes (per sender), total_bytes (what the root
+  receives: (cluster_size - 1) x bytes), block_size, seed, rep
+  cycles_root, cycles_senders   the root's time and the slowest sender's
+  cycles         max of the two: the gather
+
 Table `atomic` (dgx-spark/atomics/atomic-latency.cu: the latency of one
 atomicOr / atomicAdd / atomicCAS; older jobs of the removed atomic.cu also have
 mode = throughput rows)
@@ -208,6 +216,10 @@ TABLES = {
   "p2p": ("p2p", [
     "method", "src", "dst", "bytes", "block_size", "seed", "rep",
     "cycles_receiver", "cycles_sender", "cycles",
+  ]),
+  "gather": ("gather", [
+    "method", "cluster_size", "root", "root_sm", "bytes", "total_bytes", "block_size",
+    "seed", "rep", "cycles_root", "cycles_senders", "cycles",
   ]),
   "atomic": ("atomic", [
     "memory", "mode", "op", "contention", "scope", "distance", "cluster_size",
