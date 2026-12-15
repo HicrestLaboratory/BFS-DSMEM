@@ -41,7 +41,7 @@
           "cycles"
         ],
         "showLegend": true,
-        "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['way', 'bytes'], 'cycles', center='median', err='minmax')\n",
+        "transformScript": "# One point per job: the median over the repetitions.\ndf = agg.summarize(df, ['way', 'bytes'], 'cycles', center='median', err='none')\n",
         "layoutScript": "",
         "errorStyle": "bars",
         "legendFieldFormat": "{value}",
@@ -53,8 +53,6 @@
         "xScale": "log2",
         "yScale": "log2",
         "tickFormatter": "from plot_helpers import bytes_on_x as format_tick",
-        "errorYLow": "cycles_err_low",
-        "errorYHigh": "cycles_err_high",
         "legendPosition": "inside-top-left"
       },
       "grid": {
@@ -93,7 +91,7 @@
               "cycles"
             ],
             "showLegend": true,
-            "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['way', 'bytes'], 'cycles', center='median', err='minmax')\n",
+            "transformScript": "# One point per job: the median over the repetitions.\ndf = agg.summarize(df, ['way', 'bytes'], 'cycles', center='median', err='none')\n",
             "layoutScript": "",
             "errorStyle": "bars",
             "legendFieldFormat": "{value}",
@@ -105,8 +103,6 @@
             "xScale": "log2",
             "yScale": "log2",
             "tickFormatter": "from plot_helpers import bytes_on_x as format_tick",
-            "errorYLow": "cycles_err_low",
-            "errorYHigh": "cycles_err_high",
             "legendPosition": "inside-top-left"
           },
           {
@@ -119,7 +115,7 @@
               "cycles"
             ],
             "showLegend": true,
-            "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['way', 'bytes'], 'cycles', center='median', err='minmax')\n",
+            "transformScript": "# One point per job: the median over the repetitions.\ndf = agg.summarize(df, ['way', 'bytes'], 'cycles', center='median', err='none')\n",
             "layoutScript": "",
             "errorStyle": "bars",
             "legendFieldFormat": "{value}",
@@ -131,8 +127,6 @@
             "xScale": "log2",
             "yScale": "log2",
             "tickFormatter": "from plot_helpers import bytes_on_x as format_tick",
-            "errorYLow": "cycles_err_low",
-            "errorYHigh": "cycles_err_high",
             "legendPosition": "inside-top-left"
           },
           {
@@ -145,7 +139,7 @@
               "cycles"
             ],
             "showLegend": true,
-            "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['way', 'bytes'], 'cycles', center='median', err='minmax')\n",
+            "transformScript": "# One point per job: the median over the repetitions.\ndf = agg.summarize(df, ['way', 'bytes'], 'cycles', center='median', err='none')\n",
             "layoutScript": "",
             "errorStyle": "bars",
             "legendFieldFormat": "{value}",
@@ -157,8 +151,6 @@
             "xScale": "log2",
             "yScale": "log2",
             "tickFormatter": "from plot_helpers import bytes_on_x as format_tick",
-            "errorYLow": "cycles_err_low",
-            "errorYHigh": "cycles_err_high",
             "legendPosition": "inside-top-left"
           },
           {
@@ -171,7 +163,7 @@
               "cycles"
             ],
             "showLegend": true,
-            "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['way', 'bytes'], 'cycles', center='median', err='minmax')\n",
+            "transformScript": "# One point per job: the median over the repetitions.\ndf = agg.summarize(df, ['way', 'bytes'], 'cycles', center='median', err='none')\n",
             "layoutScript": "",
             "errorStyle": "bars",
             "legendFieldFormat": "{value}",
@@ -183,8 +175,6 @@
             "xScale": "log2",
             "yScale": "log2",
             "tickFormatter": "from plot_helpers import bytes_on_x as format_tick",
-            "errorYLow": "cycles_err_low",
-            "errorYHigh": "cycles_err_high",
             "legendPosition": "inside-top-left"
           }
         ]
@@ -205,7 +195,7 @@
           "cycles"
         ],
         "showLegend": true,
-        "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['way', 'bytes'], 'cycles', center='median', err='minmax')\n",
+        "transformScript": "# One point per job: the median over the repetitions.\ndf = agg.summarize(df, ['way', 'bytes'], 'cycles', center='median', err='none')\n",
         "layoutScript": "",
         "errorStyle": "bars",
         "legendFieldFormat": "{value}",
@@ -217,8 +207,6 @@
         "xScale": "log2",
         "yScale": "log2",
         "tickFormatter": "from plot_helpers import bytes_on_x as format_tick",
-        "errorYLow": "cycles_err_low",
-        "errorYHigh": "cycles_err_high",
         "legendPosition": "inside-top-left"
       },
       "grid": {
@@ -257,7 +245,7 @@
               "cycles"
             ],
             "showLegend": true,
-            "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['way', 'bytes'], 'cycles', center='median', err='minmax')\n",
+            "transformScript": "# One point per job: the median over the repetitions.\ndf = agg.summarize(df, ['way', 'bytes'], 'cycles', center='median', err='none')\n",
             "layoutScript": "",
             "errorStyle": "bars",
             "legendFieldFormat": "{value}",
@@ -269,8 +257,6 @@
             "xScale": "log2",
             "yScale": "log2",
             "tickFormatter": "from plot_helpers import bytes_on_x as format_tick",
-            "errorYLow": "cycles_err_low",
-            "errorYHigh": "cycles_err_high",
             "legendPosition": "inside-top-left"
           }
         ]
@@ -291,7 +277,7 @@
           "cycles"
         ],
         "showLegend": true,
-        "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['way', 'bytes'], 'cycles', center='median', err='minmax')\n",
+        "transformScript": "# One point per job: the median over the repetitions.\ndf = agg.summarize(df, ['way', 'bytes'], 'cycles', center='median', err='none')\n",
         "layoutScript": "",
         "errorStyle": "bars",
         "legendFieldFormat": "{value}",
@@ -303,8 +289,6 @@
         "xScale": "log2",
         "yScale": "log2",
         "tickFormatter": "from plot_helpers import bytes_on_x as format_tick",
-        "errorYLow": "cycles_err_low",
-        "errorYHigh": "cycles_err_high",
         "legendPosition": "inside-top-left"
       },
       "grid": {
@@ -343,7 +327,7 @@
               "cycles"
             ],
             "showLegend": true,
-            "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['way', 'bytes'], 'cycles', center='median', err='minmax')\n",
+            "transformScript": "# One point per job: the median over the repetitions.\ndf = agg.summarize(df, ['way', 'bytes'], 'cycles', center='median', err='none')\n",
             "layoutScript": "",
             "errorStyle": "bars",
             "legendFieldFormat": "{value}",
@@ -355,8 +339,6 @@
             "xScale": "log2",
             "yScale": "log2",
             "tickFormatter": "from plot_helpers import bytes_on_x as format_tick",
-            "errorYLow": "cycles_err_low",
-            "errorYHigh": "cycles_err_high",
             "legendPosition": "inside-top-left"
           }
         ]

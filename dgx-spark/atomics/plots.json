@@ -114,7 +114,7 @@
           "gatomics_per_s"
         ],
         "showLegend": true,
-        "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['sync', 'memory', 'tile'], 'gatomics_per_s', center='median', err='minmax')\ndf = df.sort_values('sync', ascending=False)   # back to back first\n",
+        "transformScript": "# One point per job: the median over the repetitions.\ndf = agg.summarize(df, ['sync', 'memory', 'tile'], 'gatomics_per_s', center='median', err='none')\ndf = df.sort_values('sync', ascending=False)   # back to back first\n",
         "layoutScript": "",
         "errorStyle": "bars",
         "group": [
@@ -125,11 +125,10 @@
         "xScale": "log2",
         "yScale": "linear",
         "xTickFmt": ".f",
-        "errorYLow": "gatomics_per_s_err_low",
-        "errorYHigh": "gatomics_per_s_err_high",
         "legendPosition": "top",
         "yMin": "0",
-        "legendFieldFormat": "{value}"
+        "legendFieldFormat": "{value}",
+        "yMax": "95"
       },
       "grid": {
         "rows": 1,
@@ -171,7 +170,7 @@
               "gatomics_per_s"
             ],
             "showLegend": true,
-            "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['sync', 'memory', 'tile'], 'gatomics_per_s', center='median', err='minmax')\ndf = df.sort_values('sync', ascending=False)   # back to back first\n",
+            "transformScript": "# One point per job: the median over the repetitions.\ndf = agg.summarize(df, ['sync', 'memory', 'tile'], 'gatomics_per_s', center='median', err='none')\ndf = df.sort_values('sync', ascending=False)   # back to back first\n",
             "layoutScript": "",
             "errorStyle": "bars",
             "group": [
@@ -182,11 +181,10 @@
             "xScale": "log2",
             "yScale": "linear",
             "xTickFmt": ".f",
-            "errorYLow": "gatomics_per_s_err_low",
-            "errorYHigh": "gatomics_per_s_err_high",
             "legendPosition": "top",
             "yMin": "0",
-            "legendFieldFormat": "{value}"
+            "legendFieldFormat": "{value}",
+            "yMax": "95"
           }
         ]
       }
@@ -303,7 +301,7 @@
           "gatomics_per_s"
         ],
         "showLegend": true,
-        "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['sync', 'memory', 'tile'], 'gatomics_per_s', center='median', err='minmax')\ndf = df.sort_values('sync', ascending=False)   # back to back first\n",
+        "transformScript": "# One point per job: the median over the repetitions.\ndf = agg.summarize(df, ['sync', 'memory', 'tile'], 'gatomics_per_s', center='median', err='none')\ndf = df.sort_values('sync', ascending=False)   # back to back first\n",
         "layoutScript": "",
         "errorStyle": "bars",
         "group": [
@@ -314,11 +312,10 @@
         "xScale": "log2",
         "yScale": "linear",
         "xTickFmt": ".f",
-        "errorYLow": "gatomics_per_s_err_low",
-        "errorYHigh": "gatomics_per_s_err_high",
         "legendPosition": "top",
         "yMin": "0",
-        "legendFieldFormat": "{value}"
+        "legendFieldFormat": "{value}",
+        "yMax": "120"
       },
       "grid": {
         "rows": 1,
@@ -360,7 +357,7 @@
               "gatomics_per_s"
             ],
             "showLegend": true,
-            "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['sync', 'memory', 'tile'], 'gatomics_per_s', center='median', err='minmax')\ndf = df.sort_values('sync', ascending=False)   # back to back first\n",
+            "transformScript": "# One point per job: the median over the repetitions.\ndf = agg.summarize(df, ['sync', 'memory', 'tile'], 'gatomics_per_s', center='median', err='none')\ndf = df.sort_values('sync', ascending=False)   # back to back first\n",
             "layoutScript": "",
             "errorStyle": "bars",
             "group": [
@@ -371,11 +368,10 @@
             "xScale": "log2",
             "yScale": "linear",
             "xTickFmt": ".f",
-            "errorYLow": "gatomics_per_s_err_low",
-            "errorYHigh": "gatomics_per_s_err_high",
             "legendPosition": "top",
             "yMin": "0",
-            "legendFieldFormat": "{value}"
+            "legendFieldFormat": "{value}",
+            "yMax": "120"
           }
         ]
       }
@@ -492,7 +488,7 @@
           "gatomics_per_s"
         ],
         "showLegend": true,
-        "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['sync', 'memory', 'tile'], 'gatomics_per_s', center='median', err='minmax')\ndf = df.sort_values('sync', ascending=False)   # back to back first\n",
+        "transformScript": "# One point per job: the median over the repetitions.\ndf = agg.summarize(df, ['sync', 'memory', 'tile'], 'gatomics_per_s', center='median', err='none')\ndf = df.sort_values('sync', ascending=False)   # back to back first\n",
         "layoutScript": "",
         "errorStyle": "bars",
         "group": [
@@ -503,11 +499,10 @@
         "xScale": "log2",
         "yScale": "linear",
         "xTickFmt": ".f",
-        "errorYLow": "gatomics_per_s_err_low",
-        "errorYHigh": "gatomics_per_s_err_high",
         "legendPosition": "top",
         "yMin": "0",
-        "legendFieldFormat": "{value}"
+        "legendFieldFormat": "{value}",
+        "yMax": "95"
       },
       "grid": {
         "rows": 1,
@@ -549,7 +544,7 @@
               "gatomics_per_s"
             ],
             "showLegend": true,
-            "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['sync', 'memory', 'tile'], 'gatomics_per_s', center='median', err='minmax')\ndf = df.sort_values('sync', ascending=False)   # back to back first\n",
+            "transformScript": "# One point per job: the median over the repetitions.\ndf = agg.summarize(df, ['sync', 'memory', 'tile'], 'gatomics_per_s', center='median', err='none')\ndf = df.sort_values('sync', ascending=False)   # back to back first\n",
             "layoutScript": "",
             "errorStyle": "bars",
             "group": [
@@ -560,11 +555,10 @@
             "xScale": "log2",
             "yScale": "linear",
             "xTickFmt": ".f",
-            "errorYLow": "gatomics_per_s_err_low",
-            "errorYHigh": "gatomics_per_s_err_high",
             "legendPosition": "top",
             "yMin": "0",
-            "legendFieldFormat": "{value}"
+            "legendFieldFormat": "{value}",
+            "yMax": "95"
           }
         ]
       }

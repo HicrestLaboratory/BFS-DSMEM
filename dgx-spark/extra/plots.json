@@ -17,7 +17,7 @@
           "ms"
         ],
         "showLegend": true,
-        "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['version', 'hist_kib'], 'ms', center='median', err='minmax')\n",
+        "transformScript": "# One point per job: the median over the repetitions.\ndf = agg.summarize(df, ['version', 'hist_kib'], 'ms', center='median', err='none')\n",
         "layoutScript": "",
         "errorStyle": "bars",
         "legendFieldFormat": "{value}",
@@ -30,8 +30,6 @@
         "yScale": "log2",
         "xTickFmt": ".f",
         "yTickFmt": ".2f",
-        "errorYLow": "ms_err_low",
-        "errorYHigh": "ms_err_high",
         "legendPosition": "top"
       },
       "grid": {
@@ -70,7 +68,7 @@
               "ms"
             ],
             "showLegend": true,
-            "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['version', 'hist_kib'], 'ms', center='median', err='minmax')\n",
+            "transformScript": "# One point per job: the median over the repetitions.\ndf = agg.summarize(df, ['version', 'hist_kib'], 'ms', center='median', err='none')\n",
             "layoutScript": "",
             "errorStyle": "bars",
             "legendFieldFormat": "{value}",
@@ -83,8 +81,6 @@
             "yScale": "log2",
             "xTickFmt": ".f",
             "yTickFmt": ".2f",
-            "errorYLow": "ms_err_low",
-            "errorYHigh": "ms_err_high",
             "legendPosition": "top"
           },
           {

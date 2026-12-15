@@ -17,7 +17,7 @@
           "cycles_per_exchange"
         ],
         "showLegend": true,
-        "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['distribution', 'method', 'avg_msgsize'], 'cycles_per_exchange', center='median', err='minmax')\n",
+        "transformScript": "# One point per job: the median over the repetitions.\ndf = agg.summarize(df, ['distribution', 'method', 'avg_msgsize'], 'cycles_per_exchange', center='median', err='none')\n",
         "layoutScript": "",
         "errorStyle": "bars",
         "yLabel": "cycles per exchange",
@@ -29,8 +29,6 @@
         "group": [
           "method"
         ],
-        "errorYLow": "cycles_per_exchange_err_low",
-        "errorYHigh": "cycles_per_exchange_err_high",
         "legendPosition": "top"
       },
       "grid": {
@@ -73,7 +71,7 @@
               "cycles_per_exchange"
             ],
             "showLegend": true,
-            "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['distribution', 'method', 'avg_msgsize'], 'cycles_per_exchange', center='median', err='minmax')\n",
+            "transformScript": "# One point per job: the median over the repetitions.\ndf = agg.summarize(df, ['distribution', 'method', 'avg_msgsize'], 'cycles_per_exchange', center='median', err='none')\n",
             "layoutScript": "",
             "errorStyle": "bars",
             "yLabel": "cycles per exchange",
@@ -85,8 +83,6 @@
             "group": [
               "method"
             ],
-            "errorYLow": "cycles_per_exchange_err_low",
-            "errorYHigh": "cycles_per_exchange_err_high",
             "legendPosition": "top"
           }
         ]
@@ -107,7 +103,7 @@
           "gbps"
         ],
         "showLegend": true,
-        "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['distribution', 'method', 'avg_msgsize'], 'gbps', center='median', err='minmax')\n",
+        "transformScript": "# One point per job: the median over the repetitions.\ndf = agg.summarize(df, ['distribution', 'method', 'avg_msgsize'], 'gbps', center='median', err='none')\n",
         "layoutScript": "",
         "errorStyle": "bars",
         "yLabel": "GB/s (all messages / time per exchange)",
@@ -119,8 +115,6 @@
         "group": [
           "method"
         ],
-        "errorYLow": "gbps_err_low",
-        "errorYHigh": "gbps_err_high",
         "legendPosition": "top"
       },
       "grid": {
@@ -163,7 +157,7 @@
               "gbps"
             ],
             "showLegend": true,
-            "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['distribution', 'method', 'avg_msgsize'], 'gbps', center='median', err='minmax')\n",
+            "transformScript": "# One point per job: the median over the repetitions.\ndf = agg.summarize(df, ['distribution', 'method', 'avg_msgsize'], 'gbps', center='median', err='none')\n",
             "layoutScript": "",
             "errorStyle": "bars",
             "yLabel": "GB/s (all messages / time per exchange)",
@@ -175,8 +169,6 @@
             "group": [
               "method"
             ],
-            "errorYLow": "gbps_err_low",
-            "errorYHigh": "gbps_err_high",
             "legendPosition": "top"
           }
         ]
@@ -401,7 +393,7 @@
           "gbps"
         ],
         "showLegend": true,
-        "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['pattern', 'method', 'avg_msgsize'], 'gbps', center='median', err='minmax')\n",
+        "transformScript": "# One point per job: the median over the repetitions.\ndf = agg.summarize(df, ['pattern', 'method', 'avg_msgsize'], 'gbps', center='median', err='none')\n",
         "layoutScript": "",
         "errorStyle": "bars",
         "yLabel": "GB/s (all messages / time per exchange)",
@@ -413,8 +405,6 @@
         "group": [
           "method"
         ],
-        "errorYLow": "gbps_err_low",
-        "errorYHigh": "gbps_err_high",
         "legendPosition": "top"
       },
       "grid": {
@@ -457,7 +447,7 @@
               "gbps"
             ],
             "showLegend": true,
-            "transformScript": "# One point per job: the median over the repetitions; the error bars go from the\n# fastest to the slowest repetition.\ndf = agg.summarize(df, ['pattern', 'method', 'avg_msgsize'], 'gbps', center='median', err='minmax')\n",
+            "transformScript": "# One point per job: the median over the repetitions.\ndf = agg.summarize(df, ['pattern', 'method', 'avg_msgsize'], 'gbps', center='median', err='none')\n",
             "layoutScript": "",
             "errorStyle": "bars",
             "yLabel": "GB/s (all messages / time per exchange)",
@@ -469,8 +459,6 @@
             "group": [
               "method"
             ],
-            "errorYLow": "gbps_err_low",
-            "errorYHigh": "gbps_err_high",
             "legendPosition": "top"
           }
         ]

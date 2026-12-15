@@ -1626,7 +1626,7 @@ cluster.sync();
   \includegraphics[width=0.98\linewidth,height=0.66\textheight,keepaspectratio]{dgx-spark/images/atomics/plots_atomicadd-stencil-throughput.png}
 
   \vspace{0.2em}
-  {\footnotesize Back to back, $T = 64$: dsmem halo 88, global halo 77, dsmem 72, global 45\,G/s.
+  {\footnotesize Back to back, $T = 64$: dsmem halo 88, global halo 77, dsmem 72, global 44\,G/s.
   With a sync every pass, global halo wins at $T = 64$ (84 vs 75).}
 \end{frame}
 
@@ -1652,7 +1652,7 @@ cluster.sync();
   \begin{itemize}\itemsep4pt
     \item \textbf{The edges set the pace}, although only $1/T$ of the atomics cross them: without them,
           $T = 64$ runs twice as fast.
-    \item \textbf{Global memory saturates} from $T = 32$: $\sim$45\,G/s (\texttt{add}, \texttt{or}), $\sim$22 (\texttt{cas}).
+    \item \textbf{Global memory saturates} from $T = 32$: $\sim$40--44\,G/s (\texttt{add}, \texttt{or}), $\sim$22 (\texttt{cas}).
           Keeping the tile in smem (halo modes) pays off from $T = 16$.
     \item \textbf{DSMEM needs a contiguous layout}: writing into the neighbour's \emph{columns} costs up to
           $2\times$ ($T = 16$: 17 vs 34\,G/s). The same DSMEM into a contiguous mailbox is the fastest
