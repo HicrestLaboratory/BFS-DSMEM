@@ -90,8 +90,7 @@ jobs:
   # Point to point, the kernels of the paper's copy.cu (p2p.cu): --bytes from
   # one block to another, through DSMEM (push / pull) or global memory, on
   # ranks 1 -> 0 of a 2-block cluster and on 11 -> 10 of a 12-block cluster
-  # (the fastest DSMEM pair). Plot: plot-p2p.json.
-  # 4-byte accesses as in the paper; the jobs without a width in the tag.
+  # (the fastest DSMEM pair), 4-byte accesses. Plot: plot-p2p.json.
   - config: local
     variables:
       reps: [21]
@@ -102,20 +101,6 @@ jobs:
       - tag: "p2p_{method}_p{src}-{dst}_b{bytes}_t{block_size}"
         variables: {method: [dsmem-push, dsmem-pull, gmem-ldst], src: [1], dst: [0]}
       - tag: "p2p_{method}_p{src}-{dst}_b{bytes}_t{block_size}"
-        variables: {method: [dsmem-push, dsmem-pull, gmem-ldst], src: [11], dst: [10]}
-  # The same with 16-byte accesses (uint4), at every block size: is a DSMEM
-  # push limited by the number of stores in flight or by the bytes, and from
-  # how many sending warps (block_size / 32) does it stop growing?
-  - config: local
-    variables:
-      reps: [21]
-      bytes: [16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768]
-      block_size: [32, 64, 128, 256, 512, 1024]
-    command: "build/p2p --method {method} --src {src} --dst {dst} --bytes {bytes} --width 16 --block-size {block_size} --reps {reps}"
-    config_jobs:
-      - tag: "p2p_{method}_p{src}-{dst}_b{bytes}_t{block_size}_w16"
-        variables: {method: [dsmem-push, dsmem-pull, gmem-ldst], src: [1], dst: [0]}
-      - tag: "p2p_{method}_p{src}-{dst}_b{bytes}_t{block_size}_w16"
         variables: {method: [dsmem-push, dsmem-pull, gmem-ldst], src: [11], dst: [10]}
 
   # The same gather with kernels written for it alone (gather.cu, p2p.cu's

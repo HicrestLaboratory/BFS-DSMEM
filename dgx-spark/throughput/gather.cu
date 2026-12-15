@@ -22,9 +22,8 @@
 //   Every block reads clock64() after a first cluster.sync() and again at
 //   the end: the senders write, cluster.sync(), the root copies (pull, gmem),
 //   __syncthreads(). The CSV gives the time of the root, of the slowest
-//   sender, and their max: the gather. 16-byte (uint4) accesses, as in
-//   throughput.cu; --bytes is a multiple of 16. --warmup untimed launches
-//   come first.
+//   sender, and their max: the gather. 4-byte (int) accesses, as in p2p.cu;
+//   --bytes is a multiple of 4. --warmup untimed launches come first.
 //
 // CORRECTNESS
 //   Every word carries its sender, its index and the launch number. After
@@ -56,9 +55,10 @@ __managed__ unsigned d_wrong;
 __device__ __forceinline__ int slot_of(int rank, int root) { return rank < root ? rank : rank - 1; }
 __device__ __forceinline__ int rank_of(int slot, int root) { return slot < root ? slot : slot + 1; }
 
-// Word w of sender `rank` in launch `launch`.
-__device__ __forceinline__ uint4 word(int rank, int w, int launch) {
-    return make_uint4(rank, w, launch, 0xC0FFEE);
+// Word w of sender `rank` in launch `launch`: launch in the top 12 bits,
+// rank in the next 4, w in the low 16 (w < 65536: a 99 KiB slot has 25344).
+__device__ __forceinline__ int word(int rank, int w, int launch) {
+    return (int)(((unsigned)launch << 20) | ((unsigned)rank << 16) | (unsigned)w);
 }
 
 // The end of every kernel, after the timed part: my time, then the root
@@ -66,7 +66,7 @@ __device__ __forceinline__ uint4 word(int rank, int w, int launch) {
 // memory disappears when it exits, so nobody leaves while the root might
 // still be reading it.
 __device__ __forceinline__ void finish(cg::cluster_group& cluster, int rank, int root,
-                                       long long start, const uint4* slots, int words,
+                                       long long start, const int* slots, int words,
                                        int launch) {
     __syncthreads();
     const long long end = clock64();
@@ -78,8 +78,7 @@ __device__ __forceinline__ void finish(cg::cluster_group& cluster, int rank, int
         const int total = ((int)cluster.num_blocks() - 1) * words;
         unsigned bad = 0;
         for (int i = threadIdx.x; i < total; i += blockDim.x) {
-            const uint4 v = slots[i], e = word(rank_of(i / words, root), i % words, launch);
-            bad += (v.x != e.x) | (v.y != e.y) | (v.z != e.z) | (v.w != e.w);
+            bad += slots[i] != word(rank_of(i / words, root), i % words, launch);
         }
         if (bad) atomicAdd(&d_wrong, bad);
     }
@@ -90,11 +89,11 @@ __device__ __forceinline__ void finish(cg::cluster_group& cluster, int rank, int
 // -----------------------------------------------------------------------------
 // PUSH: the senders write into the root's slots.
 // -----------------------------------------------------------------------------
-__global__ void push(int words, int root, int launch, uint4* /*global_slots*/) {
-    extern __shared__ uint4 smem[];   // the root: its slots
+__global__ void push(int words, int root, int launch, int* /*global_slots*/) {
+    extern __shared__ int smem[];   // the root: its slots
     cg::cluster_group cluster = cg::this_cluster();
     const int rank = (int)cluster.block_rank();
-    uint4* my_slot = cluster.map_shared_rank(smem, root) + slot_of(rank, root) * words;
+    int* my_slot = cluster.map_shared_rank(smem, root) + slot_of(rank, root) * words;
 
     cluster.sync();
     const long long start = clock64();
@@ -112,9 +111,9 @@ __global__ void push(int words, int root, int launch, uint4* /*global_slots*/) {
 // PULL: the senders write their own shared memory, the root copies every
 // sender's into its slots.
 // -----------------------------------------------------------------------------
-__global__ void pull(int words, int root, int launch, uint4* /*global_slots*/) {
-    extern __shared__ uint4 smem[];   // the root: its slots; a sender: its bytes
-    __shared__ const uint4* sender[MAX_RANKS];   // by slot: the senders' shared memory
+__global__ void pull(int words, int root, int launch, int* /*global_slots*/) {
+    extern __shared__ int smem[];   // the root: its slots; a sender: its bytes
+    __shared__ const int* sender[MAX_RANKS];   // by slot: the senders' shared memory
     cg::cluster_group cluster = cg::this_cluster();
     const int rank = (int)cluster.block_rank();
     const int senders = (int)cluster.num_blocks() - 1;
@@ -140,12 +139,12 @@ __global__ void pull(int words, int root, int launch, uint4* /*global_slots*/) {
 // GLOBAL: the senders write their slots of a global buffer, the root copies
 // it into its slots.
 // -----------------------------------------------------------------------------
-__global__ void global(int words, int root, int launch, uint4* global_slots) {
-    extern __shared__ uint4 smem[];   // the root: its slots
+__global__ void global(int words, int root, int launch, int* global_slots) {
+    extern __shared__ int smem[];   // the root: its slots
     cg::cluster_group cluster = cg::this_cluster();
     const int rank = (int)cluster.block_rank();
     const int total = ((int)cluster.num_blocks() - 1) * words;
-    uint4* my_slot = global_slots + slot_of(rank, root) * words;
+    int* my_slot = global_slots + slot_of(rank, root) * words;
 
     cluster.sync();
     const long long start = clock64();
@@ -177,14 +176,14 @@ int main(int argc, char** argv) {
                "  --method M        dsmem-push | dsmem-pull | gmem-ldst   (default dsmem-pull)\n"
                "  --cluster-size N  blocks in the cluster, 2..max         (default 12)\n"
                "  --dst R           the root, 0..N-1                      (default 0)\n"
-               "  --bytes B         bytes each sender sends, a multiple of 16 (default 1024)\n"
+               "  --bytes B         bytes each sender sends, a multiple of 4 (default 1024)\n"
                "  --block-size N    threads per block, 1..1024           (default 256)\n"
                "  --reps N          timed launches, one CSV row each     (default 21)\n"
                "  --warmup N        untimed launches before them         (default 10)\n");
 
     // ---- check the arguments, pick the kernel
     const char* method = TRANSFER_METHOD[a.method];
-    void (*kernel)(int, int, int, uint4*) = nullptr;
+    void (*kernel)(int, int, int, int*) = nullptr;
     if (strcmp(method, "dsmem-push") == 0) kernel = push;
     if (strcmp(method, "dsmem-pull") == 0) kernel = pull;
     if (strcmp(method, "gmem-ldst") == 0)  kernel = global;
@@ -201,15 +200,15 @@ int main(int argc, char** argv) {
         fprintf(stderr, "gather: --dst (the root) must be 0..%d\n", n - 1);
         return 1;
     }
-    if (a.bytes < 16 || a.bytes % 16) {
-        fprintf(stderr, "gather: --bytes must be a positive multiple of 16\n");
+    if (a.bytes < 4 || a.bytes % 4) {
+        fprintf(stderr, "gather: --bytes must be a positive multiple of 4\n");
         return 1;
     }
     if (a.block_size < 1 || a.block_size > 1024) {
         fprintf(stderr, "gather: --block-size must be 1..1024\n");
         return 1;
     }
-    const int words = a.bytes / 16;
+    const int words = a.bytes / 4;
     const long long total_bytes = (long long)(n - 1) * a.bytes;   // what the root receives
 
     // ---- shared memory: the root's N - 1 slots (a sender uses the first one for its bytes)
@@ -224,7 +223,7 @@ int main(int argc, char** argv) {
     CUDA_CHECK(cudaFuncSetAttribute((const void*)kernel,
                                     cudaFuncAttributeMaxDynamicSharedMemorySize, (int)smem));
     if (n > 8) allow_big_clusters((const void*)kernel);
-    uint4* global_slots = nullptr;
+    int* global_slots = nullptr;
     CUDA_CHECK(cudaMalloc(&global_slots, total_bytes));
     cudaLaunchAttribute attr;
     const cudaLaunchConfig_t cfg = cluster_config(n, a.block_size, n, &attr, (size_t)smem);
