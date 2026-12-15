@@ -1715,8 +1715,10 @@ cluster.sync();
   \begin{itemize}\itemsep5pt
     \item \textbf{DSMEM outperforms GMEM for exchanges $\le$ 4\,KiB}: no round trip through L2.
     \item Above that, GMEM wins: it moves large buffers faster than the SM-to-SM path.
-    \item \textbf{It depends a lot on which SMs talk}: pull from rank 11 $\to$ 10 is clearly faster
-          than rank 1 $\to$ 0 --- again the interconnect topology (TPC distance to the hub).
+    \item \textbf{DSMEM depends a lot on which SMs talk}: at 32\,KiB, 256 threads, rank 11 $\to$ 10 takes
+          5.3\,k cycles by pull and 9.0\,k by push, rank 1 $\to$ 0 9.3\,k and 17.3\,k ---
+          again the interconnect topology (TPC distance to the hub).
+    \item \textbf{Global memory barely does}: 4.4\,k (11 $\to$ 10) vs 4.5\,k cycles (1 $\to$ 0).
   \end{itemize}
 \end{frame}
 
