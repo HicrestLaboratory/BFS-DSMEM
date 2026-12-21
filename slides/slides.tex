@@ -1670,10 +1670,12 @@ cluster.sync();
   \footnotesize
   The simplest case: \textbf{two SMs exchange $x$ bytes}. Three ways to do it:
   \begin{itemize}\itemsep4pt
-    \item \textbf{DSMEM push}: block A writes directly into block B's shared memory, then B reads it.
-    \item \textbf{DSMEM pull}: block A writes into its \emph{own} shared memory, block B reads it from there.
-    \item \textbf{GMEM}: block A writes into a global-memory buffer; after synchronization, block B reads it.
+    \item \textbf{DSMEM push}: block A writes directly into block B's shared memory.
+    \item \textbf{DSMEM pull}: block A writes into its \emph{own} shared memory, block B copies it into its own.
+    \item \textbf{GMEM}: block A writes into a global-memory buffer; after synchronization, block B copies it
+          into its shared memory.
   \end{itemize}
+  At the end the data is in B's shared memory, as for the root of the gather; every word is checked.
   \vspace{0.3em}
   Time $=$ cycles of the slower of sender and receiver, synchronization included;
   $x$ from 16\,B to 32\,KiB, 32--1024 threads per block.
@@ -1713,12 +1715,20 @@ cluster.sync();
   \vspace{0.4em}
   \footnotesize
   \begin{itemize}\itemsep5pt
-    \item \textbf{DSMEM outperforms GMEM up to 2\,KiB on rank 1 $\to$ 0 and up to 4\,KiB on 11 $\to$ 10}
-          (pull, 256 threads): no round trip through L2. Above that, GMEM wins.
+    \item \textbf{DSMEM pull outperforms GMEM at every size up to 256 threads}, on both pairs: no round
+          trip through L2. With 512 and 1024 threads GMEM wins only on rank 1 $\to$ 0 from 16\,KiB
+          (32\,KiB, 1024 threads: 5.4\,k vs 8.7\,k cycles).
+    \item \textbf{Push does not depend on the threads}: 16.3\,k cycles at 32\,KiB, 1 $\to$ 0, from 32 to
+          1024 threads (the receiving SM takes $\sim$2\,B/cycle). Pull and GMEM halve with every doubling
+          up to 256 threads (pull: 69\,k at 32 threads, 9.7\,k at 256). So push wins up to 128 threads,
+          and for small messages at any count (709 vs 1009 cycles by pull at 128\,B, 256 threads).
     \item \textbf{DSMEM depends a lot on which SMs talk}: at 32\,KiB, 256 threads, rank 11 $\to$ 10 takes
-          5.3\,k cycles by pull and 9.0\,k by push, rank 1 $\to$ 0 9.3\,k and 17.3\,k ---
-          again the interconnect topology (TPC distance to the hub).
-    \item \textbf{Global memory barely does}: 4.0\,k (11 $\to$ 10) vs 4.4\,k cycles (1 $\to$ 0).
+          7.2\,k cycles by pull and 8.0\,k by push, rank 1 $\to$ 0 9.7\,k and 16.3\,k ---
+          again the interconnect topology (TPC distance to the hub). GMEM: 12.8\,k vs 13.9\,k.
+    \item \textbf{The copy into shared memory costs GMEM the most}: 13.9\,k cycles at 32\,KiB (256 threads,
+          1 $\to$ 0), 4.4\,k when the receiver only added the words up. The compiler does not move a
+          load before the previous iteration's shared store, so each thread waits for one global load
+          per word.
   \end{itemize}
 \end{frame}
 

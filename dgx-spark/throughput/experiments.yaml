@@ -90,18 +90,19 @@ jobs:
   # Point to point, the kernels of the paper's copy.cu (p2p.cu): --bytes from
   # one block to another, through DSMEM (push / pull) or global memory, on
   # ranks 1 -> 0 of a 2-block cluster and on 11 -> 10 of a 12-block cluster
-  # (the fastest DSMEM pair), 4-byte accesses. Plot: plot-p2p.json.
+  # (the fastest DSMEM pair), 4-byte accesses; the receiver copies the data
+  # into its shared memory. Plot: plot-p2p.json.
   - config: local
     variables:
       reps: [21]
       bytes: [16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768]
       block_size: [32, 64, 128, 256, 512, 1024]
-    command: "build/p2p --method {method} --src {src} --dst {dst} --bytes {bytes} --block-size {block_size} --reps {reps}"
+    command: "build/p2p --method {method} --cluster-size {cluster_size} --src {src} --dst {dst} --bytes {bytes} --block-size {block_size} --reps {reps}"
     config_jobs:
       - tag: "p2p_{method}_p{src}-{dst}_b{bytes}_t{block_size}"
-        variables: {method: [dsmem-push, dsmem-pull, gmem-ldst], src: [1], dst: [0]}
+        variables: {method: [dsmem-push, dsmem-pull, gmem-ldst], cluster_size: [2], src: [1], dst: [0]}
       - tag: "p2p_{method}_p{src}-{dst}_b{bytes}_t{block_size}"
-        variables: {method: [dsmem-push, dsmem-pull, gmem-ldst], src: [11], dst: [10]}
+        variables: {method: [dsmem-push, dsmem-pull, gmem-ldst], cluster_size: [12], src: [11], dst: [10]}
 
   # The same gather with kernels written for it alone (gather.cu, p2p.cu's
   # kernels widened to N - 1 senders): --bytes from every other block to the
