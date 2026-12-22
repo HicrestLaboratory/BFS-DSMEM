@@ -1622,52 +1622,62 @@ cluster.sync();
   The simplest case: \textbf{two SMs exchange $x$ bytes}. Three ways to do it:
   \begin{itemize}\itemsep4pt
     \item \textbf{DSMEM push}: block A writes directly into block B's shared memory, then B reads it.
-    \item \textbf{DSMEM pull}: block A writes into its \emph{own} shared memory, block B reads it from there.
+    \item \textbf{DSMEM pull}: block A writes into its \emph{own} shared memory, block B reads it remotely.
     \item \textbf{GMEM}: block A writes into a global-memory buffer; after synchronization, block B reads it.
   \end{itemize}
+  Reading $=$ every thread adds its words to a counter (\texttt{counter += buffer[i]}); the sum is checked.
+
   \vspace{0.3em}
   Time $=$ cycles of the slower of sender and receiver, synchronization included;
   $x$ from 16\,B to 32\,KiB, 32--1024 threads per block.
+
+  \vspace{0.3em}
+  \textbf{Point to point and reduce were measured on an H200 SXM} (Modal, 1.98\,GHz), not on the H200 NVL
+  of \texttt{isarco} used in the rest of these slides.
 \end{frame}
 
 \begin{frame}{Point to point: 32 threads per block}
   \centering
-  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{h200/images/throughput/plot-p2p_p2p-32-threads.png}
+  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{h200/images/throughput-sxm/plot-p2p_p2p-32-threads.png}
 \end{frame}
 
 \begin{frame}{Point to point: 64 threads per block}
   \centering
-  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{h200/images/throughput/plot-p2p_p2p-64-threads.png}
+  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{h200/images/throughput-sxm/plot-p2p_p2p-64-threads.png}
 \end{frame}
 
 \begin{frame}{Point to point: 128 threads per block}
   \centering
-  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{h200/images/throughput/plot-p2p_p2p-128-threads.png}
+  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{h200/images/throughput-sxm/plot-p2p_p2p-128-threads.png}
 \end{frame}
 
 \begin{frame}{Point to point: 256 threads per block}
   \centering
-  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{h200/images/throughput/plot-p2p_p2p-256-threads.png}
+  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{h200/images/throughput-sxm/plot-p2p_p2p-256-threads.png}
 \end{frame}
 
 \begin{frame}{Point to point: 512 threads per block}
   \centering
-  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{h200/images/throughput/plot-p2p_p2p-512-threads.png}
+  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{h200/images/throughput-sxm/plot-p2p_p2p-512-threads.png}
 \end{frame}
 
 \begin{frame}{Point to point: 1024 threads per block}
   \centering
-  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{h200/images/throughput/plot-p2p_p2p-1024-threads.png}
+  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{h200/images/throughput-sxm/plot-p2p_p2p-1024-threads.png}
 \end{frame}
 
-\begin{frame}{Point to point: what we learn}
+\begin{frame}{Point to point: what we learn (H200 SXM)}
   \vspace{0.4em}
   \footnotesize
   \begin{itemize}\itemsep5pt
-    \item \textbf{DSMEM outperforms GMEM at every size, 16\,B to 32\,KiB}: at 32\,KiB, 256 threads, push 3.9\,k cycles, pull 9.7\,k, global 12.9\,k.
-    \item Above 32\,KiB not measured.
-    \item \textbf{Which SMs talk barely matters here}: pull from rank 11 $\to$ 10 and from rank 1 $\to$ 0
-          take 1693 and 1695 cycles at 4\,KiB.
+    \item \textbf{DSMEM outperforms GMEM at every size and thread count}, push first: at 128\,B, 1 $\to$ 0,
+          256 threads: push 1061, pull 1240, GMEM 1764 cycles; at 32\,KiB 3.1\,k, 3.4\,k and 4.0\,k.
+    \item \textbf{Small messages cost as much as on the GB10} (1056, 1240, 1667 cycles). The difference is the push
+          of large ones: 3.1\,k cycles at 32\,KiB against 17.3\,k.
+    \item \textbf{Few threads}: with 32, the loads in flight are the limit: at 32\,KiB pull 11.1\,k, GMEM 12.5\,k.
+          The push, which does not wait, takes 6.5\,k.
+    \item \textbf{Which SMs talk barely matters here}: at 32\,KiB, 256 threads, 15 $\to$ 14 and 1 $\to$ 0 take
+          3381 and 3447 cycles by pull, 3086 and 3095 by push.
   \end{itemize}
 \end{frame}
 
@@ -1679,6 +1689,47 @@ cluster.sync();
   \scriptsize
   The same paper reports DSMEM's speedup over global memory, but using H100 PCIe with \textbf{32 threads} moving
   \texttt{uint8\_t} (\textbf{1\,B}) elements...
+\end{frame}
+
+% ============================================================ reduce: method
+\begin{frame}{Reduce: $N-1$ senders, one root (H200 SXM)}
+  \vspace{0.3em}
+  \footnotesize
+  The first collective: every block of a cluster but the root sends \textbf{$S$ bytes}, and the root adds
+  all $(N-1)\,S$ of them up (\texttt{reduce.cu}, the p2p kernels widened to $N-1$ senders):
+  \begin{itemize}\itemsep3pt
+    \item \textbf{DSMEM push}: every sender writes its slot of the root's shared memory; the root reads it locally.
+    \item \textbf{DSMEM pull}: every sender writes its own shared memory; the root reads all of them remotely.
+    \item \textbf{GMEM}: every sender writes its slot of a global buffer; the root reads it.
+  \end{itemize}
+  \vspace{0.3em}
+  Time $=$ the slower of root and senders: senders write, \texttt{cluster.sync()}, every thread of the root adds
+  its words to a counter. $S$ from 128\,B to 8\,KiB, 256 threads per block, 4-byte (int) accesses,
+  clusters of 2 to 16 blocks. The sum is checked after the timed part.
+\end{frame}
+
+\begin{frame}{Reduce: by cluster size (H200 SXM)}
+  \centering
+  \includegraphics[width=0.96\linewidth,height=0.8\textheight,keepaspectratio]{h200/images/throughput-sxm/plot-reduce_reduce-by-cluster-size.png}
+\end{frame}
+
+\begin{frame}{Reduce: where the root is (H200 SXM)}
+  \centering
+  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{h200/images/throughput-sxm/plot-reduce_reduce-where-the-root-is.png}
+\end{frame}
+
+\begin{frame}{Reduce: what we learn (H200 SXM)}
+  \vspace{0.3em}
+  \footnotesize
+  \begin{itemize}\itemsep5pt
+    \item \textbf{Push outperforms GMEM almost everywhere}: at 128\,B per sender 1084 against 1746 cycles with
+          $N = 2$, 1608 against 2105 with $N = 16$. The exception: $N = 16$, 8\,KiB, 6.4\,k against 6.2\,k.
+    \item \textbf{Pull is good only for small messages}: $N = 16$, 1643 cycles at 128\,B, but 16.0\,k at 8\,KiB.
+    \item \textbf{Everything enters through one SM}: the root takes $\sim$19\,B/cycle by push, $\sim$8 by pull,
+          $\sim$20 from L2 ($N = 16$, 120\,KiB in all). On the GB10 the push stops at $\sim$2\,B/cycle.
+    \item \textbf{Where the root is barely matters}: root 14 instead of root 0 changes the push by less than 3\%
+          and the pull by at most 7\%.
+  \end{itemize}
 \end{frame}
 
 % ============================================================ a2av: method
