@@ -109,7 +109,7 @@ the DSMEM latency matrix ([`../latency`](../latency/README.md)), a completely
 different experiment. The simplest explanation is one meeting point per GPC
 that all traffic crosses; timing cannot tell it from a bus or a crossbar.
 
-On the H200 the median goes from 282 to 309 cycles, without such a clean pattern.
+On the H200 the median goes from 282 to 310 cycles, without such a clean pattern.
 
 ## For a cluster-based BFS
 
