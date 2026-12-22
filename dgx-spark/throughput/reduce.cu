@@ -12,8 +12,8 @@
 //               buffer; after the barrier the root reads them
 //   Reading = every thread of the root adds its words to a counter in a
 //   register, as in p2p.cu. The final sum of those counters, one per thread,
-//   is outside the timed part. The kernels take bytes, not words, so
-//   that the compiler unrolls the loops (see p2p.cu).
+//   is outside the timed part. The loops step by a signed blockDimX so
+//   that the compiler unrolls them (see p2p.cu).
 //   Root 0 sits on physical SM 0 (the worst TPC for DSMEM), root 10 of a
 //   12-block cluster on SM 40 on GB10 (the best): the CSV has the root's SM.
 //
@@ -85,6 +85,7 @@ __global__ void push(int bytes, int root, int launch, int* /*global_slots*/) {
     const int rank = (int)cluster.block_rank();
     unsigned counter = 0;
     const int words = bytes / sizeof(int);
+    const int blockDimX = blockDim.x;   // signed: see above
     const int total = ((int)cluster.num_blocks() - 1) * bytes / sizeof(int);
     int* my_slot = cluster.map_shared_rank(smem, root) + slot_of(rank, root) * words;
 
@@ -92,12 +93,12 @@ __global__ void push(int bytes, int root, int launch, int* /*global_slots*/) {
     const long long start = clock64();
 
     if (rank != root)
-        for (int w = threadIdx.x; w < words; w += blockDim.x) my_slot[w] = word(rank, w, launch);
+        for (int w = threadIdx.x; w < words; w += blockDimX) my_slot[w] = word(rank, w, launch);
 
     cluster.sync();   // every slot written and visible
 
     if (rank == root)
-        for (int i = threadIdx.x; i < total; i += blockDim.x) counter += smem[i];
+        for (int i = threadIdx.x; i < total; i += blockDimX) counter += smem[i];
 
     finish(cluster, rank, root, start, counter);
 }
@@ -113,6 +114,7 @@ __global__ void pull(int bytes, int root, int launch, int* /*global_slots*/) {
     const int rank = (int)cluster.block_rank();
     unsigned counter = 0;
     const int words = bytes / sizeof(int);
+    const int blockDimX = blockDim.x;   // signed: see above
     const int senders = (int)cluster.num_blocks() - 1;
     const int total = senders * bytes / sizeof(int);
     if (threadIdx.x < senders) sender[threadIdx.x] = cluster.map_shared_rank(smem, rank_of(threadIdx.x, root));
@@ -121,12 +123,12 @@ __global__ void pull(int bytes, int root, int launch, int* /*global_slots*/) {
     const long long start = clock64();
 
     if (rank != root)
-        for (int w = threadIdx.x; w < words; w += blockDim.x) smem[w] = word(rank, w, launch);
+        for (int w = threadIdx.x; w < words; w += blockDimX) smem[w] = word(rank, w, launch);
 
     cluster.sync();   // every sender's bytes written and visible
 
     if (rank == root)
-        for (int i = threadIdx.x; i < total; i += blockDim.x) counter += sender[i / words][i % words];
+        for (int i = threadIdx.x; i < total; i += blockDimX) counter += sender[i / words][i % words];
 
     finish(cluster, rank, root, start, counter);
 }
@@ -140,6 +142,7 @@ __global__ void global(int bytes, int root, int launch, int* global_slots) {
     const int rank = (int)cluster.block_rank();
     unsigned counter = 0;
     const int words = bytes / sizeof(int);
+    const int blockDimX = blockDim.x;   // signed: see above
     const int total = ((int)cluster.num_blocks() - 1) * bytes / sizeof(int);
     int* my_slot = global_slots + slot_of(rank, root) * words;
 
@@ -147,12 +150,12 @@ __global__ void global(int bytes, int root, int launch, int* global_slots) {
     const long long start = clock64();
 
     if (rank != root)
-        for (int w = threadIdx.x; w < words; w += blockDim.x) my_slot[w] = word(rank, w, launch);
+        for (int w = threadIdx.x; w < words; w += blockDimX) my_slot[w] = word(rank, w, launch);
 
     cluster.sync();   // every slot written and visible
 
     if (rank == root)
-        for (int i = threadIdx.x; i < total; i += blockDim.x) counter += global_slots[i];
+        for (int i = threadIdx.x; i < total; i += blockDimX) counter += global_slots[i];
 
     finish(cluster, rank, root, start, counter);
 }
