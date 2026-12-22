@@ -1670,12 +1670,11 @@ cluster.sync();
   \footnotesize
   The simplest case: \textbf{two SMs exchange $x$ bytes}. Three ways to do it:
   \begin{itemize}\itemsep4pt
-    \item \textbf{DSMEM push}: block A writes directly into block B's shared memory.
-    \item \textbf{DSMEM pull}: block A writes into its \emph{own} shared memory, block B copies it into its own.
-    \item \textbf{GMEM}: block A writes into a global-memory buffer; after synchronization, block B copies it
-          into its shared memory.
+    \item \textbf{DSMEM push}: block A writes directly into block B's shared memory; B reads it locally.
+    \item \textbf{DSMEM pull}: block A writes into its \emph{own} shared memory, block B reads it remotely.
+    \item \textbf{GMEM}: block A writes into a global-memory buffer; after synchronization, block B reads it.
   \end{itemize}
-  At the end the data is in B's shared memory, as for the root of the gather; every word is checked.
+  Reading $=$ every thread adds its words to a counter (\texttt{counter += buffer[i]}); the sum is checked.
   \vspace{0.3em}
   Time $=$ cycles of the slower of sender and receiver, synchronization included;
   $x$ from 16\,B to 32\,KiB, 32--1024 threads per block.
@@ -1715,20 +1714,16 @@ cluster.sync();
   \vspace{0.4em}
   \footnotesize
   \begin{itemize}\itemsep5pt
-    \item \textbf{DSMEM pull outperforms GMEM at every size up to 256 threads}, on both pairs: no round
-          trip through L2. With 512 and 1024 threads GMEM wins only on rank 1 $\to$ 0 from 16\,KiB
-          (32\,KiB, 1024 threads: 5.4\,k vs 8.7\,k cycles).
-    \item \textbf{Push does not depend on the threads}: 16.3\,k cycles at 32\,KiB, 1 $\to$ 0, from 32 to
-          1024 threads (the receiving SM takes $\sim$2\,B/cycle). Pull and GMEM halve with every doubling
-          up to 256 threads (pull: 69\,k at 32 threads, 9.7\,k at 256). So push wins up to 128 threads,
-          and for small messages at any count (709 vs 1009 cycles by pull at 128\,B, 256 threads).
-    \item \textbf{DSMEM depends a lot on which SMs talk}: at 32\,KiB, 256 threads, rank 11 $\to$ 10 takes
-          7.2\,k cycles by pull and 8.0\,k by push, rank 1 $\to$ 0 9.7\,k and 16.3\,k ---
-          again the interconnect topology (TPC distance to the hub). GMEM: 12.8\,k vs 13.9\,k.
-    \item \textbf{The copy into shared memory costs GMEM the most}: 13.9\,k cycles at 32\,KiB (256 threads,
-          1 $\to$ 0), 4.4\,k when the receiver only added the words up. The compiler does not move a
-          load before the previous iteration's shared store, so each thread waits for one global load
-          per word.
+    \item \textbf{Small messages: DSMEM wins}, push first: at 128\,B, 1 $\to$ 0, 256 threads: push 1002, pull 1247,
+          GMEM 1616 cycles. No round trip through L2.
+    \item \textbf{Large messages: GMEM wins}, with 256 threads from 4\,KiB on 1 $\to$ 0 and from 8\,KiB on 11 $\to$ 10.
+          At 32\,KiB, 1 $\to$ 0: GMEM 4.1\,k, pull 6.9\,k, push 17.3\,k. With 32 threads the loads in flight are
+          the limit, and on 11 $\to$ 10 DSMEM wins at every size.
+    \item \textbf{Push does not depend on the threads}: 17--18\,k cycles at 32\,KiB, 1 $\to$ 0, from 32 to 1024
+          threads: the receiving SM takes $\sim$2\,B/cycle.
+    \item \textbf{DSMEM depends a lot on which SMs talk}: at 32\,KiB, 256 threads, 11 $\to$ 10 takes 4.2\,k cycles
+          by pull and 9.0\,k by push, 1 $\to$ 0 6.9\,k and 17.3\,k --- again the interconnect topology
+          (TPC distance to the hub). GMEM: 3.9\,k vs 4.1\,k.
   \end{itemize}
 \end{frame}
 
@@ -1742,56 +1737,45 @@ cluster.sync();
   \texttt{uint8\_t} (\textbf{1\,B}) elements...
 \end{frame}
 
-% ============================================================ gather: method
-\begin{frame}{Gather: $N-1$ senders, one root}
+% ============================================================ reduce: method
+\begin{frame}{Reduce: $N-1$ senders, one root}
   \vspace{0.3em}
   \footnotesize
-  The first collective: every block of a cluster but the root sends \textbf{$S$ bytes}, and at the end
-  the root has all $(N-1)\,S$ of them in its shared memory (\texttt{gather.cu}, the p2p kernels widened
-  to $N-1$ senders):
+  The first collective: every block of a cluster but the root sends \textbf{$S$ bytes}, and the root adds
+  all $(N-1)\,S$ of them up (\texttt{reduce.cu}, the p2p kernels widened to $N-1$ senders):
   \begin{itemize}\itemsep3pt
-    \item \textbf{DSMEM push}: every sender writes its bytes into its slot of the root's shared memory.
-    \item \textbf{DSMEM pull}: every sender writes its own shared memory; the root copies all of them.
-    \item \textbf{GMEM}: every sender writes its slot of a global buffer; the root copies it.
+    \item \textbf{DSMEM push}: every sender writes its slot of the root's shared memory; the root reads it locally.
+    \item \textbf{DSMEM pull}: every sender writes its own shared memory; the root reads all of them remotely.
+    \item \textbf{GMEM}: every sender writes its slot of a global buffer; the root reads it.
   \end{itemize}
   \vspace{0.3em}
-  Time $=$ the slower of root and senders: senders write, \texttt{cluster.sync()}, root copies.
-  $S$ from 128\,B to 8\,KiB (at $N = 12$ the root receives 88\,KiB of its 99), 256 threads per block,
-  4-byte (int) accesses. Root 0 sits on SM 0 (worst TPC), root 10 on SM 40 (best).
-  Every word is checked after the timed part.
+  Time $=$ the slower of root and senders: senders write, \texttt{cluster.sync()}, every thread of the root adds
+  its words to a counter. $S$ from 128\,B to 8\,KiB, 256 threads per block, 4-byte (int) accesses.
+  Root 0 sits on SM 0 (worst TPC), root 10 on SM 40 (best). The sum is checked after the timed part.
 \end{frame}
 
-\begin{frame}{Gather: by cluster size}
+\begin{frame}{Reduce: by cluster size}
   \centering
-  \includegraphics[width=0.96\linewidth,height=0.8\textheight,keepaspectratio]{dgx-spark/images/throughput/plot-gather_gather-by-cluster-size.png}
+  \includegraphics[width=0.96\linewidth,height=0.8\textheight,keepaspectratio]{dgx-spark/images/throughput/plot-reduce_reduce-by-cluster-size.png}
 \end{frame}
 
-\begin{frame}{Gather: where the root is}
+\begin{frame}{Reduce: where the root is}
   \centering
-  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{dgx-spark/images/throughput/plot-gather_gather-where-the-root-is.png}
+  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{dgx-spark/images/throughput/plot-reduce_reduce-where-the-root-is.png}
 \end{frame}
 
-\begin{frame}{Gather: dedicated kernel vs trace replay}
-  \centering
-  \includegraphics[width=0.96\linewidth,height=0.74\textheight,keepaspectratio]{dgx-spark/images/throughput/plot-gather_gather-dedicated-kernel-vs-trace-replay.png}
-\end{frame}
-
-\begin{frame}{Gather: what we learn}
+\begin{frame}{Reduce: what we learn}
   \vspace{0.3em}
   \footnotesize
-  \begin{itemize}\itemsep4pt
-    \item \textbf{Small messages: the barrier is the cost.} At 128\,B per sender and $N = 12$:
-          push 1282, pull 1598, GMEM 1689 cycles; with $N = 2$ the push wins up to 2\,KiB (734 vs 1298 at 128\,B).
-    \item \textbf{Large messages: everything enters through one SM.} $N = 12$, 8\,KiB: push 43502, pull 30020,
-          GMEM 33520 cycles. The root takes $\sim$2\,B/cycle by push, $\sim$3 by pull or from L2:
-          with 4-byte words its copy loop is the limit. More senders do not add bandwidth.
-    \item \textbf{The root's TPC doubles the push}: root on SM 40 instead of SM 0, push 21218 (the best),
-          pull 27675, GMEM 30948.
-    \item \textbf{The trace replay} (16-byte words): +1000--2500 cycles at small $S$, its two
-          \texttt{cluster.sync()} per exchange; at 8\,KiB faster for pull (23671) and GMEM (9726):
-          16-byte loads.
-    \item \textbf{H200 SXM} (Modal, 16-byte version of the kernels): push 3665 vs GMEM 8896 cycles at
-          $N = 12$, 8\,KiB; its root takes $\sim$34\,B/cycle by push, from any SM.
+  \begin{itemize}\itemsep5pt
+    \item \textbf{Small messages: push wins.} At 128\,B per sender: push 1052, pull 1364, GMEM 1646 cycles with
+          $N = 2$; 1661, 1859, 1946 with $N = 12$.
+    \item \textbf{Large messages: GMEM wins}, from 4\,KiB per sender with $N = 2$, already from 512\,B with $N = 12$.
+          $N = 12$, 8\,KiB: GMEM 5.7\,k, pull 23.1\,k, push 45.4\,k cycles.
+    \item \textbf{Everything enters through one SM}: the root takes $\sim$2\,B/cycle by push, $\sim$4 by pull,
+          $\sim$16 from L2 (88\,KiB in all). More senders do not add DSMEM bandwidth.
+    \item \textbf{The root's TPC matters only for DSMEM}: root on SM 40 instead of SM 0, push 23.1\,k,
+          pull 14.9\,k, GMEM 5.8\,k. GMEM still wins.
   \end{itemize}
 \end{frame}
 

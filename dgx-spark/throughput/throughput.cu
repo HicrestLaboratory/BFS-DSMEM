@@ -73,7 +73,7 @@
 //     says so and stops.
 //   - Every message is rounded up to 16 bytes (the unit of the copies and of
 //     the copy engine). GB/s counts only the bytes of the trace.
-//   - One cluster, so at most 12 ranks on GB10.
+//   - One cluster, so at most 12 ranks on GB10, 16 on H200.
 //
 // OUTPUT (stdout, CSV): one row per block per repetition (see parser.py,
 // table a2av).
@@ -96,7 +96,7 @@ namespace cg = cooperative_groups;
 
 enum { DSMEM_PULL, DSMEM_PUSH, DSMEM_BULK, GMEM_LDST, GMEM_TMA, CLUSTER_SYNC };   // --method
 
-constexpr int MAX_RANKS = 12;   // table size; GB10 clusters stop at 12
+constexpr int MAX_RANKS = 16;   // table size: the largest cluster, 12 on GB10, 16 on H200
 constexpr int WORD = 16;        // bytes per uint4: the unit every message is counted in
 
 // ------------------------------------------------------------ memory layout
@@ -705,8 +705,9 @@ int main(int argc, char** argv) {
     // ---- the pattern
     const Pattern pat = read_trace(a.trace, a.avg_msgsize, a.cluster_size);
     const int p = pat.p;
-    if (p < 2 || p > 12) {
-        fprintf(stderr, "a2av: the trace has %d ranks; one cluster holds 2..12 blocks\n", p);
+    const int max_ranks = std::min(max_cluster_size(), MAX_RANKS);
+    if (p < 2 || p > max_ranks) {
+        fprintf(stderr, "a2av: the trace has %d ranks; one cluster holds 2..%d blocks\n", p, max_ranks);
         return 1;
     }
     if (a.block_size < p) {   // bulk and tma start one copy per thread

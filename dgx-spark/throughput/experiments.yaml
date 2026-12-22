@@ -1,12 +1,12 @@
 # SbatchMan batch definition: moving data between blocks (throughput.cu,
-# p2p.cu, gather.cu) and the bandwidth of shared memory (smem_bandwidth.cu).
+# p2p.cu, reduce.cu) and the bandwidth of shared memory (smem_bandwidth.cu).
 #
 # Run from the repository root (the job's working directory is where you launch):
 #     sbatchman launch -f dgx-spark/throughput/experiments.yaml [-t '<tag glob>']
 #     sbatchman launch -f dgx-spark/throughput/experiments.yaml -t 'p2p*'     # only the p2p jobs
 # and look at the results with
 #     sbatchman visualize --presets dgx-spark/throughput/plots.json
-#     (or plots-blocks.json, plot-p2p.json in the same folder)
+#     (or plots-blocks.json, plot-p2p.json, plot-reduce.json in the same folder)
 #
 # SbatchMan takes the cartesian product of the `variables` used by a command
 # and substitutes {name}. Tags become directory names under
@@ -59,14 +59,21 @@ jobs:
         variables: {distribution: [BROADCAST], avg_msgsize: [16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192]}
         command: "build/throughput --trace dgx-spark/throughput/traces/SYNTH_{distribution}_pairs.log --avg-msgsize {avg_msgsize} --method {method} --block-size {block_size} --reps {reps}"
       # Gather: every other rank -> the root, S bytes each, S = 128 B ... 8 KiB.
-      # Root rank 0 (SM 0, the worst TPC) in clusters of 2, 4, 8, 12; root
-      # rank 10 (SM 40, the best) in a cluster of 12. The trace holds every
-      # cluster size, --cluster-size picks one.
+      # Root rank 0 (SM 0, the worst TPC) in clusters of 2, 4, 8 and the
+      # largest (12 on GB10, 16 on H200); root = the last rank but one (on GB10
+      # rank 10, SM 40, the best) in the largest. The trace holds every cluster
+      # size, --cluster-size picks one.
       - tag: "a2av_{distribution}_n{cluster_size}_avg_msgsize_{avg_msgsize}_{method}"
-        variables: {distribution: [GATHER-SM0-SM1], cluster_size: [2, 4, 8, 12], avg_msgsize: [128, 256, 512, 1024, 2048, 4096, 8192]}
+        variables:
+          distribution: [GATHER-SM0-SM1]
+          cluster_size: {per_cluster: {dgx-spark: [2, 4, 8, 12], isarco: [2, 4, 8, 16]}}
+          avg_msgsize: [128, 256, 512, 1024, 2048, 4096, 8192]
         command: "build/throughput --trace dgx-spark/throughput/traces/SYNTH_{distribution}_pairs.log --cluster-size {cluster_size} --avg-msgsize {avg_msgsize} --method {method} --block-size {block_size} --reps {reps}"
       - tag: "a2av_{distribution}_n{cluster_size}_avg_msgsize_{avg_msgsize}_{method}"
-        variables: {distribution: [GATHER-SM10-SM11], cluster_size: [12], avg_msgsize: [128, 256, 512, 1024, 2048, 4096, 8192]}
+        variables:
+          distribution: {per_cluster: {dgx-spark: [GATHER-SM10-SM11], isarco: [GATHER-SM14-SM15]}}
+          cluster_size: {per_cluster: {dgx-spark: [12], isarco: [16]}}
+          avg_msgsize: [128, 256, 512, 1024, 2048, 4096, 8192]
         command: "build/throughput --trace dgx-spark/throughput/traces/SYNTH_{distribution}_pairs.log --cluster-size {cluster_size} --avg-msgsize {avg_msgsize} --method {method} --block-size {block_size} --reps {reps}"
 
   # Bandwidth of an SM's own shared memory (smem_bandwidth.cu), one block per
@@ -89,33 +96,42 @@ jobs:
 
   # Point to point, the kernels of the paper's copy.cu (p2p.cu): --bytes from
   # one block to another, through DSMEM (push / pull) or global memory, on
-  # ranks 1 -> 0 of a 2-block cluster and on 11 -> 10 of a 12-block cluster
-  # (the fastest DSMEM pair), 4-byte accesses; the receiver copies the data
-  # into its shared memory. Plot: plot-p2p.json.
+  # ranks 1 -> 0 of a 2-block cluster and on the last two ranks of the largest
+  # cluster (on GB10 11 -> 10, the fastest DSMEM pair), 4-byte accesses.
+  # Plot: plot-p2p.json.
   - config: local
     variables:
       reps: [21]
       bytes: [16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768]
       block_size: [32, 64, 128, 256, 512, 1024]
+      method: [dsmem-push, dsmem-pull, gmem-ldst]
     command: "build/p2p --method {method} --cluster-size {cluster_size} --src {src} --dst {dst} --bytes {bytes} --block-size {block_size} --reps {reps}"
     config_jobs:
       - tag: "p2p_{method}_p{src}-{dst}_b{bytes}_t{block_size}"
-        variables: {method: [dsmem-push, dsmem-pull, gmem-ldst], cluster_size: [2], src: [1], dst: [0]}
+        variables: {cluster_size: [2], src: [1], dst: [0]}
       - tag: "p2p_{method}_p{src}-{dst}_b{bytes}_t{block_size}"
-        variables: {method: [dsmem-push, dsmem-pull, gmem-ldst], cluster_size: [12], src: [11], dst: [10]}
+        variables:
+          cluster_size: {per_cluster: {dgx-spark: [12], isarco: [16]}}
+          src:          {per_cluster: {dgx-spark: [11], isarco: [15]}}
+          dst:          {per_cluster: {dgx-spark: [10], isarco: [14]}}
 
-  # The same gather with kernels written for it alone (gather.cu, p2p.cu's
-  # kernels widened to N - 1 senders): --bytes from every other block to the
-  # root. Root 0 (SM 0) in clusters of 2, 4, 8, 12; root 10 (SM 40) in 12.
+  # A reduce (reduce.cu, p2p.cu's kernels widened to N - 1 senders): the root
+  # adds up --bytes from every other block. Root 0 (SM 0) in every cluster
+  # size; the last rank but one (on GB10 rank 10, SM 40) in the largest.
+  # Plot: plot-reduce.json.
   - config: local
     variables:
       reps: [21]
       block_size: [256]
       method: [dsmem-push, dsmem-pull, gmem-ldst]
       bytes: [128, 256, 512, 1024, 2048, 4096, 8192]
-    command: "build/gather --method {method} --cluster-size {cluster_size} --dst {root} --bytes {bytes} --block-size {block_size} --reps {reps}"
+    command: "build/reduce --method {method} --cluster-size {cluster_size} --dst {root} --bytes {bytes} --block-size {block_size} --reps {reps}"
     config_jobs:
-      - tag: "gather_{method}_c{cluster_size}_r{root}_b{bytes}"
-        variables: {cluster_size: [2, 4, 8, 12], root: [0]}
-      - tag: "gather_{method}_c{cluster_size}_r{root}_b{bytes}"
-        variables: {cluster_size: [12], root: [10]}
+      - tag: "reduce_{method}_c{cluster_size}_r{root}_b{bytes}"
+        variables:
+          cluster_size: {per_cluster: {dgx-spark: [2, 4, 8, 12], isarco: [2, 4, 8, 16]}}
+          root: [0]
+      - tag: "reduce_{method}_c{cluster_size}_r{root}_b{bytes}"
+        variables:
+          cluster_size: {per_cluster: {dgx-spark: [12], isarco: [16]}}
+          root:         {per_cluster: {dgx-spark: [10], isarco: [14]}}

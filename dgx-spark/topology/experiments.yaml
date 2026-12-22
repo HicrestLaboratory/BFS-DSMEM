@@ -15,7 +15,7 @@ jobs:
     tag: "cluster_residency_block_size_{block_size}_cluster_size_{cluster_size}"
     variables:
       block_size: [32, 64, 128, 256, 512, 1024]
-      cluster_size: [1, 2, 4, 8, max]
+      cluster_size: {per_cluster: {dgx-spark: [1, 2, 4, 8, 12], isarco: [1, 2, 4, 8, 16]}}
     command: "build/cluster_residency --block-size {block_size} --cluster-size {cluster_size}"
 
   # L2 latency from every SM, with its measured GPC and TPC position (heatmap

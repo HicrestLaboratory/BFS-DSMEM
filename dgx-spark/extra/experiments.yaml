@@ -14,9 +14,9 @@ jobs:
     variables:
       memory: [global, private]
     command: "build/histogram-dsmem --memory {memory}"
-  # The bins split over a cluster: max = 12 on GB10, 16 on H200.
+  # The bins split over a cluster, up to the largest: 12 on GB10, 16 on H200.
   - config: local
     tag: "histogram-dsmem_dsmem_cluster_size_{cluster_size}"
     variables:
-      cluster_size: [2, 4, 8, max]
+      cluster_size: {per_cluster: {dgx-spark: [2, 4, 8, 12], isarco: [2, 4, 8, 16]}}
     command: "build/histogram-dsmem --memory dsmem --cluster-size {cluster_size}"

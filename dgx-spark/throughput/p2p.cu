@@ -3,22 +3,27 @@
 // are those of the paper's copy.cu (Luo et al., "Dissecting the NVIDIA Hopper
 // Architecture through Microbenchmarking"), with 4-byte (int) elements. What
 // changes: flags instead of a fixed sweep, one CSV row per launch, any
-// cluster size and any pair of ranks, the receiver copies the data into its
-// shared memory (as the root of gather.cu does), and the global buffer comes
-// from cudaMalloc (see GLOBAL).
+// cluster size and any pair of ranks, and the global buffer comes from
+// cudaMalloc (see GLOBAL).
 //
 // THE METHODS (--method; --cluster-size N blocks, the data goes from rank
 // --src to rank --dst)
-//   dsmem-push  the sender writes into the receiver's shared memory
-//   dsmem-pull  the sender writes its own shared memory, the receiver copies
-//               it into its own
-//   gmem-ldst   the sender writes a global buffer, the receiver copies it
-//               into its shared memory
+//   dsmem-push  the sender writes into the receiver's shared memory, the
+//               receiver reads it locally
+//   dsmem-pull  the sender writes its own shared memory, the receiver reads
+//               it remotely
+//   gmem-ldst   the sender writes a global buffer, the receiver reads it
+//   Reading = every thread adds its words to a counter in a register, as in
+//   the paper.
+//   The loops step by a signed `step`, not by blockDim.x: with an unsigned
+//   step the compiler cannot compute how many iterations a thread does, does
+//   not unroll, and every thread waits for each load before the next one
+//   (gmem-ldst, 32 KiB, 32 threads on GB10: 102.7k cycles instead of 13.2k).
 //
 // THE MEASUREMENT
 //   Every block reads clock64() after a first cluster.sync() and again at
-//   the end: the sender writes, cluster.sync(), the receiver copies (pull,
-//   gmem), __syncthreads(). The CSV gives the time of the receiver and of the
+//   the end: the sender writes, cluster.sync(), the receiver reads,
+//   __syncthreads(). The CSV gives the time of the receiver and of the
 //   sender, and their max: the transfer. Every thread of a block takes part,
 //   so --block-size / 32 is the number of warps that send (and that receive).
 //   --bytes is a multiple of 4, up to 32768. --warmup untimed launches come
@@ -26,8 +31,8 @@
 //
 // CORRECTNESS
 //   Every word carries its index and the launch number. After the timed
-//   part, the receiver checks every word of its shared memory; any mismatch
-//   stops the program.
+//   part the receiver's threads add their counters up, and the host compares
+//   the sum with the expected one; a mismatch stops the program.
 //
 // Build: make p2p
 // Run:   build/p2p --method dsmem-pull --cluster-size 4 --src 3 --dst 2 --bytes 4096
@@ -47,47 +52,45 @@ constexpr int MAX_INTS = MAX_BYTES / sizeof(int);
 namespace cg = cooperative_groups;
 
 // Per launch, written by the kernel: the time of [0] the receiver and [1]
-// the sender, in their SM's clock cycles, and the words the receiver found
-// wrong.
+// the sender, in their SM's clock cycles, and the sum of the words the
+// receiver read.
 __managed__ long long d_time[2];
-__managed__ unsigned d_wrong;
+__managed__ unsigned d_sum;
 
 // Every kernel: (words moved, sender, receiver, launch number, the global
 // buffer of gmem-ldst; unused by the others).
 typedef void (*Kernel)(int, int, int, int, int*);
 
 // Word i of launch `launch`.
-__device__ __forceinline__ int word(int i, int launch) { return launch * MAX_INTS + i; }
+__host__ __device__ __forceinline__ int word(int i, int launch) { return launch * MAX_INTS + i; }
 
-// The end of every kernel, after the timed part: the times, then the
-// receiver checks every word of its shared memory, then a last barrier:
-// a block's shared memory disappears when it exits, so nobody leaves while
-// another block might still be using it.
+// The end of every kernel, after the timed part: the times, the sum, then a
+// last barrier: a block's shared memory disappears when it exits, so nobody
+// leaves while another block might still be using it.
 __device__ __forceinline__ void finish(cg::cluster_group& cluster, int rank, int src, int dst,
-                                       long long start, const int* sdata, int words, int launch) {
+                                       long long start, unsigned counter) {
     __syncthreads();
     const long long end = clock64();
     if (threadIdx.x == 0) {
         if (rank == dst) d_time[0] = end - start;
         if (rank == src) d_time[1] = end - start;
     }
-    if (rank == dst) {
-        unsigned bad = 0;
-        for (int i = threadIdx.x; i < words; i += blockDim.x) bad += sdata[i] != word(i, launch);
-        if (bad) atomicAdd(&d_wrong, bad);
-    }
+    if (rank == dst) atomicAdd(&d_sum, counter);
     cluster.sync();
 }
 
 
 // -----------------------------------------------------------------------------
 // PUSH: remote writes through Distributed Shared Memory (DSMEM)
-// The sender writes directly into the receiver's shared memory.
+// The sender writes directly into the receiver's shared memory; the receiver
+// reads its own.
 // -----------------------------------------------------------------------------
 __global__ void push(int words, int src, int dst, int launch, int* /*buffer*/) {
     __shared__ int sdata[MAX_INTS];
     cg::cluster_group cluster = cg::this_cluster();
     const int rank = cluster.block_rank();
+    unsigned counter = 0;
+    const int step = blockDim.x;   // signed: see above
 
     // The receiver's shared memory, as seen by the sender.
     int* remote = cluster.map_shared_rank(sdata, dst);
@@ -96,23 +99,27 @@ __global__ void push(int words, int src, int dst, int launch, int* /*buffer*/) {
     const long long start = clock64();
 
     if (rank == src)
-        for (int i = threadIdx.x; i < words; i += blockDim.x) remote[i] = word(i, launch);
+        for (int i = threadIdx.x; i < words; i += step) remote[i] = word(i, launch);
 
     cluster.sync();   // every remote write complete and visible
 
-    finish(cluster, rank, src, dst, start, sdata, words, launch);
+    if (rank == dst)
+        for (int i = threadIdx.x; i < words; i += step) counter += sdata[i];
+
+    finish(cluster, rank, src, dst, start, counter);
 }
 
 
 // -----------------------------------------------------------------------------
 // PULL: remote reads through Distributed Shared Memory (DSMEM)
-// The sender writes its own shared memory; the receiver copies it into its
-// own.
+// The sender writes its own shared memory; the receiver reads it remotely.
 // -----------------------------------------------------------------------------
 __global__ void pull(int words, int src, int dst, int launch, int* /*buffer*/) {
     __shared__ int sdata[MAX_INTS];
     cg::cluster_group cluster = cg::this_cluster();
     const int rank = cluster.block_rank();
+    unsigned counter = 0;
+    const int step = blockDim.x;   // signed: see above
 
     // The sender's shared memory, as seen by the receiver.
     const int* remote = cluster.map_shared_rank(sdata, src);
@@ -121,21 +128,21 @@ __global__ void pull(int words, int src, int dst, int launch, int* /*buffer*/) {
     const long long start = clock64();
 
     if (rank == src)
-        for (int i = threadIdx.x; i < words; i += blockDim.x) sdata[i] = word(i, launch);
+        for (int i = threadIdx.x; i < words; i += step) sdata[i] = word(i, launch);
 
     cluster.sync();   // the sender's writes complete and visible
 
     if (rank == dst)
-        for (int i = threadIdx.x; i < words; i += blockDim.x) sdata[i] = remote[i];
+        for (int i = threadIdx.x; i < words; i += step) counter += remote[i];
 
-    finish(cluster, rank, src, dst, start, sdata, words, launch);
+    finish(cluster, rank, src, dst, start, counter);
 }
 
 
 // -----------------------------------------------------------------------------
 // GLOBAL: transfer through global memory
-// The sender writes a global buffer; the receiver copies it into its shared
-// memory. The baseline for the DSMEM push and pull.
+// The sender writes a global buffer; the receiver reads it. The baseline for
+// the DSMEM push and pull.
 //
 // The buffer comes from cudaMalloc and arrives as a kernel parameter. The
 // paper's static __device__ array costs ~230 cycles more per launch on GB10:
@@ -143,22 +150,23 @@ __global__ void pull(int words, int src, int dst, int launch, int* /*buffer*/) {
 // there, and no warm-up launch removes it.
 // -----------------------------------------------------------------------------
 __global__ void global(int words, int src, int dst, int launch, int* buffer) {
-    __shared__ int sdata[MAX_INTS];
     cg::cluster_group cluster = cg::this_cluster();
     const int rank = cluster.block_rank();
+    unsigned counter = 0;
+    const int step = blockDim.x;   // signed: see above
 
     cluster.sync();
     const long long start = clock64();
 
     if (rank == src)
-        for (int i = threadIdx.x; i < words; i += blockDim.x) buffer[i] = word(i, launch);
+        for (int i = threadIdx.x; i < words; i += step) buffer[i] = word(i, launch);
 
     cluster.sync();   // the global writes complete and visible
 
     if (rank == dst)
-        for (int i = threadIdx.x; i < words; i += blockDim.x) sdata[i] = buffer[i];
+        for (int i = threadIdx.x; i < words; i += step) counter += buffer[i];
 
-    finish(cluster, rank, src, dst, start, sdata, words, launch);
+    finish(cluster, rank, src, dst, start, counter);
 }
 
 
@@ -228,13 +236,16 @@ int main(int argc, char** argv) {
     // One launch, waited for and checked; `launches` numbers the words.
     int launches = 0;
     auto run = [&]() {
-        d_wrong = 0;
-        CUDA_CHECK(cudaLaunchKernelEx(&cfg, kernel, words, a.src, a.dst, launches++, buffer));
+        d_sum = 0;
+        CUDA_CHECK(cudaLaunchKernelEx(&cfg, kernel, words, a.src, a.dst, launches, buffer));
         CUDA_CHECK(cudaDeviceSynchronize());
-        if (d_wrong) {
-            fprintf(stderr, "p2p: %s: the receiver read %u WRONG words\n", method, d_wrong);
+        unsigned expected = 0;
+        for (int i = 0; i < words; i++) expected += word(i, launches);
+        if (d_sum != expected) {
+            fprintf(stderr, "p2p: %s: WRONG sum, %u instead of %u\n", method, d_sum, expected);
             exit(1);
         }
+        launches++;
     };
 
     for (int w = 0; w < a.warmup; w++) run();

@@ -48,7 +48,7 @@ jobs:
     tag: dsmem_cluster_size_{cluster_size}
     variables:
         reps: [21]
-        cluster_size: [2, 4, 8, max]
+        cluster_size: {per_cluster: {dgx-spark: [2, 4, 8, 12], isarco: [2, 4, 8, 16]}}
     command: "build/dsmem --cluster-size {cluster_size} --reps {reps} --steps {steps}"
 
   # Access pattern (--stride) at one representative configuration per kind

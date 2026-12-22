@@ -4,7 +4,7 @@ file format as the axccl traces next to this script.
 
     python3 dgx-spark/throughput/traces/make_synthetic_traces.py    (from the repository root)
 
-writes six files. The first four are for a cluster of 12 blocks (ranks):
+writes seven files. The first four are for a cluster of 12 blocks (ranks):
 
   P2P_SM0-SM1_pairs.log      rank 0 -> rank 1 only: the slowest DSMEM pair
                              (physical SM 0 -> SM 1; rank 0 sits on the worst TPC)
@@ -21,14 +21,16 @@ The direction follows cluster.cu: a block READS its target, so the data flows
 from the target to the reader. With `throughput --method dsmem-pull` the
 reader copies it, as in cluster.cu.
 
-The other two are a gather: every other rank -> the root, the same S bytes
-each (the root's own part stays where it is). gather.cu does the same with
-kernels written for it alone.
+The other three are a gather: every other rank -> the root, the same S bytes
+each (the root's own part stays where it is).
 
   SYNTH_GATHER-SM0-SM1_pairs.log    root = rank 0 (physical SM 0, the worst
-                                    TPC), clusters of 2, 4, 8 and 12 ranks
+                                    TPC), clusters of 2, 4, 8, 12 and 16
+                                    ranks (16: H200 only)
   SYNTH_GATHER-SM10-SM11_pairs.log  root = rank 10 (physical SM 40, the best
-                                    TPC), cluster of 12 ranks only
+                                    TPC on GB10), cluster of 12 ranks only
+  SYNTH_GATHER-SM14-SM15_pairs.log  root = rank 14, cluster of 16 ranks only:
+                                    the same on the H200
 
 They hold several cluster sizes for the same S, so throughput.cu takes
 --cluster-size to pick one. (Not GATHER_SM0-SM1_pairs.log: throughput.cu
@@ -77,13 +79,14 @@ def gather_to(root):
 
 # File name -> (pattern, cluster sizes, message sizes). throughput.cu labels a
 # trace with the text between the first `_` and `_pairs`: SM0-SM1, SM10-SM11,
-# RING, BROADCAST, GATHER-SM0-SM1, GATHER-SM10-SM11.
+# RING, BROADCAST, GATHER-SM0-SM1, GATHER-SM10-SM11, GATHER-SM14-SM15.
 PATTERNS = {"P2P_SM0-SM1_pairs.log": (p2p_0_to_1, [12], SIZES),
             "P2P_SM10-SM11_pairs.log": (p2p_10_to_11, [12], SIZES),
             "SYNTH_RING_pairs.log": (ring, [12], SIZES),
             "SYNTH_BROADCAST_pairs.log": (broadcast, [12], SIZES),
-            "SYNTH_GATHER-SM0-SM1_pairs.log": (gather_to(0), [2, 4, 8, 12], GATHER_SIZES),
-            "SYNTH_GATHER-SM10-SM11_pairs.log": (gather_to(10), [12], GATHER_SIZES)}
+            "SYNTH_GATHER-SM0-SM1_pairs.log": (gather_to(0), [2, 4, 8, 12, 16], GATHER_SIZES),
+            "SYNTH_GATHER-SM10-SM11_pairs.log": (gather_to(10), [12], GATHER_SIZES),
+            "SYNTH_GATHER-SM14-SM15_pairs.log": (gather_to(14), [16], GATHER_SIZES)}
 
 
 def write_trace(filename, sends, cluster_sizes, sizes):

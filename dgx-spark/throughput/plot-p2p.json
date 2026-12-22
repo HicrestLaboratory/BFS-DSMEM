@@ -9,7 +9,7 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT CASE WHEN method = 'gmem-ldst' AND src = 1 THEN 'global memory, rank 1 -> 0'\n            WHEN method = 'gmem-ldst' THEN 'global memory, rank 11 -> 10'\n            WHEN method = 'dsmem-push' AND src = 1 THEN 'dsmem push, rank 1 -> 0'\n            WHEN method = 'dsmem-push' THEN 'dsmem push, rank 11 -> 10'\n            WHEN src = 1 THEN 'dsmem pull, rank 1 -> 0'\n            ELSE 'dsmem pull, rank 11 -> 10' END AS way,\n       bytes, cycles\nFROM p2p\nWHERE block_size = 32\n",
+        "sql": "SELECT CASE method WHEN 'dsmem-push' THEN 'dsmem push'\n            WHEN 'dsmem-pull' THEN 'dsmem pull'\n            ELSE 'global memory' END || ', rank ' || src || ' -> ' || dst AS way,\n       bytes, cycles\nFROM p2p\nWHERE block_size = 32\n",
         "plotType": "line",
         "chartTitle": "point to point, 32 threads per block",
         "x": "bytes",
@@ -59,7 +59,7 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT CASE WHEN method = 'gmem-ldst' AND src = 1 THEN 'global memory, rank 1 -> 0'\n            WHEN method = 'gmem-ldst' THEN 'global memory, rank 11 -> 10'\n            WHEN method = 'dsmem-push' AND src = 1 THEN 'dsmem push, rank 1 -> 0'\n            WHEN method = 'dsmem-push' THEN 'dsmem push, rank 11 -> 10'\n            WHEN src = 1 THEN 'dsmem pull, rank 1 -> 0'\n            ELSE 'dsmem pull, rank 11 -> 10' END AS way,\n       bytes, cycles\nFROM p2p\nWHERE block_size = 32\n",
+            "sql": "SELECT CASE method WHEN 'dsmem-push' THEN 'dsmem push'\n            WHEN 'dsmem-pull' THEN 'dsmem pull'\n            ELSE 'global memory' END || ', rank ' || src || ' -> ' || dst AS way,\n       bytes, cycles\nFROM p2p\nWHERE block_size = 32\n",
             "plotType": "line",
             "chartTitle": "point to point, 32 threads per block",
             "x": "bytes",
@@ -91,7 +91,7 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT CASE WHEN method = 'gmem-ldst' AND src = 1 THEN 'global memory, rank 1 -> 0'\n            WHEN method = 'gmem-ldst' THEN 'global memory, rank 11 -> 10'\n            WHEN method = 'dsmem-push' AND src = 1 THEN 'dsmem push, rank 1 -> 0'\n            WHEN method = 'dsmem-push' THEN 'dsmem push, rank 11 -> 10'\n            WHEN src = 1 THEN 'dsmem pull, rank 1 -> 0'\n            ELSE 'dsmem pull, rank 11 -> 10' END AS way,\n       bytes, cycles\nFROM p2p\nWHERE block_size = 64\n",
+        "sql": "SELECT CASE method WHEN 'dsmem-push' THEN 'dsmem push'\n            WHEN 'dsmem-pull' THEN 'dsmem pull'\n            ELSE 'global memory' END || ', rank ' || src || ' -> ' || dst AS way,\n       bytes, cycles\nFROM p2p\nWHERE block_size = 64\n",
         "plotType": "line",
         "chartTitle": "point to point, 64 threads per block",
         "x": "bytes",
@@ -141,7 +141,7 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT CASE WHEN method = 'gmem-ldst' AND src = 1 THEN 'global memory, rank 1 -> 0'\n            WHEN method = 'gmem-ldst' THEN 'global memory, rank 11 -> 10'\n            WHEN method = 'dsmem-push' AND src = 1 THEN 'dsmem push, rank 1 -> 0'\n            WHEN method = 'dsmem-push' THEN 'dsmem push, rank 11 -> 10'\n            WHEN src = 1 THEN 'dsmem pull, rank 1 -> 0'\n            ELSE 'dsmem pull, rank 11 -> 10' END AS way,\n       bytes, cycles\nFROM p2p\nWHERE block_size = 64\n",
+            "sql": "SELECT CASE method WHEN 'dsmem-push' THEN 'dsmem push'\n            WHEN 'dsmem-pull' THEN 'dsmem pull'\n            ELSE 'global memory' END || ', rank ' || src || ' -> ' || dst AS way,\n       bytes, cycles\nFROM p2p\nWHERE block_size = 64\n",
             "plotType": "line",
             "chartTitle": "point to point, 64 threads per block",
             "x": "bytes",
@@ -173,7 +173,7 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT CASE WHEN method = 'gmem-ldst' AND src = 1 THEN 'global memory, rank 1 -> 0'\n            WHEN method = 'gmem-ldst' THEN 'global memory, rank 11 -> 10'\n            WHEN method = 'dsmem-push' AND src = 1 THEN 'dsmem push, rank 1 -> 0'\n            WHEN method = 'dsmem-push' THEN 'dsmem push, rank 11 -> 10'\n            WHEN src = 1 THEN 'dsmem pull, rank 1 -> 0'\n            ELSE 'dsmem pull, rank 11 -> 10' END AS way,\n       bytes, cycles\nFROM p2p\nWHERE block_size = 128\n",
+        "sql": "SELECT CASE method WHEN 'dsmem-push' THEN 'dsmem push'\n            WHEN 'dsmem-pull' THEN 'dsmem pull'\n            ELSE 'global memory' END || ', rank ' || src || ' -> ' || dst AS way,\n       bytes, cycles\nFROM p2p\nWHERE block_size = 128\n",
         "plotType": "line",
         "chartTitle": "point to point, 128 threads per block",
         "x": "bytes",
@@ -223,7 +223,7 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT CASE WHEN method = 'gmem-ldst' AND src = 1 THEN 'global memory, rank 1 -> 0'\n            WHEN method = 'gmem-ldst' THEN 'global memory, rank 11 -> 10'\n            WHEN method = 'dsmem-push' AND src = 1 THEN 'dsmem push, rank 1 -> 0'\n            WHEN method = 'dsmem-push' THEN 'dsmem push, rank 11 -> 10'\n            WHEN src = 1 THEN 'dsmem pull, rank 1 -> 0'\n            ELSE 'dsmem pull, rank 11 -> 10' END AS way,\n       bytes, cycles\nFROM p2p\nWHERE block_size = 128\n",
+            "sql": "SELECT CASE method WHEN 'dsmem-push' THEN 'dsmem push'\n            WHEN 'dsmem-pull' THEN 'dsmem pull'\n            ELSE 'global memory' END || ', rank ' || src || ' -> ' || dst AS way,\n       bytes, cycles\nFROM p2p\nWHERE block_size = 128\n",
             "plotType": "line",
             "chartTitle": "point to point, 128 threads per block",
             "x": "bytes",
@@ -255,7 +255,7 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT CASE WHEN method = 'gmem-ldst' AND src = 1 THEN 'global memory, rank 1 -> 0'\n            WHEN method = 'gmem-ldst' THEN 'global memory, rank 11 -> 10'\n            WHEN method = 'dsmem-push' AND src = 1 THEN 'dsmem push, rank 1 -> 0'\n            WHEN method = 'dsmem-push' THEN 'dsmem push, rank 11 -> 10'\n            WHEN src = 1 THEN 'dsmem pull, rank 1 -> 0'\n            ELSE 'dsmem pull, rank 11 -> 10' END AS way,\n       bytes, cycles\nFROM p2p\nWHERE block_size = 256\n",
+        "sql": "SELECT CASE method WHEN 'dsmem-push' THEN 'dsmem push'\n            WHEN 'dsmem-pull' THEN 'dsmem pull'\n            ELSE 'global memory' END || ', rank ' || src || ' -> ' || dst AS way,\n       bytes, cycles\nFROM p2p\nWHERE block_size = 256\n",
         "plotType": "line",
         "chartTitle": "point to point, 256 threads per block",
         "x": "bytes",
@@ -305,7 +305,7 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT CASE WHEN method = 'gmem-ldst' AND src = 1 THEN 'global memory, rank 1 -> 0'\n            WHEN method = 'gmem-ldst' THEN 'global memory, rank 11 -> 10'\n            WHEN method = 'dsmem-push' AND src = 1 THEN 'dsmem push, rank 1 -> 0'\n            WHEN method = 'dsmem-push' THEN 'dsmem push, rank 11 -> 10'\n            WHEN src = 1 THEN 'dsmem pull, rank 1 -> 0'\n            ELSE 'dsmem pull, rank 11 -> 10' END AS way,\n       bytes, cycles\nFROM p2p\nWHERE block_size = 256\n",
+            "sql": "SELECT CASE method WHEN 'dsmem-push' THEN 'dsmem push'\n            WHEN 'dsmem-pull' THEN 'dsmem pull'\n            ELSE 'global memory' END || ', rank ' || src || ' -> ' || dst AS way,\n       bytes, cycles\nFROM p2p\nWHERE block_size = 256\n",
             "plotType": "line",
             "chartTitle": "point to point, 256 threads per block",
             "x": "bytes",
@@ -337,7 +337,7 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT CASE WHEN method = 'gmem-ldst' AND src = 1 THEN 'global memory, rank 1 -> 0'\n            WHEN method = 'gmem-ldst' THEN 'global memory, rank 11 -> 10'\n            WHEN method = 'dsmem-push' AND src = 1 THEN 'dsmem push, rank 1 -> 0'\n            WHEN method = 'dsmem-push' THEN 'dsmem push, rank 11 -> 10'\n            WHEN src = 1 THEN 'dsmem pull, rank 1 -> 0'\n            ELSE 'dsmem pull, rank 11 -> 10' END AS way,\n       bytes, cycles\nFROM p2p\nWHERE block_size = 512\n",
+        "sql": "SELECT CASE method WHEN 'dsmem-push' THEN 'dsmem push'\n            WHEN 'dsmem-pull' THEN 'dsmem pull'\n            ELSE 'global memory' END || ', rank ' || src || ' -> ' || dst AS way,\n       bytes, cycles\nFROM p2p\nWHERE block_size = 512\n",
         "plotType": "line",
         "chartTitle": "point to point, 512 threads per block",
         "x": "bytes",
@@ -387,7 +387,7 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT CASE WHEN method = 'gmem-ldst' AND src = 1 THEN 'global memory, rank 1 -> 0'\n            WHEN method = 'gmem-ldst' THEN 'global memory, rank 11 -> 10'\n            WHEN method = 'dsmem-push' AND src = 1 THEN 'dsmem push, rank 1 -> 0'\n            WHEN method = 'dsmem-push' THEN 'dsmem push, rank 11 -> 10'\n            WHEN src = 1 THEN 'dsmem pull, rank 1 -> 0'\n            ELSE 'dsmem pull, rank 11 -> 10' END AS way,\n       bytes, cycles\nFROM p2p\nWHERE block_size = 512\n",
+            "sql": "SELECT CASE method WHEN 'dsmem-push' THEN 'dsmem push'\n            WHEN 'dsmem-pull' THEN 'dsmem pull'\n            ELSE 'global memory' END || ', rank ' || src || ' -> ' || dst AS way,\n       bytes, cycles\nFROM p2p\nWHERE block_size = 512\n",
             "plotType": "line",
             "chartTitle": "point to point, 512 threads per block",
             "x": "bytes",
@@ -419,7 +419,7 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT CASE WHEN method = 'gmem-ldst' AND src = 1 THEN 'global memory, rank 1 -> 0'\n            WHEN method = 'gmem-ldst' THEN 'global memory, rank 11 -> 10'\n            WHEN method = 'dsmem-push' AND src = 1 THEN 'dsmem push, rank 1 -> 0'\n            WHEN method = 'dsmem-push' THEN 'dsmem push, rank 11 -> 10'\n            WHEN src = 1 THEN 'dsmem pull, rank 1 -> 0'\n            ELSE 'dsmem pull, rank 11 -> 10' END AS way,\n       bytes, cycles\nFROM p2p\nWHERE block_size = 1024\n",
+        "sql": "SELECT CASE method WHEN 'dsmem-push' THEN 'dsmem push'\n            WHEN 'dsmem-pull' THEN 'dsmem pull'\n            ELSE 'global memory' END || ', rank ' || src || ' -> ' || dst AS way,\n       bytes, cycles\nFROM p2p\nWHERE block_size = 1024\n",
         "plotType": "line",
         "chartTitle": "point to point, 1024 threads per block",
         "x": "bytes",
@@ -469,7 +469,7 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT CASE WHEN method = 'gmem-ldst' AND src = 1 THEN 'global memory, rank 1 -> 0'\n            WHEN method = 'gmem-ldst' THEN 'global memory, rank 11 -> 10'\n            WHEN method = 'dsmem-push' AND src = 1 THEN 'dsmem push, rank 1 -> 0'\n            WHEN method = 'dsmem-push' THEN 'dsmem push, rank 11 -> 10'\n            WHEN src = 1 THEN 'dsmem pull, rank 1 -> 0'\n            ELSE 'dsmem pull, rank 11 -> 10' END AS way,\n       bytes, cycles\nFROM p2p\nWHERE block_size = 1024\n",
+            "sql": "SELECT CASE method WHEN 'dsmem-push' THEN 'dsmem push'\n            WHEN 'dsmem-pull' THEN 'dsmem pull'\n            ELSE 'global memory' END || ', rank ' || src || ' -> ' || dst AS way,\n       bytes, cycles\nFROM p2p\nWHERE block_size = 1024\n",
             "plotType": "line",
             "chartTitle": "point to point, 1024 threads per block",
             "x": "bytes",

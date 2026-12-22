@@ -109,18 +109,19 @@ run at the same time, with and without clusters)
 Table `p2p` (dgx-spark/throughput/p2p.cu: the paper's copy.cu, --bytes from
 rank src to rank dst through DSMEM or global memory)
   tag, method (dsmem-push | dsmem-pull | gmem-ldst), src, dst (1 -> 0 in a
-  2-block cluster; 11 -> 10 in a 12-block one), bytes (4-byte accesses),
+  2-block cluster; the last two ranks of the largest: 11 -> 10 on GB10,
+  15 -> 14 on H200), bytes (4-byte accesses),
   block_size (block_size / 32 warps send, as many receive), seed, rep
   cycles_receiver, cycles_sender   the time of each block, in SM cycles
   cycles         max of the two: the transfer
 
-Table `gather` (dgx-spark/throughput/gather.cu: every block of one cluster
-but the root sends `bytes` to the root)
+Table `reduce` (dgx-spark/throughput/reduce.cu: the root adds up the `bytes`
+that every other block of its cluster sends)
   tag, method (dsmem-push | dsmem-pull | gmem-ldst), cluster_size, root (its
   rank), root_sm (its SM), bytes (per sender), total_bytes (what the root
   receives: (cluster_size - 1) x bytes), block_size, seed, rep
   cycles_root, cycles_senders   the root's time and the slowest sender's
-  cycles         max of the two: the gather
+  cycles         max of the two: the reduce
 
 Table `atomic` (dgx-spark/atomics/atomic-latency.cu: the latency of one
 atomicOr / atomicAdd / atomicCAS; older jobs of the removed atomic.cu also have
@@ -218,7 +219,7 @@ TABLES = {
     "method", "src", "dst", "bytes", "block_size", "seed", "rep",
     "cycles_receiver", "cycles_sender", "cycles",
   ]),
-  "gather": ("gather", [
+  "reduce": ("reduce", [
     "method", "cluster_size", "root", "root_sm", "bytes", "total_bytes", "block_size",
     "seed", "rep", "cycles_root", "cycles_senders", "cycles",
   ]),

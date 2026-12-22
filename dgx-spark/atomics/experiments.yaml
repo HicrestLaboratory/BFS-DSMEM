@@ -22,17 +22,18 @@ jobs:
     tag: atomic_latency_{op}_{memory}
     variables:
       memory: [smem, global]
-    command: "build/atomic-latency --op {op} --memory {memory} --cluster-size max --reps {reps}"
+      cluster_size: {per_cluster: {dgx-spark: [12], isarco: [16]}}
+    command: "build/atomic-latency --op {op} --memory {memory} --cluster-size {cluster_size} --reps {reps}"
   # DSMEM latency from rank 0 to every other rank of the cluster: one job
-  # measures every distance 1..cluster_size-1 (max: 12 on GB10, 16 on H200).
+  # measures every distance 1..cluster_size-1 (12 is the largest cluster on GB10, 16 on H200).
   - config: local
     tag: atomic_latency_{op}_dsmem_cluster_size_{cluster_size}
     variables:
-      cluster_size: [max]
+      cluster_size: {per_cluster: {dgx-spark: [12], isarco: [16]}}
     command: "build/atomic-latency --op {op} --memory dsmem --cluster-size {cluster_size} --reps {reps}"
 
-  # 2D stencil, push: an R x C torus of ranks (8 = 2 x 4, max = 12 = 3 x 4 on
-  # GB10, 16 = 4 x 4 on H200), every cell pushes one atomic to each of its 4
+  # 2D stencil, push: an R x C torus of ranks (8 = 2 x 4, 12 = 3 x 4 on GB10,
+  # 16 = 4 x 4 on H200), every cell pushes one atomic to each of its 4
   # neighbours; the edges cross into the neighbour rank (dsmem: its cells;
   # smem-dsmem-halo: a contiguous mailbox in its shared memory), or everything
   # is in global memory, or the edges go through global-memory mailboxes
@@ -41,7 +42,7 @@ jobs:
     tag: stencil_{memory}_{op}_cluster_size_{cluster_size}_tile_{tile}_sync_{sync}
     variables:
       memory: [dsmem, global, smem-gmem-halo, smem-dsmem-halo]
-      cluster_size: [8, max]
+      cluster_size: {per_cluster: {dgx-spark: [8, 12], isarco: [8, 16]}}
       tile: [8, 16, 32, 64]
       sync: [0, 1]
     command: "build/stencil --memory {memory} --op {op} --cluster-size {cluster_size} --tile {tile} --sync-every-pass {sync} --reps {reps}"
