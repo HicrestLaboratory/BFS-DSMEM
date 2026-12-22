@@ -15,10 +15,9 @@
 //   gmem-ldst   the sender writes a global buffer, the receiver reads it
 //   Reading = every thread adds its words to a counter in a register, as in
 //   the paper.
-//   The loops step by a signed `step`, not by blockDim.x: with an unsigned
-//   step the compiler cannot compute how many iterations a thread does, does
-//   not unroll, and every thread waits for each load before the next one
-//   (gmem-ldst, 32 KiB, 32 threads on GB10: 102.7k cycles instead of 13.2k).
+//   The kernels take bytes and compute `words = bytes / sizeof(int)`: with a
+//   plain `words` parameter the compiler does not unroll the loops, and every
+//   thread waits for each load before the next one.
 //
 // THE MEASUREMENT
 //   Every block reads clock64() after a first cluster.sync() and again at
@@ -57,7 +56,7 @@ namespace cg = cooperative_groups;
 __managed__ long long d_time[2];
 __managed__ unsigned d_sum;
 
-// Every kernel: (words moved, sender, receiver, launch number, the global
+// Every kernel: (bytes moved, sender, receiver, launch number, the global
 // buffer of gmem-ldst; unused by the others).
 typedef void (*Kernel)(int, int, int, int, int*);
 
@@ -85,12 +84,12 @@ __device__ __forceinline__ void finish(cg::cluster_group& cluster, int rank, int
 // The sender writes directly into the receiver's shared memory; the receiver
 // reads its own.
 // -----------------------------------------------------------------------------
-__global__ void push(int words, int src, int dst, int launch, int* /*buffer*/) {
+__global__ void push(int bytes, int src, int dst, int launch, int* /*buffer*/) {
     __shared__ int sdata[MAX_INTS];
     cg::cluster_group cluster = cg::this_cluster();
     const int rank = cluster.block_rank();
     unsigned counter = 0;
-    const int step = blockDim.x;   // signed: see above
+    const int words = bytes / sizeof(int);
 
     // The receiver's shared memory, as seen by the sender.
     int* remote = cluster.map_shared_rank(sdata, dst);
@@ -99,12 +98,12 @@ __global__ void push(int words, int src, int dst, int launch, int* /*buffer*/) {
     const long long start = clock64();
 
     if (rank == src)
-        for (int i = threadIdx.x; i < words; i += step) remote[i] = word(i, launch);
+        for (int i = threadIdx.x; i < words; i += blockDim.x) remote[i] = word(i, launch);
 
     cluster.sync();   // every remote write complete and visible
 
     if (rank == dst)
-        for (int i = threadIdx.x; i < words; i += step) counter += sdata[i];
+        for (int i = threadIdx.x; i < words; i += blockDim.x) counter += sdata[i];
 
     finish(cluster, rank, src, dst, start, counter);
 }
@@ -114,12 +113,12 @@ __global__ void push(int words, int src, int dst, int launch, int* /*buffer*/) {
 // PULL: remote reads through Distributed Shared Memory (DSMEM)
 // The sender writes its own shared memory; the receiver reads it remotely.
 // -----------------------------------------------------------------------------
-__global__ void pull(int words, int src, int dst, int launch, int* /*buffer*/) {
+__global__ void pull(int bytes, int src, int dst, int launch, int* /*buffer*/) {
     __shared__ int sdata[MAX_INTS];
     cg::cluster_group cluster = cg::this_cluster();
     const int rank = cluster.block_rank();
     unsigned counter = 0;
-    const int step = blockDim.x;   // signed: see above
+    const int words = bytes / sizeof(int);
 
     // The sender's shared memory, as seen by the receiver.
     const int* remote = cluster.map_shared_rank(sdata, src);
@@ -128,12 +127,12 @@ __global__ void pull(int words, int src, int dst, int launch, int* /*buffer*/) {
     const long long start = clock64();
 
     if (rank == src)
-        for (int i = threadIdx.x; i < words; i += step) sdata[i] = word(i, launch);
+        for (int i = threadIdx.x; i < words; i += blockDim.x) sdata[i] = word(i, launch);
 
     cluster.sync();   // the sender's writes complete and visible
 
     if (rank == dst)
-        for (int i = threadIdx.x; i < words; i += step) counter += remote[i];
+        for (int i = threadIdx.x; i < words; i += blockDim.x) counter += remote[i];
 
     finish(cluster, rank, src, dst, start, counter);
 }
@@ -149,22 +148,22 @@ __global__ void pull(int words, int src, int dst, int launch, int* /*buffer*/) {
 // the first access to the module's data segment in every launch is slow
 // there, and no warm-up launch removes it.
 // -----------------------------------------------------------------------------
-__global__ void global(int words, int src, int dst, int launch, int* buffer) {
+__global__ void global(int bytes, int src, int dst, int launch, int* buffer) {
     cg::cluster_group cluster = cg::this_cluster();
     const int rank = cluster.block_rank();
     unsigned counter = 0;
-    const int step = blockDim.x;   // signed: see above
+    const int words = bytes / sizeof(int);
 
     cluster.sync();
     const long long start = clock64();
 
     if (rank == src)
-        for (int i = threadIdx.x; i < words; i += step) buffer[i] = word(i, launch);
+        for (int i = threadIdx.x; i < words; i += blockDim.x) buffer[i] = word(i, launch);
 
     cluster.sync();   // the global writes complete and visible
 
     if (rank == dst)
-        for (int i = threadIdx.x; i < words; i += step) counter += buffer[i];
+        for (int i = threadIdx.x; i < words; i += blockDim.x) counter += buffer[i];
 
     finish(cluster, rank, src, dst, start, counter);
 }
@@ -237,7 +236,7 @@ int main(int argc, char** argv) {
     int launches = 0;
     auto run = [&]() {
         d_sum = 0;
-        CUDA_CHECK(cudaLaunchKernelEx(&cfg, kernel, words, a.src, a.dst, launches, buffer));
+        CUDA_CHECK(cudaLaunchKernelEx(&cfg, kernel, a.bytes, a.src, a.dst, launches, buffer));
         CUDA_CHECK(cudaDeviceSynchronize());
         unsigned expected = 0;
         for (int i = 0; i < words; i++) expected += word(i, launches);

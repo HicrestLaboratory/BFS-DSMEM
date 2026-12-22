@@ -11,7 +11,7 @@
 //
 // Build: make l2
 // Run:   build/l2 [--buffer-kib N (default L2 size / 4)] [--stride B]
-//                 [--reps 101] [--steps 16384] [--seed 42] [--warmup 1]
+//                 [--reps 101] [--steps 16384] [--seed 42] [--warmup 3]
 
 #include "../common/args.cuh"     // Args, parse_args()
 #include "../common/chase.cuh"    // gmem_chase(), warm_l2(), make_pattern(), print_row(), print_summary()

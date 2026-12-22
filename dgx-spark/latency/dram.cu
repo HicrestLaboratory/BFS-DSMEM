@@ -7,7 +7,7 @@
 //
 // Build: make dram
 // Run:   build/dram [--buffer-kib N (default 1048576 = 1 GiB)] [--stride B]
-//                   [--reps 101] [--steps 16384] [--seed 42] [--warmup 1]
+//                   [--reps 101] [--steps 16384] [--seed 42] [--warmup 3]
 //
 // Note on --warmup: the untimed pass and the timed pass walk DIFFERENT
 // segments of the cycle (the timed pass continues where the warm-up stops),

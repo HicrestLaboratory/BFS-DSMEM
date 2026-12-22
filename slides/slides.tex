@@ -1714,16 +1714,17 @@ cluster.sync();
   \vspace{0.4em}
   \footnotesize
   \begin{itemize}\itemsep5pt
-    \item \textbf{Small messages: DSMEM wins}, push first: at 128\,B, 1 $\to$ 0, 256 threads: push 1002, pull 1247,
-          GMEM 1616 cycles. No round trip through L2.
-    \item \textbf{Large messages: GMEM wins}, with 256 threads from 4\,KiB on 1 $\to$ 0 and from 8\,KiB on 11 $\to$ 10.
-          At 32\,KiB, 1 $\to$ 0: GMEM 4.1\,k, pull 6.9\,k, push 17.3\,k. With 32 threads the loads in flight are
+    \item \textbf{Small messages: DSMEM wins}, push first: at 128\,B, 1 $\to$ 0, 256 threads: push 1056, pull 1240,
+          GMEM 1667 cycles. No round trip through L2.
+    \item \textbf{Large messages: GMEM wins}, with 256 threads from 8\,KiB on 1 $\to$ 0 and from 16\,KiB on 11 $\to$ 10.
+          At 32\,KiB, 1 $\to$ 0: GMEM 4.2\,k, pull 7.1\,k (7--9.5\,k depending on the generated code),
+          push 17.3\,k. With 32 threads the loads in flight are
           the limit, and on 11 $\to$ 10 DSMEM wins at every size.
     \item \textbf{Push does not depend on the threads}: 17--18\,k cycles at 32\,KiB, 1 $\to$ 0, from 32 to 1024
           threads: the receiving SM takes $\sim$2\,B/cycle.
-    \item \textbf{DSMEM depends a lot on which SMs talk}: at 32\,KiB, 256 threads, 11 $\to$ 10 takes 4.2\,k cycles
-          by pull and 9.0\,k by push, 1 $\to$ 0 6.9\,k and 17.3\,k --- again the interconnect topology
-          (TPC distance to the hub). GMEM: 3.9\,k vs 4.1\,k.
+    \item \textbf{DSMEM depends a lot on which SMs talk}: at 32\,KiB, 256 threads, 11 $\to$ 10 takes 4.3\,k cycles
+          by pull and 9.1\,k by push, 1 $\to$ 0 7.1\,k and 17.3\,k --- again the interconnect topology
+          (TPC distance to the hub). GMEM: 4.0\,k vs 4.2\,k.
   \end{itemize}
 \end{frame}
 
@@ -1768,14 +1769,14 @@ cluster.sync();
   \vspace{0.3em}
   \footnotesize
   \begin{itemize}\itemsep5pt
-    \item \textbf{Small messages: push wins.} At 128\,B per sender: push 1052, pull 1364, GMEM 1646 cycles with
-          $N = 2$; 1661, 1859, 1946 with $N = 12$.
+    \item \textbf{Small messages: push wins.} At 128\,B per sender: push 1095, pull 1357, GMEM 1673 cycles with
+          $N = 2$; 1707, 1851, 2007 with $N = 12$.
     \item \textbf{Large messages: GMEM wins}, from 4\,KiB per sender with $N = 2$, already from 512\,B with $N = 12$.
-          $N = 12$, 8\,KiB: GMEM 5.7\,k, pull 23.1\,k, push 45.4\,k cycles.
+          $N = 12$, 8\,KiB: GMEM 5.8\,k, pull 21.9\,k, push 45.5\,k cycles.
     \item \textbf{Everything enters through one SM}: the root takes $\sim$2\,B/cycle by push, $\sim$4 by pull,
-          $\sim$16 from L2 (88\,KiB in all). More senders do not add DSMEM bandwidth.
-    \item \textbf{The root's TPC matters only for DSMEM}: root on SM 40 instead of SM 0, push 23.1\,k,
-          pull 14.9\,k, GMEM 5.8\,k. GMEM still wins.
+          $\sim$15 from L2 (88\,KiB in all). More senders do not add DSMEM bandwidth.
+    \item \textbf{The root's TPC matters only for DSMEM}: root on SM 40 instead of SM 0, push 23.2\,k,
+          pull 14.8\,k, GMEM 5.8\,k. GMEM still wins.
   \end{itemize}
 \end{frame}
 

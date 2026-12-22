@@ -22,7 +22,7 @@
 //
 // Build: make l1
 // Run:   build/l1 [--buffer-kib N (default 32)] [--stride B]
-//                 [--reps 101] [--steps 16384] [--seed 42] [--warmup 1]
+//                 [--reps 101] [--steps 16384] [--seed 42] [--warmup 3]
 
 #include "../common/args.cuh"     // Args, parse_args()
 #include "../common/chase.cuh"    // gmem_chase(), make_pattern(), print_row(), print_summary()

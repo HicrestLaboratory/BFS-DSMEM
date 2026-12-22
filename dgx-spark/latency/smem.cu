@@ -5,7 +5,7 @@
 // chase of ../common/chase.cuh over a 16 KiB buffer (SBUF) in shared memory.
 //
 // Build: make smem
-// Run:   build/smem [--reps 101] [--steps 16384] [--seed 42] [--warmup 1]
+// Run:   build/smem [--reps 101] [--steps 16384] [--seed 42] [--warmup 3]
 //                   [--block-size 128] [--stride B]
 
 #include "../common/args.cuh"     // Args, parse_args()

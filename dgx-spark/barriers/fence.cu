@@ -42,7 +42,7 @@
 //   barriers-once.cu), and with a pair per execution that time could fall between
 //   two windows and be lost.
 //
-//   Every kernel is also launched --warmup times (default 1) untimed before
+//   Every kernel is also launched --warmup times (default 3) untimed before
 //   the launch that is reported. The WARM executions inside the kernel do not
 //   cover the first launch of a process: the relaxed barrier, launched first,
 //   costs 171-194 cycles instead of 112 (12 blocks x 256 threads), and once in

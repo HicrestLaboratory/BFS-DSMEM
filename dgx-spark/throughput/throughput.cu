@@ -693,7 +693,7 @@ int main(int argc, char** argv) {
                "  --method M        dsmem-push | dsmem-pull | dsmem-bulk | gmem-ldst |\n"
                "                    gmem-tma | cluster-sync              (default dsmem-push)\n"
                "  --rounds N        exchanges per repetition             (default 1000)\n"
-               "  --warmup N        untimed passes of --rounds exchanges (default 10)\n"
+               "  --warmup N        untimed passes of --rounds exchanges (default 3)\n"
                "  --block-size N    threads per block                    (default 128)\n");
     if (!a.trace) { fprintf(stderr, "a2av: --trace is required (try --help)\n"); return 1; }
     if (a.block_size < 32 || a.block_size > 1024 || a.block_size % 32) {
