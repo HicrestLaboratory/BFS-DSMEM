@@ -9,18 +9,18 @@ The work proceeds in three stages. First, DSMEM on the GB10 is characterized thr
 Everything here measures one thing at a time on the GPU and writes it down as
 CSV. A program is one `.cu` file with a `main()`; an experiment is a list of
 commands in an `experiments.yaml`; a plot is a tab of a `plots*.json`
-workspace. `book.md` explains what was measured and what it means.
+workspace. `book.md` explains what was measured and what it means; the README of
+each folder of `dgx-spark/` sums up its findings.
 
 | where | what |
 |---|---|
 | `dgx-spark/common/` | headers shared by the programs, each including only what it uses: `gpu.cuh` (error checking, the SM a thread runs on, clocks), `cluster.cuh` (cluster launches), `args.cuh` (the command-line flags), `output.cuh` (the CSV header, statistics), `chase.cuh` (the pointer chase: how every latency is measured), `topology.cuh` (which SMs belong to which GPC, measured at run time) |
-| `dgx-spark/topology/gpc.cu` | prints the measured SM-to-GPC mapping |
-| `dgx-spark/topology/properties.cu` | what the GPU says about itself |
+| `dgx-spark/topology/` | which SMs form a GPC, how many blocks run at once, L2 latency from every SM, what the GPU says about itself |
 | `dgx-spark/latency/` | latency of one load from each memory: own shared memory, another block's (DSMEM), L1, L2, DRAM |
 | `dgx-spark/throughput/` | moving data: shared-memory bandwidth, point to point, an unbalanced all-to-all in a cluster, DSMEM under load |
 | `dgx-spark/atomics/` | `atomicOr` / `atomicAdd` / `atomicCAS`: latency, and throughput under contention |
 | `dgx-spark/barriers/` | what `__syncthreads()`, `cluster.sync()` and `grid.sync()` cost, and the pieces `cluster.sync()` is made of |
-| `dgx-spark/extra/` | a histogram three ways, how many blocks run at once, L2 latency from every SM, L1 size, unified memory |
+| `dgx-spark/extra/` | a histogram three ways, L1 size, unified memory |
 | `parser.py` | turns the output of the jobs into the tables the plots read |
 | `tools/` | export the plots as images; the helpers the plots share |
 | `slides/` | the slides, with the images of both machines |
