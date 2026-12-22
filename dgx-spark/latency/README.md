@@ -71,6 +71,8 @@ One formula gives the whole matrix, with no error:
 | *w* (cycles) | 31 | 19 | 8 | 24 | 12 | 0 |
 
 - The cost is the same in both directions, and does not depend on the cluster size.
+- On the H200 NVL (cluster of 16) the same kind of formula fits with no error too:
+  183.5 cycles plus 0 to 15 per end. There the term belongs to the SM, not to the TPC.
 - Two SMs of the same TPC gain nothing: rank 0 to 1 is the **worst** pair (210.9),
   rank 10 to 11 the best (148.9).
 - [`../topology`](../topology/README.md) finds the same six numbers from L2

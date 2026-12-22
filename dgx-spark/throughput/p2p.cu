@@ -1,10 +1,9 @@
 // p2p.cu — moving `--bytes` bytes from one block to another of the same
 // cluster: through DSMEM (push or pull) or through global memory. The kernels
-// are those of the paper's copy.cu (Luo et al., "Dissecting the NVIDIA Hopper
-// Architecture through Microbenchmarking"), with 4-byte (int) elements. What
-// changes: flags instead of a fixed sweep, one CSV row per launch, any
-// cluster size and any pair of ranks, and the global buffer comes from
-// cudaMalloc (see GLOBAL).
+// are those of the paper's copy.cu ("Benchmarking Thread Block Clusters"), with
+// 4-byte (int) elements. What changes: flags instead of a fixed sweep, one CSV
+// row per launch, any cluster size and any pair of ranks, and the global
+// buffer comes from cudaMalloc (see GLOBAL).
 //
 // THE METHODS (--method; --cluster-size N blocks, the data goes from rank
 // --src to rank --dst)
