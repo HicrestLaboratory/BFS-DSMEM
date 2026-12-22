@@ -1538,18 +1538,18 @@ cluster.sync();
 \end{frame}
 
 % ============================================================ atomics: stencil method
-\begin{frame}{Atomics in a stencil: pushing a halo}
-  \vspace{-0.3em}
+\begin{frame}{Atomics in a stencil: pushing a halo (H200 SXM)}
+  \vspace{-0.5em}
   \footnotesize
   A partitioned BFS updates mostly its own part and pushes a little to its neighbours.
-  \texttt{stencil.cu} does the same with atomics, on \textbf{one cluster of 12 blocks}
-  arranged as a $3 \times 4$ torus (128 threads per block).
+  \texttt{stencil.cu} does the same with atomics, on \textbf{one cluster of 16 blocks}
+  in a $4 \times 4$ torus (128 threads each). \textbf{Measured on an H200 SXM} (Modal, 1.98\,GHz), not on \texttt{isarco}'s NVL.
 
   \begin{columns}[c,onlytextwidth]
     \begin{column}{0.42\textwidth}
       \centering
-      \begin{tikzpicture}[scale=0.62, every node/.style={font=\tiny}]
-        \foreach \r in {0,1,2} \foreach \c in {0,1,2,3} {
+      \begin{tikzpicture}[scale=0.43, every node/.style={font=\tiny}]
+        \foreach \r in {0,1,2,3} \foreach \c in {0,1,2,3} {
           \pgfmathtruncatemacro{\k}{\r*4+\c}
           \draw[fill=gray!10, draw=gray] (\c*1.3,-\r*1.3) rectangle (\c*1.3+1.1,-\r*1.3-1.1);
           \node at (\c*1.3+0.55,-\r*1.3-0.55) {\k};
@@ -1559,7 +1559,7 @@ cluster.sync();
         \foreach \x/\y/\a/\b in {1.85/-1.3/1.85/-0.85, 1.85/-2.4/1.85/-2.85,
                                  1.3/-1.85/0.85/-1.85, 2.4/-1.85/2.85/-1.85}
           \draw[->, thick, myred] (\x,\y) -- (\a,\b);
-        \node[gray, anchor=north] at (2.55,-3.95) {rank $r$ at (row $r/4$, col $r \% 4$), periodic};
+        \node[gray, anchor=north] at (2.55,-5.25) {rank $r$ at (row $r/4$, col $r \% 4$), periodic};
       \end{tikzpicture}
     \end{column}
     \begin{column}{0.56\textwidth}
@@ -1569,50 +1569,61 @@ cluster.sync();
         \item \textbf{one pass}: every cell pushes one atomic to each of its 4 neighbour cells
               (4 sweeps N, S, W, E: lanes never collide); \textbf{remote fraction $1/T$}
         \item \texttt{add} $+1$, \texttt{or} $1 \ll d$, \texttt{cas} claims the cell
-        \item passes back to back, or a \texttt{cluster.sync()} after every pass
-        \item result: atomics/s of all blocks; every cell is checked after every run
+        \item back to back, or a \texttt{cluster.sync()} after every pass
+        \item result: atomics/s of all blocks; every cell is checked
       \end{itemize}
     \end{column}
   \end{columns}
 
-  \vspace{0.3em}
+  \vspace{-0.2em}
   \textbf{Where the edge atomics go} (interior: always \texttt{ATOMS} on my own smem):
   \begin{itemize}\scriptsize\itemsep0pt
     \item \textbf{dsmem}: straight into the neighbour's cells. W/E edges are \emph{columns}: a warp hits 32 rows
     \item \textbf{dsmem halo}: into a contiguous mailbox in the neighbour's smem, folded in after a \texttt{cluster.sync()}
     \item \textbf{global halo}: the same mailbox in global memory (the pre-Hopper way)
-    \item \textbf{global}: no smem at all, the whole $3T \times 4T$ grid in L2
+    \item \textbf{global}: no smem at all, the whole $4T \times 4T$ grid in L2
   \end{itemize}
 \end{frame}
 
-\begin{frame}{Stencil: \texttt{atomicAdd}}
+\begin{frame}{Stencil: \texttt{atomicAdd} (H200 SXM)}
   \centering
-  \missingfig[width=0.98\linewidth,height=0.66\textheight,keepaspectratio]{h200/images/atomics/plots_atomicadd-stencil-throughput.png}{dgx-spark/images/atomics/plots_atomicadd-stencil-throughput.png}
+  \includegraphics[width=0.98\linewidth,height=0.66\textheight,keepaspectratio]{h200/images/atomics-sxm/plots_atomicadd-stencil-throughput.png}
 
   \vspace{0.2em}
-  {\footnotesize \hcheck{? (stencil.cu not run on the H200)}}
+  {\footnotesize Back to back, $T = 64$: dsmem halo 82, global halo 81, dsmem 79, global 64\,G/s.
+  With a sync every pass both DSMEM modes lead at every $T$ (73, 73, against 67 and 57 at $T = 64$).}
 \end{frame}
 
-\begin{frame}{Stencil: \texttt{atomicOr}}
+\begin{frame}{Stencil: \texttt{atomicOr} (H200 SXM)}
   \centering
-  \missingfig[width=0.98\linewidth,height=0.66\textheight,keepaspectratio]{h200/images/atomics/plots_atomicor-stencil-throughput.png}{dgx-spark/images/atomics/plots_atomicor-stencil-throughput.png}
+  \includegraphics[width=0.98\linewidth,height=0.66\textheight,keepaspectratio]{h200/images/atomics-sxm/plots_atomicor-stencil-throughput.png}
 
   \vspace{0.2em}
-  {\footnotesize \hcheck{? (stencil.cu not run on the H200)}}
+  {\footnotesize Like \texttt{atomicAdd}: at $T = 64$ back to back global halo 80, dsmem halo 76, dsmem 75, global 64\,G/s.}
 \end{frame}
 
-\begin{frame}{Stencil: \texttt{atomicCAS}}
+\begin{frame}{Stencil: \texttt{atomicCAS} (H200 SXM)}
   \centering
-  \missingfig[width=0.98\linewidth,height=0.66\textheight,keepaspectratio]{h200/images/atomics/plots_atomiccas-stencil-throughput.png}{dgx-spark/images/atomics/plots_atomiccas-stencil-throughput.png}
+  \includegraphics[width=0.98\linewidth,height=0.66\textheight,keepaspectratio]{h200/images/atomics-sxm/plots_atomiccas-stencil-throughput.png}
 
   \vspace{0.2em}
-  {\footnotesize \hcheck{? (stencil.cu not run on the H200)}}
+  {\footnotesize Global stops at $\sim$9\,G/s; at $T = 64$ back to back the dsmem halo reaches 93, global halo 77, dsmem 74.}
 \end{frame}
 
-\begin{frame}{Stencil: what we learn}
+\begin{frame}{Stencil: what we learn (H200 SXM)}
   \vspace{0.3em}
   \footnotesize
-  \hcheck{? stencil.cu was not run on the H200: the GB10 findings are in slides.pdf.}
+  \begin{itemize}\itemsep4pt
+    \item \textbf{With a \texttt{cluster.sync()} per pass DSMEM always wins}: \texttt{add}, $T = 16$: 24\,G/s against 15 for the
+          global halo; at $T = 64$ still 73 against 67 (\texttt{or}: 69 against 67). On the GB10 the global halo wins at $T = 64$.
+    \item \textbf{Back to back, \texttt{add} and \texttt{or} do not tell DSMEM from the global halo}: 82 against 81 and
+          76 against 80\,G/s at $T = 64$. No DSMEM advantage there.
+    \item \textbf{\texttt{atomicCAS} in global memory is slow}: $\sim$9\,G/s, 7 times less than \texttt{add} (64). It also
+          slows the global halo down at small tiles: $T = 16$, 15\,G/s against 42 for the dsmem halo.
+    \item \textbf{The layout matters less than on the GB10}: writing into the neighbour's \emph{columns} costs nothing
+          with \texttt{add} at $T = 16$ (39 against 40\,G/s; GB10: 17 against 34). With \texttt{cas} back to back it costs 7--21\%.
+    \item \textbf{Small tiles} ($T = 8$): $\sim$13\,G/s back to back in every mode with \texttt{add} and \texttt{or}.
+  \end{itemize}
 \end{frame}
 
 % ============================================================ p2p: method
@@ -1632,7 +1643,7 @@ cluster.sync();
   $x$ from 16\,B to 32\,KiB, 32--1024 threads per block.
 
   \vspace{0.3em}
-  \textbf{Point to point and reduce were measured on an H200 SXM} (Modal, 1.98\,GHz), not on the H200 NVL
+  \textbf{Point to point and reduce, like the stencil, were measured on an H200 SXM} (Modal, 1.98\,GHz), not on the H200 NVL
   of \texttt{isarco} used in the rest of these slides.
 \end{frame}
 
