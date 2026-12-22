@@ -1671,13 +1671,13 @@ cluster.sync();
   \footnotesize
   \begin{itemize}\itemsep5pt
     \item \textbf{DSMEM outperforms GMEM at every size and thread count}, push first: at 128\,B, 1 $\to$ 0,
-          256 threads: push 1061, pull 1240, GMEM 1764 cycles; at 32\,KiB 3.1\,k, 3.4\,k and 4.0\,k.
-    \item \textbf{Small messages cost as much as on the GB10} (1056, 1240, 1667 cycles). The difference is the push
+          256 threads: push 1060, pull 1241, GMEM 1768 cycles; at 32\,KiB 3.1\,k, 3.4\,k and 4.0\,k.
+    \item \textbf{Small messages cost as much as on the GB10} (1056, 1240, 1712 cycles). The difference is the push
           of large ones: 3.1\,k cycles at 32\,KiB against 17.3\,k.
-    \item \textbf{Few threads}: with 32, the loads in flight are the limit: at 32\,KiB pull 11.1\,k, GMEM 12.5\,k.
+    \item \textbf{Few threads}: with 32, the loads in flight are the limit: at 32\,KiB pull 11.1\,k, GMEM 12.6\,k.
           The push, which does not wait, takes 6.5\,k.
     \item \textbf{Which SMs talk barely matters here}: at 32\,KiB, 256 threads, 15 $\to$ 14 and 1 $\to$ 0 take
-          3381 and 3447 cycles by pull, 3086 and 3095 by push.
+          3386 and 3438 cycles by pull, 3067 and 3101 by push.
   \end{itemize}
 \end{frame}
 
@@ -1722,12 +1722,12 @@ cluster.sync();
   \vspace{0.3em}
   \footnotesize
   \begin{itemize}\itemsep5pt
-    \item \textbf{Push outperforms GMEM almost everywhere}: at 128\,B per sender 1084 against 1746 cycles with
-          $N = 2$, 1608 against 2105 with $N = 16$. The exception: $N = 16$, 8\,KiB, 6.4\,k against 6.2\,k.
-    \item \textbf{Pull is good only for small messages}: $N = 16$, 1643 cycles at 128\,B, but 16.0\,k at 8\,KiB.
+    \item \textbf{Push outperforms GMEM almost everywhere}: at 128\,B per sender 1084 against 1750 cycles with
+          $N = 2$, 1611 against 1926 with $N = 16$. The exception: $N = 16$, 8\,KiB, 6.4\,k against 6.2\,k.
+    \item \textbf{Pull is good only for small messages}: $N = 16$, 1648 cycles at 128\,B, but 16.0\,k at 8\,KiB.
     \item \textbf{Everything enters through one SM}: the root takes $\sim$19\,B/cycle by push, $\sim$8 by pull,
           $\sim$20 from L2 ($N = 16$, 120\,KiB in all). On the GB10 the push stops at $\sim$2\,B/cycle.
-    \item \textbf{Where the root is barely matters}: root 14 instead of root 0 changes the push by less than 3\%
+    \item \textbf{Where the root is barely matters}: root 14 instead of root 0 changes the push by at most 4\%
           and the pull by at most 7\%.
   \end{itemize}
 \end{frame}

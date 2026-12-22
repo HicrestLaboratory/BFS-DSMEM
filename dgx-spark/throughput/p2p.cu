@@ -15,8 +15,8 @@
 //   gmem-ldst   the sender writes a global buffer, the receiver reads it
 //   Reading = every thread adds its words to a counter in a register, as in
 //   the paper.
-//   The loops use an int index and an int step (blockDimX): with the unsigned
-//   blockDim.x the index may wrap around, the compiler cannot compute how
+//   The loops use an int index and an int step, (int)blockDim.x: with the
+//   unsigned blockDim.x the index may wrap around, the compiler cannot compute how
 //   many iterations a thread does, does not unroll (sm_90), and every thread
 //   waits for each load before the next one.
 //
@@ -91,7 +91,6 @@ __global__ void push(int bytes, int src, int dst, int launch, int* /*buffer*/) {
     const int rank = cluster.block_rank();
     unsigned counter = 0;
     const int words = bytes / sizeof(int);
-    const int blockDimX = blockDim.x;   // signed: see above
 
     // The receiver's shared memory, as seen by the sender.
     int* remote = cluster.map_shared_rank(sdata, dst);
@@ -100,12 +99,12 @@ __global__ void push(int bytes, int src, int dst, int launch, int* /*buffer*/) {
     const long long start = clock64();
 
     if (rank == src)
-        for (int i = threadIdx.x; i < words; i += blockDimX) remote[i] = word(i, launch);
+        for (int i = threadIdx.x; i < words; i += (int)blockDim.x) remote[i] = word(i, launch);
 
     cluster.sync();   // every remote write complete and visible
 
     if (rank == dst)
-        for (int i = threadIdx.x; i < words; i += blockDimX) counter += sdata[i];
+        for (int i = threadIdx.x; i < words; i += (int)blockDim.x) counter += sdata[i];
 
     finish(cluster, rank, src, dst, start, counter);
 }
@@ -121,7 +120,6 @@ __global__ void pull(int bytes, int src, int dst, int launch, int* /*buffer*/) {
     const int rank = cluster.block_rank();
     unsigned counter = 0;
     const int words = bytes / sizeof(int);
-    const int blockDimX = blockDim.x;   // signed: see above
 
     // The sender's shared memory, as seen by the receiver.
     const int* remote = cluster.map_shared_rank(sdata, src);
@@ -130,12 +128,12 @@ __global__ void pull(int bytes, int src, int dst, int launch, int* /*buffer*/) {
     const long long start = clock64();
 
     if (rank == src)
-        for (int i = threadIdx.x; i < words; i += blockDimX) sdata[i] = word(i, launch);
+        for (int i = threadIdx.x; i < words; i += (int)blockDim.x) sdata[i] = word(i, launch);
 
     cluster.sync();   // the sender's writes complete and visible
 
     if (rank == dst)
-        for (int i = threadIdx.x; i < words; i += blockDimX) counter += remote[i];
+        for (int i = threadIdx.x; i < words; i += (int)blockDim.x) counter += remote[i];
 
     finish(cluster, rank, src, dst, start, counter);
 }
@@ -156,18 +154,17 @@ __global__ void global(int bytes, int src, int dst, int launch, int* buffer) {
     const int rank = cluster.block_rank();
     unsigned counter = 0;
     const int words = bytes / sizeof(int);
-    const int blockDimX = blockDim.x;   // signed: see above
 
     cluster.sync();
     const long long start = clock64();
 
     if (rank == src)
-        for (int i = threadIdx.x; i < words; i += blockDimX) buffer[i] = word(i, launch);
+        for (int i = threadIdx.x; i < words; i += (int)blockDim.x) buffer[i] = word(i, launch);
 
     cluster.sync();   // the global writes complete and visible
 
     if (rank == dst)
-        for (int i = threadIdx.x; i < words; i += blockDimX) counter += buffer[i];
+        for (int i = threadIdx.x; i < words; i += (int)blockDim.x) counter += buffer[i];
 
     finish(cluster, rank, src, dst, start, counter);
 }
