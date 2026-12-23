@@ -25,7 +25,7 @@
 //                    --cluster-size: one row per block with its SM. With
 //                    --cluster-size 1 every block measures alone, so the cost
 //                    of each SM's own path is visible.
-//   --cluster-size N or max (the largest cluster, 12 on GB10) is required.
+//   --cluster-size N is required (the largest cluster is 12 on GB10, 16 on H200).
 //
 // THE MEASUREMENT
 //   Every number is the mean of ITERS back-to-back executions of one piece,
@@ -61,7 +61,7 @@
 //   placement:  benchmark,piece,cluster_size,block_size,block,cluster,sm,cycles
 //
 // Build: make fence
-// Run:   build/fence parts --cluster-size max --block-size 256
+// Run:   build/fence parts --cluster-size 12 --block-size 256
 //        build/fence placement --cluster-size 1
 
 #include "../common/args.cuh"      // Args, parse_args()
@@ -312,7 +312,7 @@ void run_placement(const Args& a, Out* out) {
 }
 
 int main(int argc, char** argv) {
-    const char* usage = "usage: fence parts | placement [--cluster-size N|max] [--block-size N] [--warmup N]\n";
+    const char* usage = "usage: fence parts | placement [--cluster-size N] [--block-size N] [--warmup N]\n";
     if (argc < 2) {
         fputs(usage, stderr);
         return 1;
@@ -322,10 +322,10 @@ int main(int argc, char** argv) {
     a.cluster_size = -1;
     a.block_size = 32;
     parse_args(argc - 1, argv + 1, &a, "fence",
-               "  --cluster-size N  blocks per cluster, N or max          (required)\n"
+               "  --cluster-size N  blocks per cluster                    (required)\n"
                "  --block-size N    threads per block, 32..1024            (default 32)\n");
     if (a.cluster_size < 1) {
-        fprintf(stderr, "fence: --cluster-size must be given, N >= 1 or max\n");
+        fprintf(stderr, "fence: --cluster-size must be given, N >= 1\n");
         return 1;
     }
     Out* out;   // one entry per block; at most one block per SM is launched

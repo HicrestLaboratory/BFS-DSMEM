@@ -23,9 +23,9 @@
 //   max_blocks_per_sm
 //
 // Build: make cluster_residency
-// Run:   build/cluster_residency --block-size 128 --cluster-size max
+// Run:   build/cluster_residency --block-size 128 --cluster-size 12
 //   --block-size N    threads per block (default 128)
-//   --cluster-size N  blocks per cluster, 1 = no cluster, or max (required)
+//   --cluster-size N  blocks per cluster, 1 = no cluster (required)
 
 #include <cooperative_groups.h>
 
@@ -144,12 +144,12 @@ int main(int argc, char** argv) {
     a.cluster_size = -1;
     parse_args(argc, argv, &a, "cluster_residency",
                "  --block-size N    threads per block                      (default 128)\n"
-               "  --cluster-size N  blocks per cluster, 1 = no cluster, or max (required)\n");
+               "  --cluster-size N  blocks per cluster, 1 = no cluster         (required)\n");
 
     cudaDeviceProp prop;
     CUDA_CHECK(cudaGetDeviceProperties(&prop, 0));
     if (a.cluster_size < 1) {
-        fprintf(stderr, "cluster_residency: --cluster-size must be given, N >= 1 or max\n");
+        fprintf(stderr, "cluster_residency: --cluster-size must be given, N >= 1\n");
         return 1;
     }
     if (a.block_size < 1 || a.block_size > prop.maxThreadsPerBlock) {

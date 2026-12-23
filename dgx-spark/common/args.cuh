@@ -7,7 +7,6 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "cluster.cuh"   // max_cluster_size()
 
 // Every flag of every program. Only the flags most programs share have a
 // default here; the others start "not given" (-1, 0 or nullptr), and the
@@ -52,12 +51,6 @@ struct Args {
     int sync_every_pass = -1;      // 1 = cluster.sync() after every pass
 };
 
-// A cluster count: "max" = the largest cluster the GPU schedules
-// (max_cluster_size()), otherwise the number.
-inline int parse_cluster_count(const char* v) {
-    return strcmp(v, "max") == 0 ? max_cluster_size() : atoi(v);
-}
-
 // --method of throughput.cu and p2p.cu: the ways to move bytes from one
 // block's shared memory to another's.
 const char* TRANSFER_METHOD[] = {"dsmem-pull", "dsmem-push", "dsmem-bulk",
@@ -94,7 +87,7 @@ inline void parse_args(int argc, char** argv, Args* a, const char* prog,
         else if (strcmp(f, "--seed") == 0)          a->seed = atoi(v);
         else if (strcmp(f, "--warmup") == 0)        a->warmup = atoi(v);
         else if (strcmp(f, "--block-size") == 0)    a->block_size = atoi(v);
-        else if (strcmp(f, "--cluster-size") == 0)  a->cluster_size = parse_cluster_count(v);
+        else if (strcmp(f, "--cluster-size") == 0)  a->cluster_size = atoi(v);
         else if (strcmp(f, "--buffer-kib") == 0)    a->buffer_kib = strtoull(v, nullptr, 10);
         else if (strcmp(f, "--gpc") == 0)           a->gpc = atoi(v);
         else if (strcmp(f, "--chasers") == 0)       a->chasers = atoi(v);

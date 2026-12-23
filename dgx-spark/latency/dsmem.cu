@@ -80,7 +80,7 @@ int main(int argc, char** argv) {
     a.cluster_size = -1;
     a.gpc = 0;
     parse_args(argc, argv, &a, "dsmem",
-               "  --cluster-size N  blocks per cluster, N or max (the largest cluster)\n"
+               "  --cluster-size N  blocks per cluster, N >= 2                (required)\n"
                "  --gpc N           which GPC is measured (see build/gpc)   (default 0)\n");
     const Topology topo = discover_topology();
     if (a.gpc < 0 || a.gpc >= topo.num_gpcs) {

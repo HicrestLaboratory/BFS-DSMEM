@@ -172,7 +172,7 @@ int main(int argc, char** argv) {
     a.warmup = 10;
     parse_args(argc, argv, &a, "reduce",
                "  --method M        dsmem-push | dsmem-pull | gmem-ldst   (default dsmem-pull)\n"
-               "  --cluster-size N  blocks in the cluster, 2..max         (default 2)\n"
+               "  --cluster-size N  blocks, 2 to 12 (GB10) or 16 (H200)   (default 2)\n"
                "  --dst R           the root, 0..N-1                      (default 0)\n"
                "  --bytes B         bytes each sender sends, a multiple of 4 (default 1024)\n"
                "  --block-size N    threads per block, 1..1024           (default 256)\n"

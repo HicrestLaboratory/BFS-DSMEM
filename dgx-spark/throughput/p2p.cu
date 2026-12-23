@@ -184,7 +184,7 @@ int main(int argc, char** argv) {
     a.warmup = 10;
     parse_args(argc, argv, &a, "p2p",
                "  --method M        dsmem-push | dsmem-pull | gmem-ldst   (default dsmem-pull)\n"
-               "  --cluster-size N  blocks in the cluster, 2..max         (default 2)\n"
+               "  --cluster-size N  blocks, 2 to 12 (GB10) or 16 (H200)   (default 2)\n"
                "  --src S           the sender's rank, 0..N-1             (default 1)\n"
                "  --dst D           the receiver's rank, 0..N-1, not S    (default 0)\n"
                "  --bytes N         bytes moved, a multiple of 4, 4..32768 (default 128)\n"

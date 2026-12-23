@@ -9,8 +9,8 @@
 //   partitioned computation sustains is stencil.cu.
 //
 // THE MEASUREMENT
-//   One cluster of --cluster-size blocks of one warp (required; max = the
-//   largest cluster, 12 on GB10, 16 on H200). Thread 0 of rank 0 runs a chain
+//   One cluster of --cluster-size blocks of one warp (required; the
+//   largest is 12 on GB10, 16 on H200). Thread 0 of rank 0 runs a chain
 //   of --steps atomics, each on the word the previous one returned (the word
 //   holds 0 and stays 0: atomicOr(w, 0), atomicAdd(w, 0), atomicCAS(w, 0, 0)),
 //   so time / steps is one atomic. --warmup x --steps untimed atomics first.
@@ -35,7 +35,7 @@
 //   blocks launched.
 //
 // Build: make atomic-latency
-// Run:   build/atomic-latency --op add --memory dsmem --cluster-size max
+// Run:   build/atomic-latency --op add --memory dsmem --cluster-size 12
 
 #include <cooperative_groups.h>
 
@@ -222,7 +222,7 @@ int main(int argc, char** argv) {
     parse_args(argc, argv, &a, "atomic-latency",
                "  --op OP           or | add | cas                        (default add)\n"
                "  --memory M        smem | dsmem | global                 (default smem)\n"
-               "  --cluster-size N  blocks in the cluster, N or max; dsmem measures\n"
+               "  --cluster-size N  blocks in the cluster; dsmem measures\n"
                "                    every distance 1..N-1                 (required)\n"
                "  --steps N         atomics in the chain                  (default 1024)\n");
 

@@ -23,7 +23,7 @@
 // One run times one method (and, for DSMEM, one cluster size) over every bin
 // count. Flags:
 //   --memory M        global | private | dsmem (required)
-//   --cluster-size N  dsmem: blocks per cluster, N >= 2 or max (required for dsmem)
+//   --cluster-size N  dsmem: blocks per cluster, N >= 2 (required for dsmem)
 //   --reps N          timed runs; the median is reported (default 11)
 //
 // OUTPUT: stdout = one CSV row per timed run (for SbatchMan: extra/experiments.yaml,
@@ -31,7 +31,7 @@
 //   benchmark,method,cluster_size,bins,hist_kib,elements,grid,block_size,rep,ms
 //
 // Build: make histogram-dsmem
-// Run:   build/histogram-dsmem --memory dsmem --cluster-size max
+// Run:   build/histogram-dsmem --memory dsmem --cluster-size 12
 
 #include <cooperative_groups.h>
 
@@ -173,7 +173,7 @@ int main(int argc, char** argv) {
     a.cluster_size = -1;
     parse_args(argc, argv, &a, "histogram-dsmem",
                "  --memory M        global | private | dsmem                (required)\n"
-               "  --cluster-size N  dsmem: blocks per cluster, N >= 2 or max (required for dsmem)\n");
+               "  --cluster-size N  dsmem: blocks per cluster, N >= 2 (required for dsmem)\n");
     const char* method = a.memory ? a.memory : "";
     const bool dsmem = strcmp(method, "dsmem") == 0;
     if (!dsmem && strcmp(method, "global") != 0 && strcmp(method, "private") != 0) {
@@ -181,7 +181,7 @@ int main(int argc, char** argv) {
         return 1;
     }
     if (dsmem && a.cluster_size < 2) {
-        fprintf(stderr, "histogram-dsmem: --cluster-size must be given for dsmem, N >= 2 or max\n");
+        fprintf(stderr, "histogram-dsmem: --cluster-size must be given for dsmem, N >= 2\n");
         return 1;
     }
     const int cs = dsmem ? a.cluster_size : 1;
