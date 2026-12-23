@@ -1,24 +1,43 @@
-# SbatchMan batch definition: moving data between blocks (throughput.cu,
-# p2p.cu, reduce.cu) and the bandwidth of shared memory (smem_bandwidth.cu).
+# SbatchMan batch definition: moving data between the blocks of a cluster
+# (throughput.cu, p2p.cu and reduce.cu) and the bandwidth of shared memory
+# (smem_bandwidth.cu).
 #
 # Run from the repository root (the job's working directory is where you launch):
 #     sbatchman launch -f dgx-spark/throughput/experiments.yaml [-t '<tag glob>']
-#     sbatchman launch -f dgx-spark/throughput/experiments.yaml -t 'p2p*'     # only the p2p jobs
-# and look at the results with
-#     sbatchman visualize --presets dgx-spark/throughput/plots.json
-#     (or plots-blocks.json, plot-p2p.json, plot-reduce.json in the same folder)
+# and look at the results with sbatchman visualize -> import workspace -> plots.json
+# (or plots-blocks.json, plot-p2p.json, plot-reduce.json)
 #
 # SbatchMan takes the cartesian product of the `variables` used by a command
 # and substitutes {name}. Tags become directory names under
 # SbatchMan/experiments/<cluster>/<config>/<tag>/<timestamp>/, so each tag
 # carries the parameters that identify the job.
+#
+# From the simplest exchange to the most complex:
+#   p2p             one block sends --bytes to another (plot-p2p.json);
+#   reduce          every block sends --bytes to one root, which adds them up
+#                   (plot-reduce.json);
+#   throughput      every block sends a different amount to every other one,
+#                   following a trace (plots.json; plots-blocks.json shows how
+#                   long each block is busy);
+#   smem_bandwidth  no exchange: a block's own shared memory, the ceiling.
+# The ways to move the bytes (`method`):
+#   dsmem-push  the sender writes into the receiver's shared memory;
+#   dsmem-pull  the receiver reads the sender's shared memory;
+#   dsmem-bulk  the copy engine (TMA) writes into the receiver's shared memory;
+#   gmem-ldst   through a buffer in global memory, with loads and stores;
+#   gmem-tma    the same, with the copy engine;
+#   cluster-sync  nothing moves: only the barriers, the floor of an exchange.
+# `reps` launches, one CSV row each (throughput: also one per block).
+#
+# `per_cluster` picks the values of the machine that launches: dgx-spark is the
+# GB10 (largest cluster 12), isarco the H200 (16).
 
 jobs:
   # Unbalanced all-to-all among the 12 blocks of one cluster (throughput.cu): every
   # block delivers a different number of bytes to every other block, as in the
   # frontier exchange of a 2D-partitioned BFS. The sizes come from the axccl
-  # traces in dgx-spark/throughput/traces/ (one per distribution, 12 ranks; see throughput.cu), so the
-  # imbalance is the one the lab uses for its MPI experiments.
+  # traces in dgx-spark/throughput/traces/ (one per distribution, 12 ranks; see
+  # throughput.cu), so the imbalance is the one the lab uses for its MPI experiments.
   # The largest --avg-msgsize that fits in shared memory depends on the
   # distribution: the more the busiest block sends, the earlier it stops.
   - config: local
@@ -98,7 +117,6 @@ jobs:
   # one block to another, through DSMEM (push / pull) or global memory, on
   # ranks 1 -> 0 of a 2-block cluster and on the last two ranks of the largest
   # cluster (on GB10 11 -> 10, the fastest DSMEM pair), 4-byte accesses.
-  # Plot: plot-p2p.json.
   - config: local
     variables:
       reps: [21]
@@ -118,7 +136,6 @@ jobs:
   # A reduce (reduce.cu, p2p.cu's kernels widened to N - 1 senders): the root
   # adds up --bytes from every other block. Root 0 (SM 0) in every cluster
   # size; the last rank but one (on GB10 rank 10, SM 40) in the largest.
-  # Plot: plot-reduce.json.
   - config: local
     variables:
       reps: [21]

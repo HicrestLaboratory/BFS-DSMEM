@@ -1,23 +1,35 @@
-# SbatchMan batch definition: the latency of atomicOr / atomicAdd / atomicCAS
-# (atomic-latency.cu) and their throughput in a 2D stencil with a halo
-# exchange (stencil.cu).
+# SbatchMan batch definition: what atomicOr, atomicAdd and atomicCAS cost, alone
+# (atomic-latency.cu) and in a 2D stencil with a halo exchange (stencil.cu).
 #
 # Run from the repository root (the job's working directory is where you launch):
 #     sbatchman launch -f dgx-spark/atomics/experiments.yaml [-t '<tag glob>']
-# and look at the results with
-#     sbatchman visualize --presets dgx-spark/atomics/plots.json
+# and look at the results with sbatchman visualize -> import workspace -> plots.json
 #
 # SbatchMan takes the cartesian product of the `variables` used by a command
 # and substitutes {name}. Tags become directory names under
 # SbatchMan/experiments/<cluster>/<config>/<tag>/<timestamp>/, so each tag
 # carries the parameters that identify the job.
+#
+# The two programs answer different questions:
+#   atomic-latency  one thread, a chain of dependent atomics: the time of one
+#                   atomic on own shared memory, another block's (DSMEM) or
+#                   global memory;
+#   stencil         every block updates its own tile and pushes its edges to its
+#                   4 neighbours: how many atomics per second a partitioned
+#                   computation sustains. The host checks every cell after
+#                   every launch.
+# `reps` launches, one CSV row each (atomic-latency on DSMEM: one per target
+# rank and launch).
+#
+# `per_cluster` picks the values of the machine that launches: dgx-spark is the
+# GB10 (largest cluster 12), isarco the H200 (16).
 
 variables:
   reps: [21]
   op: [or, add, cas]
 
 jobs:
-  # Latency: one thread, a chain of dependent atomics.
+  # Latency on own shared memory and on global memory.
   - config: local
     tag: atomic_latency_{op}_{memory}
     variables:
@@ -32,12 +44,16 @@ jobs:
       cluster_size: {per_cluster: {dgx-spark: [12], isarco: [16]}}
     command: "build/atomic-latency --op {op} --memory dsmem --cluster-size {cluster_size} --reps {reps}"
 
-  # 2D stencil, push: an R x C torus of ranks (8 = 2 x 4, 12 = 3 x 4 on GB10,
-  # 16 = 4 x 4 on H200), every cell pushes one atomic to each of its 4
-  # neighbours; the edges cross into the neighbour rank (dsmem: its cells;
-  # smem-dsmem-halo: a contiguous mailbox in its shared memory), or everything
-  # is in global memory, or the edges go through global-memory mailboxes
-  # (smem-gmem-halo), the mailboxes folded in after a cluster.sync().
+  # The stencil, on a torus of ranks: 8 = 2 x 4, 12 = 3 x 4 (GB10), 16 = 4 x 4
+  # (H200). Every cell of a tile x tile block pushes one atomic to each of its 4
+  # neighbours, so 1 / tile of the atomics cross into another block. `memory`
+  # says where those go:
+  #   dsmem            straight into the neighbour's cells;
+  #   smem-dsmem-halo  into a contiguous mailbox in the neighbour's shared memory;
+  #   smem-gmem-halo   into the same mailbox, in global memory;
+  #   global           no shared memory at all: the whole grid is in L2.
+  # The owner empties its mailboxes after a cluster.sync(). `sync` 1 puts that
+  # barrier after every pass, 0 runs the passes back to back.
   - config: local
     tag: stencil_{memory}_{op}_cluster_size_{cluster_size}_tile_{tile}_sync_{sync}
     variables:

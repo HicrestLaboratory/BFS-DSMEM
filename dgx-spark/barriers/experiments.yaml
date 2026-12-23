@@ -3,10 +3,7 @@
 #
 # Run from the repository root (the job's working directory is where you launch):
 #     sbatchman launch -f dgx-spark/barriers/experiments.yaml [-t '<tag glob>']
-# and look at the results with
-#     sbatchman visualize --presets dgx-spark/barriers/gb10/plots-naive.json
-#     (or plots-warp0, plots-shared, plots-l2, plots-gmem, plots-warmed,
-#     plots-fence; the H200 copies of the workspaces are in dgx-spark/barriers/h200/)
+# and look at the results with sbatchman visualize -> import workspace -> plots.json
 #
 # SbatchMan takes the cartesian product of the `variables` used by a command
 # and substitutes {name}. Tags become directory names under
@@ -60,6 +57,3 @@ jobs:
   - config: local
     tag: "fence_placement_cluster_size_1"
     command: "build/fence placement --cluster-size 1"
-
-  # The L2 latency of every SM, for the table "cost by TPC position, for each
-  # GPC" (tools/gpc_table.py), is the l2_topology job of dgx-spark/topology/experiments.yaml.

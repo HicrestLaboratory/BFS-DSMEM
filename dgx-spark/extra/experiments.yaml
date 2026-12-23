@@ -1,14 +1,30 @@
-# SbatchMan batch definition: the histogram experiment of this folder, one
-# job per method (and per cluster size for DSMEM).
+# SbatchMan batch definition: a histogram built three ways (histogram-dsmem.cu).
 #
 # Run from the repository root (the job's working directory is where you launch):
-#     sbatchman launch -f dgx-spark/extra/experiments.yaml
-# and look at the results with
-#     sbatchman visualize --presets dgx-spark/extra/plots.json
+#     sbatchman launch -f dgx-spark/extra/experiments.yaml [-t '<tag glob>']
+# and look at the results with sbatchman visualize -> import workspace -> plots.json
+#
+# SbatchMan takes the cartesian product of the `variables` used by a command
+# and substitutes {name}. Tags become directory names under
+# SbatchMan/experiments/<cluster>/<config>/<tag>/<timestamp>/, so each tag
+# carries the parameters that identify the job.
+#
+# 32 million random elements are counted into 1536 to 393216 bins (6 KiB to
+# 1.5 MiB of counters):
+#   global   every element is an atomicAdd in global memory, executed in L2;
+#   private  every block counts in its own shared memory, then adds its copy to
+#            global memory: only while all the bins fit in one block;
+#   dsmem    the bins are split over the blocks of a cluster, and an element
+#            whose bin is on another block is an atomicAdd on that block's
+#            shared memory: only while each block's share fits.
+# One job runs every number of bins that fits, 11 timed runs each, one CSV row
+# per run.
+#
+# `per_cluster` picks the values of the machine that launches: dgx-spark is the
+# GB10 (largest cluster 12), isarco the H200 (16).
 
 jobs:
-  # global atomics vs a private copy per block vs a histogram split over a
-  # cluster, for 1536 to 393216 bins; 11 timed runs each.
+  # The two ways that need no cluster.
   - config: local
     tag: "histogram-dsmem_{memory}"
     variables:

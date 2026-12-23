@@ -6,11 +6,7 @@ The work proceeds in three stages. First, DSMEM on the GB10 is characterized thr
 
 ## The repository
 
-Everything here measures one thing at a time on the GPU and writes it down as
-CSV. A program is one `.cu` file with a `main()`; an experiment is a list of
-commands in an `experiments.yaml`; a plot is a tab of a `plots*.json`
-workspace. `book.md` explains what was measured and what it means; the README of
-each folder of `dgx-spark/` sums up its findings.
+Everything here measures one thing at a time on the GPU and writes it down as CSV. A program is one `.cu` file with a `main()`; an experiment is a list of commands in an `experiments.yaml`; a plot is a tab of a `plots*.json` workspace.
 
 | where | what |
 |---|---|
@@ -73,10 +69,10 @@ MACHINE=isarco sbatchman visualize     # the H200 jobs
 
 This runs `parser.py` over the jobs of that machine, writes
 `SbatchMan/data.sqlite`, and opens the plot builder; open a workspace there
-(`--presets dgx-spark/barriers/gb10/plots-naive.json`, or "Import workspace" in the
-app). The tabs use the app's own controls (x, y, group, facets, error bars,
-reference lines); the little Python they share is in `tools/plot_helpers.py`,
-which the app finds through the `script_paths` of the workspace.
+with "Import workspace" (e.g. `dgx-spark/barriers/gb10/plots-naive.json`). The
+tabs use the app's own controls (x, y, group, facets, error bars, reference
+lines); the little Python they share is in `tools/plot_helpers.py`, which the app
+finds through the `script_paths` of the workspace.
 
 Two machines. The reference lines and the y-axis maximum ("Y max") of a tab are
 numbers of one machine, so the eight workspaces that need them come in one copy

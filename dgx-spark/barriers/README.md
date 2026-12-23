@@ -30,7 +30,6 @@ Plots: `gb10/` and `h200/`, one workspace per program (`plots-warp0.json` is
   without the fence costs 98.
 - The instruction set has no cluster-scope fence: the cluster fence is the
   GPU-wide one.
-- **Neither DSMEM nor `cluster.sync()` goes through L2.**
 - The fence is needed after remote writes and remote atomics.
 
 ### What a barrier costs
