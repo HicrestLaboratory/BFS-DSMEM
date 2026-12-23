@@ -1,6 +1,6 @@
 """plot_helpers.py — the little Python the plot workspaces share.
 
-The tabs of the workspaces (dgx-spark/*/plot*.json) are configured with
+The tabs of the workspaces (microbenchmarking/*/plot*.json) are configured with
 SbatchMan's own controls: x, y, group, scales, facets, error bars, reference
 lines, value labels, tick formats. One thing has no control in the app: an
 axis in bytes, whose numbers carry a binary unit (1 Ki, 64 KiB, 2 GiB instead

@@ -2,10 +2,10 @@
 # message, source -> destination, at 256 B (left, from the trace), and the time
 # per exchange and the throughput (right), with the x axis limited to the sizes
 # that distribution ran. Same data, medians and style as the "a2av: time per
-# exchange" and "a2av: throughput" tabs of dgx-spark/throughput/plots.json.
+# exchange" and "a2av: throughput" tabs of microbenchmarking/throughput/plots.json.
 #
 # Run with the Python of sbatchman (it has pandas and matplotlib):
-#     $PY tools/save_a2av_distributions.py SbatchMan/data.sqlite dgx-spark/throughput/traces slides/dgx-spark/images/throughput
+#     $PY tools/save_a2av_distributions.py SbatchMan/data.sqlite microbenchmarking/throughput/traces slides/dgx-spark/images/throughput
 import csv, os, sqlite3, sys
 import matplotlib
 matplotlib.use("Agg")

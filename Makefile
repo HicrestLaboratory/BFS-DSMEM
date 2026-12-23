@@ -20,7 +20,7 @@ NVCCFLAGS ?= -O3 -arch=$(ARCH)
 EXTRA     ?= 
 
 BUILD    := build
-SRC_DIRS := dgx-spark bfs
+SRC_DIRS := microbenchmarking bfs
 
 # Only sources with a main() are programs; headers-only or fragment .cu files
 # are skipped. (no parentheses in the pattern: make counts them in $(shell))
@@ -44,7 +44,7 @@ vpath %.cu $(sort $(dir $(SRCS)))
 all: $(BINS)
 
 # -MMD -MP writes build/<name>.d listing the headers a program includes, so
-# editing a header of dgx-spark/common/ rebuilds exactly the programs that use it.
+# editing a header of microbenchmarking/common/ rebuilds exactly the programs that use it.
 $(BUILD)/%: %.cu | $(BUILD)
 	$(NVCC) $(NVCCFLAGS) $(EXTRA) -MMD -MP -MF $@.d $< -o $@ 2>&1
 

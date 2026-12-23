@@ -15,12 +15,12 @@ Every value is copied from the program's CSV output. A column a program does
 not write (e.g. buffer_kib for dsmem) is left empty.
 
 One machine per database: only the jobs of SbatchMan cluster $MACHINE are
-parsed (default dgx-spark), so GB10 and H200 rows are never mixed. For the
-H200 jobs (SbatchMan cluster "isarco"):
+parsed (default gb10), so GB10 and H200 rows are never mixed. For the
+H200 jobs (SbatchMan cluster "h200"):
 
-    MACHINE=isarco sbatchman visualize
+    MACHINE=h200 sbatchman visualize
 
-Table `latency` (dgx-spark/latency/: smem, l1, l2, dram, dsmem)
+Table `latency` (microbenchmarking/latency/: smem, l1, l2, dram, dsmem)
   tag            SbatchMan tag of the job, e.g. l1_buffer_kib_32.
   component      what was measured: smem, l1, l2, dram or dsmem (the
                  `benchmark` column the programs write).
@@ -33,7 +33,7 @@ Table `latency` (dgx-spark/latency/: smem, l1, l2, dram, dsmem)
   block_size, steps, seed, rep
   cycles, ns, cycles_per_load, ns_per_load, ghz
 
-Table `a2av` (dgx-spark/throughput/throughput.cu: an axccl all-to-all-v
+Table `a2av` (microbenchmarking/throughput/throughput.cu: an axccl all-to-all-v
 pattern replayed among the blocks of one cluster)
   tag            SbatchMan tag of the job.
   method         how the bytes move: dsmem-push, dsmem-pull, dsmem-bulk,
@@ -54,7 +54,7 @@ pattern replayed among the blocks of one cluster)
                  sends and receives in one exchange, and the cycles it spent
                  moving bytes in one exchange (until the final barrier).
 
-Table `smem_bandwidth` (dgx-spark/throughput/smem_bandwidth.cu: bandwidth of
+Table `smem_bandwidth` (microbenchmarking/throughput/smem_bandwidth.cu: bandwidth of
 an SM's own shared memory, one block per SM on every SM)
   tag, op (read | write), width (bytes per access), stride_bytes (between
   consecutive threads; = width means no bank conflicts), block_size, blocks
@@ -64,7 +64,7 @@ an SM's own shared memory, one block per SM on every SM)
   gbps_chip      all blocks' bytes over the slowest block's time.
 
 Tables `barriers`, `barriers_shared`, `barriers_l2` and `barriers_gmem`
-(dgx-spark/barriers/barriers-once.cu, barriers-shared.cu, barriers-l2.cu and
+(microbenchmarking/barriers/barriers-once.cu, barriers-shared.cu, barriers-l2.cu and
 barriers-gmem.cu: how long each thread waits in ONE barrier)
   tag, barrier (syncthreads | cluster | cluster-relaxed | grid), block_size,
   blocks (cluster: the cluster size), seed, rep (the launch)
@@ -73,12 +73,12 @@ barriers-gmem.cu: how long each thread waits in ONE barrier)
   cycles         end - start around the barrier; except in barriers it also
                  holds the load after the barrier (from shared memory, L2 or DRAM)
 
-Table `barriers_warmed` (dgx-spark/barriers/barriers-warmed.cu: the steady
+Table `barriers_warmed` (microbenchmarking/barriers/barriers-warmed.cu: the steady
 state, as fence.cu times its pieces) has the same columns, but
   cycles         the mean of 101 back-to-back barriers after 10 untimed ones,
                  timed by each thread with one clock pair around the loop
 
-Table `fence` (dgx-spark/barriers/fence.cu parts: what each fence and each piece
+Table `fence` (microbenchmarking/barriers/fence.cu parts: what each fence and each piece
 of cluster.sync() costs, the mean of 1000 back-to-back executions)
   tag, piece (the PTX or the barrier timed), cluster_size, block_size,
   block, sm      one row per block of the cluster, with the SM it ran on
@@ -88,25 +88,25 @@ of cluster.sync() costs, the mean of 1000 back-to-back executions)
   block, sm, cycles, wait, the columns median_cycles, min_cycles, max_cycles
   (over the blocks) and median_wait.
 
-Table `fence_placement` (dgx-spark/barriers/fence.cu placement: one row per block)
+Table `fence_placement` (microbenchmarking/barriers/fence.cu placement: one row per block)
   tag, piece, cluster_size, block_size, block, cluster, sm, cycles
 
-Table `l2_topology` (dgx-spark/topology/l2_topology.cu: L2 latency from every SM)
+Table `l2_topology` (microbenchmarking/topology/l2_topology.cu: L2 latency from every SM)
   tag, smid, gpc, tpc, tpc_pos (the measured GPC and the TPC's position in it),
   buffer_kib, steps, seed, p25, median, p75   cycles per L2 load
 
-Table `histogram_dsmem` (dgx-spark/extra/histogram-dsmem.cu: the same histogram
+Table `histogram_dsmem` (microbenchmarking/extra/histogram-dsmem.cu: the same histogram
 built with global atomics, a private copy per block, or split over a cluster)
   tag, method (global | private | dsmem), cluster_size (1 without clusters),
   bins, hist_kib, elements, grid, block_size, rep, ms (one timed run)
 
-Table `cluster_residency` (dgx-spark/topology/cluster_residency.cu: how many blocks
+Table `cluster_residency` (microbenchmarking/topology/cluster_residency.cu: how many blocks
 run at the same time, with and without clusters)
   tag, block_size, smem_bytes, cluster_size (1 = no clusters), grid (blocks
   launched), api_blocks (occupancy API), measured_blocks (most blocks alive at
   once on the GPU), max_blocks_per_sm (most alive at once on one SM)
 
-Table `p2p` (dgx-spark/throughput/p2p.cu: the paper's copy.cu, --bytes from
+Table `p2p` (microbenchmarking/throughput/p2p.cu: the paper's copy.cu, --bytes from
 rank src to rank dst through DSMEM or global memory)
   tag, method (dsmem-push | dsmem-pull | gmem-ldst), src, dst (1 -> 0 in a
   2-block cluster; the last two ranks of the largest: 11 -> 10 on GB10,
@@ -115,7 +115,7 @@ rank src to rank dst through DSMEM or global memory)
   cycles_receiver, cycles_sender   the time of each block, in SM cycles
   cycles         max of the two: the transfer
 
-Table `reduce` (dgx-spark/throughput/reduce.cu: the root adds up the `bytes`
+Table `reduce` (microbenchmarking/throughput/reduce.cu: the root adds up the `bytes`
 that every other block of its cluster sends)
   tag, method (dsmem-push | dsmem-pull | gmem-ldst), cluster_size, root (its
   rank), root_sm (its SM), bytes (per sender), total_bytes (what the root
@@ -123,7 +123,7 @@ that every other block of its cluster sends)
   cycles_root, cycles_senders   the root's time and the slowest sender's
   cycles         max of the two: the reduce
 
-Table `atomic` (dgx-spark/atomics/atomic-latency.cu: the latency of one
+Table `atomic` (microbenchmarking/atomics/atomic-latency.cu: the latency of one
 atomicOr / atomicAdd / atomicCAS; older jobs of the removed atomic.cu also have
 mode = throughput rows)
   tag, memory (smem | dsmem | global; old throughput rows: smem | dsmem-rank0 |
@@ -136,7 +136,7 @@ mode = throughput rows)
   ns, cycles     the chain (throughput: first start to last end)
   ns_per_atomic, cycles_per_atomic (latency only), gatomics_per_s
 
-Table `atomic_stencil` (dgx-spark/atomics/stencil.cu: a 2D stencil on an
+Table `atomic_stencil` (microbenchmarking/atomics/stencil.cu: a 2D stencil on an
 R x C torus of cluster_size ranks, every cell pushes one atomic to each of its
 4 neighbours)
   tag, memory (dsmem | global | smem-gmem-halo | smem-dsmem-halo: where the edge atomics go),
@@ -185,7 +185,7 @@ TABLES = {
     "barrier", "block_size", "blocks", "seed", "rep", "block", "thread", "cycles",
   ]),
   # The name barriers-once.cu had before the split (barriers.cu). Only the H200
-  # jobs (cluster isarco) still write it: drop this entry once they are rerun
+  # jobs (cluster h200) still write it: drop this entry once they are rerun
   # with barriers-once and the old ones archived.
   "barriers": ("barriers", [
     "barrier", "block_size", "blocks", "seed", "rep", "block", "thread", "cycles",
@@ -257,7 +257,7 @@ def parse(job: sbm.Job):
   # it is retired (e.g. measured by an older version of a program), so skip them.
   if job.archive_name:
     return None
-  if job.cluster_name != os.environ.get("MACHINE", "dgx-spark"):
+  if job.cluster_name != os.environ.get("MACHINE", "gb10"):
     return None   # another machine's job: it goes in that machine's database
   if _status(job) != "COMPLETED":
     return None

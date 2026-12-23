@@ -10,13 +10,13 @@ Everything here measures one thing at a time on the GPU and writes it down as CS
 
 | where | what |
 |---|---|
-| `dgx-spark/common/` | headers shared by the programs, each including only what it uses: `gpu.cuh` (error checking, the SM a thread runs on, clocks), `cluster.cuh` (cluster launches), `args.cuh` (the command-line flags), `output.cuh` (the CSV header, statistics), `chase.cuh` (the pointer chase: how every latency is measured), `topology.cuh` (which SMs belong to which GPC, measured at run time) |
-| `dgx-spark/topology/` | which SMs form a GPC, how many blocks run at once, L2 latency from every SM, what the GPU says about itself |
-| `dgx-spark/latency/` | latency of one load from each memory: own shared memory, another block's (DSMEM), L1, L2, DRAM |
-| `dgx-spark/throughput/` | moving data: shared-memory bandwidth, point to point, an unbalanced all-to-all in a cluster, DSMEM under load |
-| `dgx-spark/atomics/` | `atomicOr` / `atomicAdd` / `atomicCAS`: latency, and throughput under contention |
-| `dgx-spark/barriers/` | what `__syncthreads()`, `cluster.sync()` and `grid.sync()` cost, and the pieces `cluster.sync()` is made of |
-| `dgx-spark/extra/` | a histogram three ways, L1 size, unified memory |
+| `microbenchmarking/common/` | headers shared by the programs, each including only what it uses: `gpu.cuh` (error checking, the SM a thread runs on, clocks), `cluster.cuh` (cluster launches), `args.cuh` (the command-line flags), `output.cuh` (the CSV header, statistics), `chase.cuh` (the pointer chase: how every latency is measured), `topology.cuh` (which SMs belong to which GPC, measured at run time) |
+| `microbenchmarking/topology/` | which SMs form a GPC, how many blocks run at once, L2 latency from every SM, what the GPU says about itself |
+| `microbenchmarking/latency/` | latency of one load from each memory: own shared memory, another block's (DSMEM), L1, L2, DRAM |
+| `microbenchmarking/throughput/` | moving data: shared-memory bandwidth, point to point, an unbalanced all-to-all in a cluster, DSMEM under load |
+| `microbenchmarking/atomics/` | `atomicOr` / `atomicAdd` / `atomicCAS`: latency, and throughput under contention |
+| `microbenchmarking/barriers/` | what `__syncthreads()`, `cluster.sync()` and `grid.sync()` cost, and the pieces `cluster.sync()` is made of |
+| `microbenchmarking/extra/` | a histogram three ways, L1 size, unified memory |
 | `parser.py` | turns the output of the jobs into the tables the plots read |
 | `tools/` | export the plots as images; the helpers the plots share |
 | `slides/` | the slides, with the images of both machines |
@@ -44,12 +44,24 @@ says what it measures, how, and what its columns are.
 The experiments are run with [SbatchMan](https://sbatchman.readthedocs.io/),
 always from the root of the repository, like `make`: a job runs in the
 directory `sbatchman launch` was started in, and the commands of every
-`experiments.yaml` (`build/<program>`, `dgx-spark/throughput/traces/...`) are
+`experiments.yaml` (`build/<program>`, `microbenchmarking/throughput/traces/...`) are
 relative to the root.
 
+The first time, tell SbatchMan which machine this is. The name decides which
+values the experiments use where the two GPUs differ (`per_cluster` in the
+`experiments.yaml`, e.g. the largest cluster: 12 or 16 blocks):
+
 ```sh
-sbatchman launch -f dgx-spark/barriers/experiments.yaml                  # every job of a folder
-sbatchman launch -f dgx-spark/barriers/experiments.yaml -t 'fence*'      # a subset, by tag
+sbatchman init                            # creates SbatchMan/
+sbatchman set-cluster-name gb10           # DGX Spark; h200 for an H200
+sbatchman configure local --name local    # how the jobs run: on this machine
+```
+
+For another GPU choose a new name and add it to every `per_cluster`.
+
+```sh
+sbatchman launch -f microbenchmarking/barriers/experiments.yaml                  # every job of a folder
+sbatchman launch -f microbenchmarking/barriers/experiments.yaml -t 'fence*'      # a subset, by tag
 sbatchman status
 ```
 
@@ -63,13 +75,13 @@ launch a job that already exists: pass `--force` to run it again, or
 From the root of the repository:
 
 ```sh
-sbatchman visualize                    # GB10 (the SbatchMan cluster "dgx-spark")
-MACHINE=isarco sbatchman visualize     # the H200 jobs
+sbatchman visualize                    # GB10 (the SbatchMan cluster "gb10")
+MACHINE=h200 sbatchman visualize       # the H200 jobs (cluster "h200")
 ```
 
 This runs `parser.py` over the jobs of that machine, writes
 `SbatchMan/data.sqlite`, and opens the plot builder; open a workspace there
-with "Import workspace" (e.g. `dgx-spark/barriers/gb10/plots-naive.json`). The
+with "Import workspace" (e.g. `microbenchmarking/barriers/gb10/plots-naive.json`). The
 tabs use the app's own controls (x, y, group, facets, error bars, reference
 lines); the little Python they share is in `tools/plot_helpers.py`, which the app
 finds through the `script_paths` of the workspace.
@@ -86,6 +98,6 @@ To write every tab of a workspace as a PNG without opening the browser:
 
 ```sh
 PY=$(head -1 $(which sbatchman) | sed 's/^#!//')
-$PY tools/export_images.py SbatchMan/data.sqlite dgx-spark/barriers/gb10/plots-naive.json \
+$PY tools/export_images.py SbatchMan/data.sqlite microbenchmarking/barriers/gb10/plots-naive.json \
     slides/dgx-spark/images/barriers
 ```

@@ -5,11 +5,11 @@ opening the browser. One file per tab: <out_dir>/<workspace>_<tab>.png
 Run from the root of the repository, with the Python of sbatchman:
 
     PY=$(head -1 $(which sbatchman) | sed 's/^#!//')
-    $PY tools/export_images.py SbatchMan/data.sqlite dgx-spark/barriers/gb10/plots-naive.json \
+    $PY tools/export_images.py SbatchMan/data.sqlite microbenchmarking/barriers/gb10/plots-naive.json \
         slides/dgx-spark/images/barriers
 
 The database is the one `sbatchman visualize` builds with parser.py; for the
-H200 build it with MACHINE=isarco and use the workspaces in the h200/ folders.
+H200 build it with MACHINE=h200 and use the workspaces in the h200/ folders.
 """
 import json
 import re
