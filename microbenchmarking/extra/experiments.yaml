@@ -1,0 +1,38 @@
+# SbatchMan batch definition: a histogram built three ways (histogram-dsmem.cu).
+#
+# Run from the repository root (the job's working directory is where you launch):
+#     sbatchman launch -f microbenchmarking/extra/experiments.yaml [-t '<tag glob>']
+# and look at the results with sbatchman visualize -> import workspace -> plots.json
+#
+# SbatchMan takes the cartesian product of the `variables` used by a command
+# and substitutes {name}. Tags become directory names under
+# SbatchMan/experiments/<cluster>/<config>/<tag>/<timestamp>/, so each tag
+# carries the parameters that identify the job.
+#
+# 32 million random elements are counted into 1536 to 393216 bins (6 KiB to
+# 1.5 MiB of counters):
+#   global   every element is an atomicAdd in global memory, executed in L2;
+#   private  every block counts in its own shared memory, then adds its copy to
+#            global memory: only while all the bins fit in one block;
+#   dsmem    the bins are split over the blocks of a cluster, and an element
+#            whose bin is on another block is an atomicAdd on that block's
+#            shared memory: only while each block's share fits.
+# One job runs every number of bins that fits, 11 timed runs each, one CSV row
+# per run.
+#
+# `per_cluster` picks the values of the machine that launches: gb10 (largest
+# cluster 12) or h200 (16), the name given with `sbatchman set-cluster-name`.
+
+jobs:
+  # The two ways that need no cluster.
+  - config: local
+    tag: "histogram-dsmem_{memory}"
+    variables:
+      memory: [global, private]
+    command: "build/histogram-dsmem --memory {memory}"
+  # The bins split over a cluster, up to the largest: 12 on GB10, 16 on H200.
+  - config: local
+    tag: "histogram-dsmem_dsmem_cluster_size_{cluster_size}"
+    variables:
+      cluster_size: {per_cluster: {gb10: [2, 4, 8, 12], h200: [2, 4, 8, 16]}}
+    command: "build/histogram-dsmem --memory dsmem --cluster-size {cluster_size}"

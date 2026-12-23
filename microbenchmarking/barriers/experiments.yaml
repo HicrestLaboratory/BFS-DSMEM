@@ -2,7 +2,7 @@
 # barriers-warmed.cu, barriers-shared.cu, barriers-l2.cu and barriers-gmem.cu).
 #
 # Run from the repository root (the job's working directory is where you launch):
-#     sbatchman launch -f dgx-spark/barriers/experiments.yaml [-t '<tag glob>']
+#     sbatchman launch -f microbenchmarking/barriers/experiments.yaml [-t '<tag glob>']
 # and look at the results with sbatchman visualize -> import workspace -> plots.json
 #
 # SbatchMan takes the cartesian product of the `variables` used by a command
@@ -43,14 +43,14 @@ jobs:
     tag: "{program}_{barrier}_blocks_{blocks}_block_size_{block_size}"
     variables:
       barrier: [cluster, cluster-relaxed, grid]
-      blocks: {per_cluster: {dgx-spark: [2, 12], isarco: [2, 16]}}
+      blocks: {per_cluster: {gb10: [2, 12], h200: [2, 16]}}
     command: "build/{program} --barrier {barrier} --cluster-size {blocks} --block-size {block_size} --reps {reps}"
 
   # Every piece of cluster.sync() and every fence (gb10/plots-fence.json).
   - config: local
     tag: "fence_parts_cluster_size_{cluster_size}_block_size_{block_size}"
     variables:
-      cluster_size: {per_cluster: {dgx-spark: [2, 12], isarco: [2, 16]}}
+      cluster_size: {per_cluster: {gb10: [2, 12], h200: [2, 16]}}
     command: "build/fence parts --cluster-size {cluster_size} --block-size {block_size}"
 
   # One cluster of one block per SM, all at once: the cost of each SM's path.

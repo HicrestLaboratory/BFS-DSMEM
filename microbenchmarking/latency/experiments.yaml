@@ -1,0 +1,86 @@
+# SbatchMan batch definition: how long ONE load takes from each memory (smem.cu,
+# dsmem.cu, l1.cu, l2.cu and dram.cu).
+#
+# Run from the repository root (the job's working directory is where you launch):
+#     sbatchman launch -f microbenchmarking/latency/experiments.yaml [-t '<tag glob>']
+# and look at the results with sbatchman visualize -> import workspace -> plots.json
+# (gb10/plots.json or h200/plots.json)
+#
+# SbatchMan takes the cartesian product of the `variables` used by a command
+# and substitutes {name}. Tags become directory names under
+# SbatchMan/experiments/<cluster>/<config>/<tag>/<timestamp>/, so each tag
+# carries the parameters that identify the job.
+#
+# Every program is the same pointer chase: one thread follows a chain of loads,
+# each address being the value just loaded, so nothing overlaps and
+# time / steps is the latency of one load. Only where the buffer lives changes:
+#   smem    the block's own shared memory: the baseline;
+#   dsmem   another block's shared memory, for every pair of ranks of a cluster;
+#   l1      global memory, a buffer that fits in the SM's L1 cache;
+#   l2      global memory, a buffer that fits in L2 (warmed before the chase);
+#   dram    global memory, a buffer larger than L2.
+# An untimed pass comes first, then `steps` timed loads. `reps` repetitions,
+# one CSV row each (dsmem: one per pair of ranks and repetition).
+#
+# `per_cluster` picks the values of the machine that launches: gb10 (largest
+# cluster 12) or h200 (16), the name given with `sbatchman set-cluster-name`.
+
+variables:
+  reps: [101]
+  steps: [16384]
+
+jobs:
+  # The block's own shared memory: one size, it does not depend on the buffer.
+  - config: local
+    tag: smem
+    command: "build/smem --reps {reps} --steps {steps}"
+
+  # L1 at several working-set sizes: flat while it fits (~88 KiB on GB10), then L2.
+  - config: local
+    tag: l1_buffer_kib_{buffer_kib}
+    category: l1
+    variables:
+        buffer_kib: [1, 2, 4, 8, 16, 32, 64, 80, 88, 96, 112, 128]
+    command: "build/l1 --reps {reps} --steps {steps} --buffer-kib {buffer_kib}"
+
+  # L2 at several working-set sizes: almost flat while it fits (24 MiB on GB10), then DRAM.
+  - config: local
+    tag: l2_buffer_kib_{buffer_kib}
+    variables:
+        buffer_kib: [192, 256, 384, 512, 768, 1024, 1536, 2048, 3072, 4096, 6144, 8192, 12288, 16384, 20480, 24576]
+    command: "build/l2 --reps {reps} --steps {steps} --buffer-kib {buffer_kib}"
+
+  # DRAM at several working-set sizes, from just above L2 to 2 GiB: the first
+  # ones still find part of their data in L2.
+  - config: local
+    tag: dram_buffer_kib_{buffer_kib}
+    variables:
+        buffer_kib: [28672, 32768, 49152, 65536, 98304, 131072, 262144, 524288, 1048576, 2097152]
+    command: "build/dram --reps {reps} --steps {steps} --buffer-kib {buffer_kib}"
+
+  # DSMEM: every rank reading every rank's shared memory, one pair at a time,
+  # for every cluster size. The largest gives the full matrix of a GPC.
+  - config: local
+    tag: dsmem_cluster_size_{cluster_size}
+    variables:
+        reps: [21]
+        cluster_size: {per_cluster: {gb10: [2, 4, 8, 12], h200: [2, 4, 8, 16]}}
+    command: "build/dsmem --cluster-size {cluster_size} --reps {reps} --steps {steps}"
+
+  # Access pattern: the sweeps above visit the buffer in a random order, here
+  # each load is --stride bytes after the previous one. If a regular order were
+  # faster beyond the 32-byte sector, the GPU would have a prefetcher.
+  - config: local
+    variables:
+        stride: [4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048]
+    config_jobs:
+      - tag: smem_stride_{stride}
+        command: "build/smem --stride {stride} --reps {reps} --steps {steps}"
+      - tag: dsmem_cluster_size_2_stride_{stride}
+        command: "build/dsmem --cluster-size 2 --stride {stride} --reps {reps} --steps {steps}"
+      - tag: l1_stride_{stride}
+        command: "build/l1 --stride {stride} --reps {reps} --steps {steps}"
+      - tag: l2_stride_{stride}
+        command: "build/l2 --stride {stride} --reps {reps} --steps {steps}"
+      - tag: dram_stride_{stride}
+        command: "build/dram --stride {stride} --reps {reps} --steps {steps}"
