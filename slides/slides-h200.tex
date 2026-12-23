@@ -1590,7 +1590,7 @@ cluster.sync();
   \includegraphics[width=0.98\linewidth,height=0.66\textheight,keepaspectratio]{h200/images/atomics-sxm/plots_atomicadd-stencil-throughput.png}
 
   \vspace{0.2em}
-  {\footnotesize Back to back, $T = 64$: dsmem halo 82, global halo 81, dsmem 79, global 64\,G/s.
+  {\footnotesize Back to back, $T = 64$: dsmem halo 81, global halo 81, dsmem 79, global 64\,G/s.
   With a sync every pass both DSMEM modes lead at every $T$ (73, 73, against 67 and 57 at $T = 64$).}
 \end{frame}
 
@@ -1607,7 +1607,7 @@ cluster.sync();
   \includegraphics[width=0.98\linewidth,height=0.66\textheight,keepaspectratio]{h200/images/atomics-sxm/plots_atomiccas-stencil-throughput.png}
 
   \vspace{0.2em}
-  {\footnotesize Global stops at $\sim$9\,G/s; at $T = 64$ back to back the dsmem halo reaches 93, global halo 77, dsmem 74.}
+  {\footnotesize Global stops at $\sim$9\,G/s; at $T = 64$ back to back the dsmem halo reaches 92, global halo 77, dsmem 74.}
 \end{frame}
 
 \begin{frame}{Stencil: what we learn (H200 SXM)}
@@ -1615,14 +1615,16 @@ cluster.sync();
   \footnotesize
   \begin{itemize}\itemsep4pt
     \item \textbf{With a \texttt{cluster.sync()} per pass DSMEM always wins}: \texttt{add}, $T = 16$: 24\,G/s against 15 for the
-          global halo; at $T = 64$ still 73 against 67 (\texttt{or}: 69 against 67). On the GB10 the global halo wins at $T = 64$.
-    \item \textbf{Back to back, \texttt{add} and \texttt{or} do not tell DSMEM from the global halo}: 82 against 81 and
+          global halo; at $T = 64$ still 73 against 67 (\texttt{or}: 69 against 67). On the GB10 $T = 64$ has no clear winner.
+    \item \textbf{Back to back, \texttt{add} and \texttt{or} do not tell DSMEM from the global halo}: 81 against 81 and
           76 against 80\,G/s at $T = 64$. No DSMEM advantage there.
     \item \textbf{\texttt{atomicCAS} in global memory is slow}: $\sim$9\,G/s, 7 times less than \texttt{add} (64). It also
           slows the global halo down at small tiles: $T = 16$, 15\,G/s against 42 for the dsmem halo.
     \item \textbf{The layout matters less than on the GB10}: writing into the neighbour's \emph{columns} costs nothing
-          with \texttt{add} at $T = 16$ (39 against 40\,G/s; GB10: 17 against 34). With \texttt{cas} back to back it costs 7--21\%.
+          with \texttt{add} at $T = 16$ (39 against 40\,G/s; GB10: 17 against 34). With \texttt{cas} back to back it costs 7--19\%.
     \item \textbf{Small tiles} ($T = 8$): $\sim$13\,G/s back to back in every mode with \texttt{add} and \texttt{or}.
+    \item \textbf{These numbers do not depend on the generated code}: two versions of the kernels agree
+          within 2\% at $T = 32$ and $64$ (GB10: up to 27\%).
   \end{itemize}
 \end{frame}
 

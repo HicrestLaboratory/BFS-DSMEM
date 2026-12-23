@@ -128,7 +128,7 @@
         "legendPosition": "top",
         "yMin": "0",
         "legendFieldFormat": "{value}",
-        "yMax": "95"
+        "yMax": 120
       },
       "grid": {
         "rows": 1,
@@ -184,7 +184,7 @@
             "legendPosition": "top",
             "yMin": "0",
             "legendFieldFormat": "{value}",
-            "yMax": "95"
+            "yMax": 120
           }
         ]
       }
@@ -315,7 +315,7 @@
         "legendPosition": "top",
         "yMin": "0",
         "legendFieldFormat": "{value}",
-        "yMax": "120"
+        "yMax": 120
       },
       "grid": {
         "rows": 1,
@@ -371,7 +371,7 @@
             "legendPosition": "top",
             "yMin": "0",
             "legendFieldFormat": "{value}",
-            "yMax": "120"
+            "yMax": 120
           }
         ]
       }
@@ -502,7 +502,7 @@
         "legendPosition": "top",
         "yMin": "0",
         "legendFieldFormat": "{value}",
-        "yMax": "95"
+        "yMax": 105
       },
       "grid": {
         "rows": 1,
@@ -558,7 +558,7 @@
             "legendPosition": "top",
             "yMin": "0",
             "legendFieldFormat": "{value}",
-            "yMax": "95"
+            "yMax": 105
           }
         ]
       }

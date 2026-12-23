@@ -11,7 +11,7 @@ memory, and how fast do they run when blocks update each other's data?
 ```sh
 make atomics
 sbatchman launch -f dgx-spark/atomics/experiments.yaml
-build/stencil --memory dsmem --op add --tile 64 --sync-every-pass 0 --cluster-size max
+build/stencil --memory dsmem --op add --tile 64 --sync-every-pass 0 --cluster-size 12
 ```
 
 Plots: `plots.json`. How to build, run and plot is in the
@@ -26,7 +26,9 @@ Plots: `plots.json`. How to build, run and plot is in the
 - In the stencil, DSMEM pays off when the remote updates go to a **contiguous
   mailbox**, not straight into the neighbour's cells.
 - With a `cluster.sync()` after every pass, DSMEM wins at every tile size on
-  the H200 SXM, but only at 16 x 16 and 32 x 32 on GB10.
+  the H200 SXM, but clearly only at 16 x 16 on GB10.
+- On GB10 the results with 32 x 32 and 64 x 64 tiles depend on the generated code
+  by up to 27%. Do not draw conclusions from small gaps there.
 
 ### Latency
 
@@ -82,11 +84,12 @@ The edges go:
 
 | T, sync | GB10 dsmem halo | dsmem | global halo | global | H200 SXM dsmem halo | dsmem | global halo | global |
 |---|---|---|---|---|---|---|---|---|
-| 16, no sync | 34.3 | 17.0 | **35.1** | 23.1 | 39.7 | 39.1 | **40.8** | 36.0 |
-| 64, no sync | **88.3** | 71.9 | 77.2 | 43.8 | **82.0** | 78.8 | 80.6 | 63.6 |
-| 16, every pass | **18.6** | 10.8 | 14.7 | 16.2 | 23.2 | **23.7** | 15.3 | 18.4 |
-| 32, every pass | **45.3** | 30.4 | 42.5 | 33.0 | 51.2 | **52.6** | 40.0 | 42.0 |
-| 64, every pass | 75.3 | 43.2 | **84.6** | 41.3 | 72.8 | **72.9** | 67.0 | 57.4 |
+| 16, no sync | **34.4** | 17.0 | **34.4** | 23.1 | 39.6 | 39.0 | **40.9** | 36.0 |
+| 32, no sync | **70.7** | 55.2 | 55.5 | 39.8 | 68.1 | 66.4 | **69.0** | 55.9 |
+| 64, no sync | **107.3** | 72.0 | 76.7 | 43.3 | 81.0 | 78.8 | **81.4** | 63.6 |
+| 16, every pass | **18.3** | 10.7 | 14.3 | 16.2 | 23.3 | **23.7** | 15.3 | 18.3 |
+| 32, every pass | **42.6** | 30.0 | 42.2 | 32.8 | 51.4 | **52.5** | 40.4 | 41.8 |
+| 64, every pass | 75.0 | 43.2 | **84.1** | 40.8 | **73.4** | 72.7 | 67.1 | 57.3 |
 
 GB10:
 
@@ -102,11 +105,16 @@ H200 SXM:
   with `add`.
 - **The sync exposes latency.** Without it, `add` and `or` are sent and nobody
   waits. With it, every pass waits for the atomics in flight and then empties
-  the mailbox. On the H200 SXM that adds about 0.29-0.40 us per pass with the
-  DSMEM mailbox and 0.65-0.68 with the global one, whatever the tile, so it
+  the mailbox. On the H200 SXM that adds about 0.29-0.34 us per pass with the
+  DSMEM mailbox and 0.67-0.69 with the global one, whatever the tile, so it
   weighs most on small tiles. *Inference:* one more round trip to L2.
 - **`atomicCAS` in global memory is slow**: it stops at 22 on GB10 and at 9 on
-  the H200 SXM, where the DSMEM mailbox reaches 93.
+  the H200 SXM, where the DSMEM mailbox reaches 92.
+- **On GB10 large tiles depend on the generated code.** Three versions of the
+  kernels do the same atomics, with a few different instructions around them.
+  T = 8 and 16 agree within a few percent, but at T = 64 with a sync the global
+  halo gave 63 or 84, against 75 for the DSMEM halo: there is no winner there. On
+  the H200 SXM two versions agree within 2% at T = 32 and 64.
 
 The H200 SXM is a rented GPU (Modal), not the H200 NVL of the other tables.
 
@@ -121,5 +129,4 @@ The H200 SXM is a rented GPU (Modal), not the H200 NVL of the other tables.
 
 - Why `atomicOr` runs about 4 times faster than `atomicAdd` in global memory
   and DSMEM, with the same kind of instruction.
-- Why on GB10, at T = 64, the global halo runs faster **with** a sync every pass
-  (84.6) than without (77.2).
+- Which detail of the generated code moves the large tiles on GB10 by up to 27%.

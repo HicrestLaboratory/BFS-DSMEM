@@ -9,8 +9,8 @@
 //   collecting the halo in global memory and folding it in after a barrier?
 //
 // THE PATTERN
-//   One cluster of --cluster-size blocks (required; max = the largest cluster,
-//   12 on GB10, 16 on H200), an R x C grid of ranks: rank r sits at
+//   One cluster of --cluster-size blocks (required; the largest is 12 on
+//   GB10, 16 on H200), an R x C grid of ranks: rank r sits at
 //   (row = r / C, col = r % C). The grids: 8 = 2 x 4, 9 = 3 x 3, 10 = 2 x 5,
 //   12 = 3 x 4, 14 = 2 x 7, 15 = 3 x 5, 16 = 4 x 4; any other size is refused.
 //   The boundaries are periodic (a torus):
@@ -70,9 +70,9 @@
 //   block's __shared__ array, and compile to ATOMS; the edge loops use the 4
 //   neighbour pointers from map_shared_rank(), computed before the clock
 //   starts, and compile to the generic atomic. Choosing a pointer at run time
-//   inside one loop would turn every atomic into the generic one. The kernels
-//   are templates over the operation, the tile and the sync, so every sweep is
-//   a loop with constant bounds and one atomic in its body.
+//   inside one loop would turn every atomic into the generic one. There is one
+//   kernel per case (memory, operation, sync, tile), written out by hand, so
+//   every sweep is a loop with constant bounds and one atomic in its body.
 //   SASS (cuobjdump -sass, sm_121 and sm_90), what was seen:
 //     dsmem           interior ATOMS (add of 1: ATOMS.POPC.INC.32, ATOMS.OR,
 //                     ATOMS.CAS); edges the generic ATOM.E.ADD / .OR / .CAS
@@ -88,6 +88,10 @@
 //   passes, as atomic-latency.cu times its chains: every block records its start and end
 //   (%globaltimer) and its cycles; the run is from the first start to the last
 //   end. --reps launches, one CSV row each.
+//   With large tiles the result also depends on details of the generated code: on
+//   GB10 the same atomics with a few different instructions around them moved
+//   it by up to 17% at T = 32 and 27% at T = 64 (T = 8 and 16: a few percent).
+//   On an H200 SXM the same change moved T = 32 and 64 by less than 2%.
 //
 // CORRECTNESS
 //   After every rep the host reads every cell: add = 4 x all passes, or =
@@ -95,7 +99,7 @@
 //   exit 1.
 //
 // Build: make stencil
-// Run:   build/stencil --memory dsmem --op add --tile 64 --sync-every-pass 0 --cluster-size max
+// Run:   build/stencil --memory dsmem --op add --tile 64 --sync-every-pass 0 --cluster-size 12
 
 #include <cooperative_groups.h>
 
@@ -140,256 +144,953 @@ struct BlockTime {
     unsigned long long start_ns, end_ns;   // %globaltimer: one clock for the whole GPU
 };
 
+// What every kernel gets.
+struct Launch {
+    unsigned* global;    // the whole grid (global) or the mailboxes (smem-gmem-halo)
+    unsigned* dump;      // a copy of every tile, for the host check
+    BlockTime* out;      // one per block
+    int steps, warmup;
+    Torus torus;
+};
+
 // ============================================================ device
+//
+// Everything is written out, one function per case, so that no choice is left
+// inside the timed loops. Three levels:
+//   the sweeps    interior_*, edges_*, mailboxes_*, fold_*: one per operation;
+//   the cases     <memory>_<op>_sync and _nosync: a whole run, from the first
+//                 word zeroed to the copy for the host;
+//   the kernels   stencil_<memory>_<op>_<sync>_<T>: one line each, they give T
+//                 to the case as a constant.
+// All but the kernels are inlined, so T is a constant everywhere: the divisions
+// by T become shifts and the loops have known bounds. With T, the operation or
+// the memory chosen at run time, the timings came out up to 70% different.
 
-// One push of direction D into the cell `p`. Inlined, so the compiler still
-// knows which memory `p` points to.
-template <int OP, int D>
-__device__ __forceinline__ void push(unsigned* p) {
-    if (OP == ADD) atomicAdd(p, 1u);
-    if (OP == OR) atomicOr(p, 1u << D);
-    if (OP == CAS) atomicCAS(p, 0u, (unsigned)(D + 1));
-}
+// ---- the interior: 4 sweeps on `base`, my tile, whose rows are `stride` words apart.
+//   N: rows 1..T-1 push into rows 0..T-2          S: rows 0..T-2 into rows 1..T-1
+//   W: columns 1..T-1 push into columns 0..T-2    E: columns 0..T-2 into 1..T-1
 
-// One pass: 4 interior sweeps on `base` (row stride `stride`), then 4 edge
-// sweeps on the neighbours' cells (each with its own base and stride).
-// `base` and the neighbour pointers are fixed before the clock starts; for
-// dsmem and smem-gmem-halo `base` is the __shared__ array itself.
-template <int OP, int T>
-__device__ __forceinline__ void interior(unsigned* base, int stride) {
-    // N: rows 1..T-1 push into rows 0..T-2; S: rows 0..T-2 into rows 1..T-1.
+__device__ __forceinline__ void interior_or(int T, unsigned* base, int stride) {
     for (int k = threadIdx.x; k < (T - 1) * T; k += blockDim.x)
-        push<OP, N>(base + (k / T) * stride + k % T);
+        atomicOr(base + (k / T) * stride + k % T, 1u << N);
     for (int k = threadIdx.x; k < (T - 1) * T; k += blockDim.x)
-        push<OP, S>(base + (k / T + 1) * stride + k % T);
-    // W: columns 1..T-1 push into columns 0..T-2; E: the other way.
+        atomicOr(base + (k / T + 1) * stride + k % T, 1u << S);
     for (int k = threadIdx.x; k < T * (T - 1); k += blockDim.x)
-        push<OP, W>(base + (k / (T - 1)) * stride + k % (T - 1));
+        atomicOr(base + (k / (T - 1)) * stride + k % (T - 1), 1u << W);
     for (int k = threadIdx.x; k < T * (T - 1); k += blockDim.x)
-        push<OP, E>(base + (k / (T - 1)) * stride + k % (T - 1) + 1);
+        atomicOr(base + (k / (T - 1)) * stride + k % (T - 1) + 1, 1u << E);
 }
 
-// The edges into the neighbours' tiles: `nb[d]` is the neighbour's tile in
-// direction d, row stride `stride`. My row 0 -> north's row T-1, my row T-1
-// -> south's row 0, my column 0 -> west's column T-1, my column T-1 -> east's
-// column 0.
-template <int OP, int T>
-__device__ __forceinline__ void edges(unsigned* const* nb, int stride) {
-    for (int k = threadIdx.x; k < T; k += blockDim.x) push<OP, N>(nb[N] + (T - 1) * stride + k);
-    for (int k = threadIdx.x; k < T; k += blockDim.x) push<OP, S>(nb[S] + k);
-    for (int k = threadIdx.x; k < T; k += blockDim.x) push<OP, W>(nb[W] + k * stride + T - 1);
-    for (int k = threadIdx.x; k < T; k += blockDim.x) push<OP, E>(nb[E] + k * stride);
+__device__ __forceinline__ void interior_add(int T, unsigned* base, int stride) {
+    for (int k = threadIdx.x; k < (T - 1) * T; k += blockDim.x)
+        atomicAdd(base + (k / T) * stride + k % T, 1u);
+    for (int k = threadIdx.x; k < (T - 1) * T; k += blockDim.x)
+        atomicAdd(base + (k / T + 1) * stride + k % T, 1u);
+    for (int k = threadIdx.x; k < T * (T - 1); k += blockDim.x)
+        atomicAdd(base + (k / (T - 1)) * stride + k % (T - 1), 1u);
+    for (int k = threadIdx.x; k < T * (T - 1); k += blockDim.x)
+        atomicAdd(base + (k / (T - 1)) * stride + k % (T - 1) + 1, 1u);
 }
 
-// smem-gmem-halo: the edges into the receivers' mailboxes, T words per
-// (receiver, side). Side d of a receiver collects what its neighbour pushed
-// in direction d.
-template <int OP, int T>
-__device__ __forceinline__ void edges_to_mailboxes(unsigned* const* mb) {
-    for (int k = threadIdx.x; k < T; k += blockDim.x) push<OP, N>(mb[N] + k);
-    for (int k = threadIdx.x; k < T; k += blockDim.x) push<OP, S>(mb[S] + k);
-    for (int k = threadIdx.x; k < T; k += blockDim.x) push<OP, W>(mb[W] + k);
-    for (int k = threadIdx.x; k < T; k += blockDim.x) push<OP, E>(mb[E] + k);
+__device__ __forceinline__ void interior_cas(int T, unsigned* base, int stride) {
+    for (int k = threadIdx.x; k < (T - 1) * T; k += blockDim.x)
+        atomicCAS(base + (k / T) * stride + k % T, 0u, N + 1u);
+    for (int k = threadIdx.x; k < (T - 1) * T; k += blockDim.x)
+        atomicCAS(base + (k / T + 1) * stride + k % T, 0u, S + 1u);
+    for (int k = threadIdx.x; k < T * (T - 1); k += blockDim.x)
+        atomicCAS(base + (k / (T - 1)) * stride + k % (T - 1), 0u, W + 1u);
+    for (int k = threadIdx.x; k < T * (T - 1); k += blockDim.x)
+        atomicCAS(base + (k / (T - 1)) * stride + k % (T - 1) + 1, 0u, E + 1u);
 }
 
-// Apply one mailbox word, taken with atomicExch, to my cell.
-template <int OP>
-__device__ __forceinline__ void apply(unsigned* cell, unsigned v) {
-    if (OP == ADD) atomicAdd(cell, v);
-    if (OP == OR) atomicOr(cell, v);
-    if (OP == CAS && v) atomicCAS(cell, 0u, v);
+// ---- the edges into the neighbours' tiles: nb[d] is the neighbour's tile in
+// direction d. My row 0 -> north's row T-1, my row T-1 -> south's row 0, my
+// column 0 -> west's column T-1, my column T-1 -> east's column 0.
+
+__device__ __forceinline__ void edges_or(int T, unsigned* const* nb, int stride) {
+    for (int k = threadIdx.x; k < T; k += blockDim.x) atomicOr(nb[N] + (T - 1) * stride + k, 1u << N);
+    for (int k = threadIdx.x; k < T; k += blockDim.x) atomicOr(nb[S] + k, 1u << S);
+    for (int k = threadIdx.x; k < T; k += blockDim.x) atomicOr(nb[W] + k * stride + T - 1, 1u << W);
+    for (int k = threadIdx.x; k < T; k += blockDim.x) atomicOr(nb[E] + k * stride, 1u << E);
 }
 
-// The halo modes: after a cluster.sync(), take my 4 mailboxes and apply them
-// to my tile. Side N (pushed northwards by my south neighbour) lands in my
-// row T-1, side S in row 0, side W in column T-1, side E in column 0.
-// `mine` is in global memory (smem-gmem-halo) or my shared memory
-// (smem-dsmem-halo).
-template <int OP, int T>
-__device__ __forceinline__ void fold(unsigned* buf, unsigned* mine) {
+__device__ __forceinline__ void edges_add(int T, unsigned* const* nb, int stride) {
+    for (int k = threadIdx.x; k < T; k += blockDim.x) atomicAdd(nb[N] + (T - 1) * stride + k, 1u);
+    for (int k = threadIdx.x; k < T; k += blockDim.x) atomicAdd(nb[S] + k, 1u);
+    for (int k = threadIdx.x; k < T; k += blockDim.x) atomicAdd(nb[W] + k * stride + T - 1, 1u);
+    for (int k = threadIdx.x; k < T; k += blockDim.x) atomicAdd(nb[E] + k * stride, 1u);
+}
+
+__device__ __forceinline__ void edges_cas(int T, unsigned* const* nb, int stride) {
+    for (int k = threadIdx.x; k < T; k += blockDim.x) atomicCAS(nb[N] + (T - 1) * stride + k, 0u, N + 1u);
+    for (int k = threadIdx.x; k < T; k += blockDim.x) atomicCAS(nb[S] + k, 0u, S + 1u);
+    for (int k = threadIdx.x; k < T; k += blockDim.x) atomicCAS(nb[W] + k * stride + T - 1, 0u, W + 1u);
+    for (int k = threadIdx.x; k < T; k += blockDim.x) atomicCAS(nb[E] + k * stride, 0u, E + 1u);
+}
+
+// ---- the halo modes: the edges into the receivers' mailboxes, T words per
+// (receiver, side). mb[d] is the mailbox where my neighbour in direction d
+// collects what is pushed in direction d.
+
+__device__ __forceinline__ void mailboxes_or(int T, unsigned* const* mb) {
+    for (int k = threadIdx.x; k < T; k += blockDim.x) atomicOr(mb[N] + k, 1u << N);
+    for (int k = threadIdx.x; k < T; k += blockDim.x) atomicOr(mb[S] + k, 1u << S);
+    for (int k = threadIdx.x; k < T; k += blockDim.x) atomicOr(mb[W] + k, 1u << W);
+    for (int k = threadIdx.x; k < T; k += blockDim.x) atomicOr(mb[E] + k, 1u << E);
+}
+
+__device__ __forceinline__ void mailboxes_add(int T, unsigned* const* mb) {
+    for (int k = threadIdx.x; k < T; k += blockDim.x) atomicAdd(mb[N] + k, 1u);
+    for (int k = threadIdx.x; k < T; k += blockDim.x) atomicAdd(mb[S] + k, 1u);
+    for (int k = threadIdx.x; k < T; k += blockDim.x) atomicAdd(mb[W] + k, 1u);
+    for (int k = threadIdx.x; k < T; k += blockDim.x) atomicAdd(mb[E] + k, 1u);
+}
+
+__device__ __forceinline__ void mailboxes_cas(int T, unsigned* const* mb) {
+    for (int k = threadIdx.x; k < T; k += blockDim.x) atomicCAS(mb[N] + k, 0u, N + 1u);
+    for (int k = threadIdx.x; k < T; k += blockDim.x) atomicCAS(mb[S] + k, 0u, S + 1u);
+    for (int k = threadIdx.x; k < T; k += blockDim.x) atomicCAS(mb[W] + k, 0u, W + 1u);
+    for (int k = threadIdx.x; k < T; k += blockDim.x) atomicCAS(mb[E] + k, 0u, E + 1u);
+}
+
+// ---- the halo modes: after a cluster.sync(), take my 4 mailboxes (atomicExch
+// to 0) and apply them to my tile. Side N (pushed northwards by my south
+// neighbour) lands in my row T-1, side S in row 0, side W in column T-1, side E
+// in column 0. `mine` is in global memory (smem-gmem-halo) or in my shared
+// memory (smem-dsmem-halo).
+
+__device__ __forceinline__ void fold_or(int T, unsigned* buf, unsigned* mine) {
     cg::this_cluster().sync();
     for (int k = threadIdx.x; k < T; k += blockDim.x) {
-        apply<OP>(buf + (T - 1) * T + k, atomicExch(mine + N * T + k, 0u));
-        apply<OP>(buf + k, atomicExch(mine + S * T + k, 0u));
-        apply<OP>(buf + k * T + T - 1, atomicExch(mine + W * T + k, 0u));
-        apply<OP>(buf + k * T, atomicExch(mine + E * T + k, 0u));
+        atomicOr(buf + (T - 1) * T + k, atomicExch(mine + N * T + k, 0u));
+        atomicOr(buf + k, atomicExch(mine + S * T + k, 0u));
+        atomicOr(buf + k * T + T - 1, atomicExch(mine + W * T + k, 0u));
+        atomicOr(buf + k * T, atomicExch(mine + E * T + k, 0u));
     }
 }
 
-// Before the passes: zero my tile, and nobody starts before everybody has.
-template <int T>
-__device__ __forceinline__ void zero_tile(unsigned* buf) {
+__device__ __forceinline__ void fold_add(int T, unsigned* buf, unsigned* mine) {
+    cg::this_cluster().sync();
+    for (int k = threadIdx.x; k < T; k += blockDim.x) {
+        atomicAdd(buf + (T - 1) * T + k, atomicExch(mine + N * T + k, 0u));
+        atomicAdd(buf + k, atomicExch(mine + S * T + k, 0u));
+        atomicAdd(buf + k * T + T - 1, atomicExch(mine + W * T + k, 0u));
+        atomicAdd(buf + k * T, atomicExch(mine + E * T + k, 0u));
+    }
+}
+
+__device__ __forceinline__ void fold_cas(int T, unsigned* buf, unsigned* mine) {
+    cg::this_cluster().sync();
+    for (int k = threadIdx.x; k < T; k += blockDim.x) {
+        const unsigned n = atomicExch(mine + N * T + k, 0u);
+        if (n) atomicCAS(buf + (T - 1) * T + k, 0u, n);   // 0: nobody pushed here
+        const unsigned s = atomicExch(mine + S * T + k, 0u);
+        if (s) atomicCAS(buf + k, 0u, s);
+        const unsigned w = atomicExch(mine + W * T + k, 0u);
+        if (w) atomicCAS(buf + k * T + T - 1, 0u, w);
+        const unsigned e = atomicExch(mine + E * T + k, 0u);
+        if (e) atomicCAS(buf + k * T, 0u, e);
+    }
+}
+
+// ---- before and after the passes, the same in every case
+
+// Zero my tile, and nobody starts before everybody has.
+__device__ __forceinline__ void zero_tile(int T, unsigned* buf) {
     for (int i = threadIdx.x; i < T * T; i += blockDim.x) buf[i] = 0;
     cg::this_cluster().sync();
 }
 
-// After the timed passes: the block is done when its slowest thread is;
-// thread 0 records the time. When every atomic of every block has landed,
-// every block dumps its tile (dsmem, smem-gmem-halo) for the host check.
-template <int T>
-__device__ __forceinline__ void finish(const unsigned* buf, long long c0, unsigned long long t0,
-                                       BlockTime* out, unsigned* dump) {
+// The block is done when its slowest thread is; thread 0 records the time. When
+// every atomic of every block has landed, every block copies its tile for the
+// host check.
+__device__ __forceinline__ void finish(int T, const unsigned* buf, long long c0,
+                                       unsigned long long t0, const Launch& a) {
     cg::cluster_group cluster = cg::this_cluster();
     const int rank = (int)cluster.block_rank();
     __syncthreads();
     if (threadIdx.x == 0) {
-        out[rank].cycles = clock64() - c0;
-        out[rank].start_ns = t0;
-        out[rank].end_ns = globaltimer();
+        a.out[rank].cycles = clock64() - c0;
+        a.out[rank].start_ns = t0;
+        a.out[rank].end_ns = globaltimer();
     }
     cluster.sync();
-    for (int i = threadIdx.x; i < T * T; i += blockDim.x) dump[rank * T * T + i] = buf[i];
+    for (int i = threadIdx.x; i < T * T; i += blockDim.x) a.dump[rank * T * T + i] = buf[i];
 }
 
-// ---- dsmem: interior on my __shared__ tile (ATOMS), edges on the
-// neighbours' tiles through DSMEM.
-template <int OP, int T, int SYNC>
-__global__ void stencil_dsmem(unsigned* /*global*/, int steps, int warmup, BlockTime* out,
-                              unsigned* dump, Torus torus) {
+// ======== dsmem: the interior on my shared tile (ATOMS), the edges on the
+// neighbours' shared tiles through DSMEM.
+
+__device__ __forceinline__ void dsmem_or_nosync(int T, const Launch& a) {
     __shared__ unsigned buf[SBUF];
     cg::cluster_group cluster = cg::this_cluster();
     const int rank = (int)cluster.block_rank();
     unsigned* nb[4];
-    for (int d = 0; d < 4; d++) nb[d] = cluster.map_shared_rank(buf, torus.neighbour(rank, d));
-    zero_tile<T>(buf);
-    for (int s = 0; s < warmup * steps; s++) {
-        interior<OP, T>(buf, T);
-        edges<OP, T>(nb, T);
-        if (SYNC) cluster.sync();
+    for (int d = 0; d < 4; d++) nb[d] = cluster.map_shared_rank(buf, a.torus.neighbour(rank, d));
+    zero_tile(T, buf);
+    for (int s = 0; s < a.warmup * a.steps; s++) {
+        interior_or(T, buf, T);
+        edges_or(T, nb, T);
     }
     cluster.sync();   // everybody starts together
     const long long c0 = clock64();
     const unsigned long long t0 = globaltimer();
-    for (int s = 0; s < steps; s++) {
-        interior<OP, T>(buf, T);
-        edges<OP, T>(nb, T);
-        if (SYNC) cluster.sync();
+    for (int s = 0; s < a.steps; s++) {
+        interior_or(T, buf, T);
+        edges_or(T, nb, T);
     }
-    finish<T>(buf, c0, t0, out, dump);
+    finish(T, buf, c0, t0, a);
 }
 
-// ---- global: the RT x CT grid in global memory; my tile starts at
-// (row * T, col * T), rows are CT words apart. Every atomic goes to L2.
-template <int OP, int T, int SYNC>
-__global__ void stencil_global(unsigned* grid, int steps, int warmup, BlockTime* out,
-                               unsigned* dump, Torus torus) {
-    __shared__ unsigned buf[SBUF];   // unused: dumped all zero, the host checks the grid
+__device__ __forceinline__ void dsmem_or_sync(int T, const Launch& a) {
+    __shared__ unsigned buf[SBUF];
     cg::cluster_group cluster = cg::this_cluster();
     const int rank = (int)cluster.block_rank();
-    const int stride = torus.cols * T;
-    unsigned* mine = grid + (rank / torus.cols) * T * stride + (rank % torus.cols) * T;
+    unsigned* nb[4];
+    for (int d = 0; d < 4; d++) nb[d] = cluster.map_shared_rank(buf, a.torus.neighbour(rank, d));
+    zero_tile(T, buf);
+    for (int s = 0; s < a.warmup * a.steps; s++) {
+        interior_or(T, buf, T);
+        edges_or(T, nb, T);
+        cluster.sync();
+    }
+    cluster.sync();   // everybody starts together
+    const long long c0 = clock64();
+    const unsigned long long t0 = globaltimer();
+    for (int s = 0; s < a.steps; s++) {
+        interior_or(T, buf, T);
+        edges_or(T, nb, T);
+        cluster.sync();
+    }
+    finish(T, buf, c0, t0, a);
+}
+
+__device__ __forceinline__ void dsmem_add_nosync(int T, const Launch& a) {
+    __shared__ unsigned buf[SBUF];
+    cg::cluster_group cluster = cg::this_cluster();
+    const int rank = (int)cluster.block_rank();
+    unsigned* nb[4];
+    for (int d = 0; d < 4; d++) nb[d] = cluster.map_shared_rank(buf, a.torus.neighbour(rank, d));
+    zero_tile(T, buf);
+    for (int s = 0; s < a.warmup * a.steps; s++) {
+        interior_add(T, buf, T);
+        edges_add(T, nb, T);
+    }
+    cluster.sync();   // everybody starts together
+    const long long c0 = clock64();
+    const unsigned long long t0 = globaltimer();
+    for (int s = 0; s < a.steps; s++) {
+        interior_add(T, buf, T);
+        edges_add(T, nb, T);
+    }
+    finish(T, buf, c0, t0, a);
+}
+
+__device__ __forceinline__ void dsmem_add_sync(int T, const Launch& a) {
+    __shared__ unsigned buf[SBUF];
+    cg::cluster_group cluster = cg::this_cluster();
+    const int rank = (int)cluster.block_rank();
+    unsigned* nb[4];
+    for (int d = 0; d < 4; d++) nb[d] = cluster.map_shared_rank(buf, a.torus.neighbour(rank, d));
+    zero_tile(T, buf);
+    for (int s = 0; s < a.warmup * a.steps; s++) {
+        interior_add(T, buf, T);
+        edges_add(T, nb, T);
+        cluster.sync();
+    }
+    cluster.sync();   // everybody starts together
+    const long long c0 = clock64();
+    const unsigned long long t0 = globaltimer();
+    for (int s = 0; s < a.steps; s++) {
+        interior_add(T, buf, T);
+        edges_add(T, nb, T);
+        cluster.sync();
+    }
+    finish(T, buf, c0, t0, a);
+}
+
+__device__ __forceinline__ void dsmem_cas_nosync(int T, const Launch& a) {
+    __shared__ unsigned buf[SBUF];
+    cg::cluster_group cluster = cg::this_cluster();
+    const int rank = (int)cluster.block_rank();
+    unsigned* nb[4];
+    for (int d = 0; d < 4; d++) nb[d] = cluster.map_shared_rank(buf, a.torus.neighbour(rank, d));
+    zero_tile(T, buf);
+    for (int s = 0; s < a.warmup * a.steps; s++) {
+        interior_cas(T, buf, T);
+        edges_cas(T, nb, T);
+    }
+    cluster.sync();   // everybody starts together
+    const long long c0 = clock64();
+    const unsigned long long t0 = globaltimer();
+    for (int s = 0; s < a.steps; s++) {
+        interior_cas(T, buf, T);
+        edges_cas(T, nb, T);
+    }
+    finish(T, buf, c0, t0, a);
+}
+
+__device__ __forceinline__ void dsmem_cas_sync(int T, const Launch& a) {
+    __shared__ unsigned buf[SBUF];
+    cg::cluster_group cluster = cg::this_cluster();
+    const int rank = (int)cluster.block_rank();
+    unsigned* nb[4];
+    for (int d = 0; d < 4; d++) nb[d] = cluster.map_shared_rank(buf, a.torus.neighbour(rank, d));
+    zero_tile(T, buf);
+    for (int s = 0; s < a.warmup * a.steps; s++) {
+        interior_cas(T, buf, T);
+        edges_cas(T, nb, T);
+        cluster.sync();
+    }
+    cluster.sync();   // everybody starts together
+    const long long c0 = clock64();
+    const unsigned long long t0 = globaltimer();
+    for (int s = 0; s < a.steps; s++) {
+        interior_cas(T, buf, T);
+        edges_cas(T, nb, T);
+        cluster.sync();
+    }
+    finish(T, buf, c0, t0, a);
+}
+
+// ======== global: the RT x CT grid in global memory. The tile of rank r starts at
+// (row * T, col * T), the rows are CT words apart. Every atomic goes to L2.
+
+__device__ __forceinline__ void global_or_nosync(int T, const Launch& a) {
+    __shared__ unsigned buf[SBUF];   // unused: it stays zero, and the host checks that
+    cg::cluster_group cluster = cg::this_cluster();
+    const int rank = (int)cluster.block_rank();
+    const int cols = a.torus.cols, stride = cols * T;
+    unsigned* mine = a.global + (rank / cols) * T * stride + (rank % cols) * T;
     unsigned* nb[4];
     for (int d = 0; d < 4; d++) {
-        const int n = torus.neighbour(rank, d);
-        nb[d] = grid + (n / torus.cols) * T * stride + (n % torus.cols) * T;
+        const int n = a.torus.neighbour(rank, d);
+        nb[d] = a.global + (n / cols) * T * stride + (n % cols) * T;
     }
-    zero_tile<T>(buf);
-    for (int s = 0; s < warmup * steps; s++) {
-        interior<OP, T>(mine, stride);
-        edges<OP, T>(nb, stride);
-        if (SYNC) cluster.sync();
+    zero_tile(T, buf);
+    for (int s = 0; s < a.warmup * a.steps; s++) {
+        interior_or(T, mine, stride);
+        edges_or(T, nb, stride);
     }
     cluster.sync();   // everybody starts together
     const long long c0 = clock64();
     const unsigned long long t0 = globaltimer();
-    for (int s = 0; s < steps; s++) {
-        interior<OP, T>(mine, stride);
-        edges<OP, T>(nb, stride);
-        if (SYNC) cluster.sync();
+    for (int s = 0; s < a.steps; s++) {
+        interior_or(T, mine, stride);
+        edges_or(T, nb, stride);
     }
-    finish<T>(buf, c0, t0, out, dump);
+    finish(T, buf, c0, t0, a);
 }
 
-// ---- smem-gmem-halo: interior on my __shared__ tile (ATOMS), edges into the
-// receivers' mailboxes in global memory, folded in after a cluster.sync().
-// mailbox[(receiver * 4 + side) * T + k].
-template <int OP, int T, int SYNC>
-__global__ void stencil_halo(unsigned* mailbox, int steps, int warmup, BlockTime* out,
-                             unsigned* dump, Torus torus) {
-    __shared__ unsigned buf[SBUF];
+__device__ __forceinline__ void global_or_sync(int T, const Launch& a) {
+    __shared__ unsigned buf[SBUF];   // unused: it stays zero, and the host checks that
     cg::cluster_group cluster = cg::this_cluster();
     const int rank = (int)cluster.block_rank();
-    unsigned* mb[4];
-    for (int d = 0; d < 4; d++) mb[d] = mailbox + (torus.neighbour(rank, d) * 4 + d) * T;
-    unsigned* mine = mailbox + rank * 4 * T;
-    zero_tile<T>(buf);
-    for (int s = 0; s < warmup * steps; s++) {
-        interior<OP, T>(buf, T);
-        edges_to_mailboxes<OP, T>(mb);
-        if (SYNC) fold<OP, T>(buf, mine);
+    const int cols = a.torus.cols, stride = cols * T;
+    unsigned* mine = a.global + (rank / cols) * T * stride + (rank % cols) * T;
+    unsigned* nb[4];
+    for (int d = 0; d < 4; d++) {
+        const int n = a.torus.neighbour(rank, d);
+        nb[d] = a.global + (n / cols) * T * stride + (n % cols) * T;
     }
-    if (!SYNC) fold<OP, T>(buf, mine);
+    zero_tile(T, buf);
+    for (int s = 0; s < a.warmup * a.steps; s++) {
+        interior_or(T, mine, stride);
+        edges_or(T, nb, stride);
+        cluster.sync();
+    }
     cluster.sync();   // everybody starts together
     const long long c0 = clock64();
     const unsigned long long t0 = globaltimer();
-    for (int s = 0; s < steps; s++) {
-        interior<OP, T>(buf, T);
-        edges_to_mailboxes<OP, T>(mb);
-        if (SYNC) fold<OP, T>(buf, mine);
+    for (int s = 0; s < a.steps; s++) {
+        interior_or(T, mine, stride);
+        edges_or(T, nb, stride);
+        cluster.sync();
     }
-    if (!SYNC) fold<OP, T>(buf, mine);
-    finish<T>(buf, c0, t0, out, dump);
+    finish(T, buf, c0, t0, a);
 }
 
-// ---- smem-dsmem-halo: interior on my __shared__ tile (ATOMS), edges into
-// the receivers' mailboxes in THEIR shared memory (DSMEM), folded in after a
-// cluster.sync(). box[side * T + k], after the tile.
-template <int OP, int T, int SYNC>
-__global__ void stencil_dsmem_halo(unsigned* /*global*/, int steps, int warmup, BlockTime* out,
-                                   unsigned* dump, Torus torus) {
+__device__ __forceinline__ void global_add_nosync(int T, const Launch& a) {
+    __shared__ unsigned buf[SBUF];   // unused: it stays zero, and the host checks that
+    cg::cluster_group cluster = cg::this_cluster();
+    const int rank = (int)cluster.block_rank();
+    const int cols = a.torus.cols, stride = cols * T;
+    unsigned* mine = a.global + (rank / cols) * T * stride + (rank % cols) * T;
+    unsigned* nb[4];
+    for (int d = 0; d < 4; d++) {
+        const int n = a.torus.neighbour(rank, d);
+        nb[d] = a.global + (n / cols) * T * stride + (n % cols) * T;
+    }
+    zero_tile(T, buf);
+    for (int s = 0; s < a.warmup * a.steps; s++) {
+        interior_add(T, mine, stride);
+        edges_add(T, nb, stride);
+    }
+    cluster.sync();   // everybody starts together
+    const long long c0 = clock64();
+    const unsigned long long t0 = globaltimer();
+    for (int s = 0; s < a.steps; s++) {
+        interior_add(T, mine, stride);
+        edges_add(T, nb, stride);
+    }
+    finish(T, buf, c0, t0, a);
+}
+
+__device__ __forceinline__ void global_add_sync(int T, const Launch& a) {
+    __shared__ unsigned buf[SBUF];   // unused: it stays zero, and the host checks that
+    cg::cluster_group cluster = cg::this_cluster();
+    const int rank = (int)cluster.block_rank();
+    const int cols = a.torus.cols, stride = cols * T;
+    unsigned* mine = a.global + (rank / cols) * T * stride + (rank % cols) * T;
+    unsigned* nb[4];
+    for (int d = 0; d < 4; d++) {
+        const int n = a.torus.neighbour(rank, d);
+        nb[d] = a.global + (n / cols) * T * stride + (n % cols) * T;
+    }
+    zero_tile(T, buf);
+    for (int s = 0; s < a.warmup * a.steps; s++) {
+        interior_add(T, mine, stride);
+        edges_add(T, nb, stride);
+        cluster.sync();
+    }
+    cluster.sync();   // everybody starts together
+    const long long c0 = clock64();
+    const unsigned long long t0 = globaltimer();
+    for (int s = 0; s < a.steps; s++) {
+        interior_add(T, mine, stride);
+        edges_add(T, nb, stride);
+        cluster.sync();
+    }
+    finish(T, buf, c0, t0, a);
+}
+
+__device__ __forceinline__ void global_cas_nosync(int T, const Launch& a) {
+    __shared__ unsigned buf[SBUF];   // unused: it stays zero, and the host checks that
+    cg::cluster_group cluster = cg::this_cluster();
+    const int rank = (int)cluster.block_rank();
+    const int cols = a.torus.cols, stride = cols * T;
+    unsigned* mine = a.global + (rank / cols) * T * stride + (rank % cols) * T;
+    unsigned* nb[4];
+    for (int d = 0; d < 4; d++) {
+        const int n = a.torus.neighbour(rank, d);
+        nb[d] = a.global + (n / cols) * T * stride + (n % cols) * T;
+    }
+    zero_tile(T, buf);
+    for (int s = 0; s < a.warmup * a.steps; s++) {
+        interior_cas(T, mine, stride);
+        edges_cas(T, nb, stride);
+    }
+    cluster.sync();   // everybody starts together
+    const long long c0 = clock64();
+    const unsigned long long t0 = globaltimer();
+    for (int s = 0; s < a.steps; s++) {
+        interior_cas(T, mine, stride);
+        edges_cas(T, nb, stride);
+    }
+    finish(T, buf, c0, t0, a);
+}
+
+__device__ __forceinline__ void global_cas_sync(int T, const Launch& a) {
+    __shared__ unsigned buf[SBUF];   // unused: it stays zero, and the host checks that
+    cg::cluster_group cluster = cg::this_cluster();
+    const int rank = (int)cluster.block_rank();
+    const int cols = a.torus.cols, stride = cols * T;
+    unsigned* mine = a.global + (rank / cols) * T * stride + (rank % cols) * T;
+    unsigned* nb[4];
+    for (int d = 0; d < 4; d++) {
+        const int n = a.torus.neighbour(rank, d);
+        nb[d] = a.global + (n / cols) * T * stride + (n % cols) * T;
+    }
+    zero_tile(T, buf);
+    for (int s = 0; s < a.warmup * a.steps; s++) {
+        interior_cas(T, mine, stride);
+        edges_cas(T, nb, stride);
+        cluster.sync();
+    }
+    cluster.sync();   // everybody starts together
+    const long long c0 = clock64();
+    const unsigned long long t0 = globaltimer();
+    for (int s = 0; s < a.steps; s++) {
+        interior_cas(T, mine, stride);
+        edges_cas(T, nb, stride);
+        cluster.sync();
+    }
+    finish(T, buf, c0, t0, a);
+}
+
+// ======== smem-gmem-halo: the interior on my shared tile (ATOMS), the edges into
+// the receivers' mailboxes in global memory: [(receiver * 4 + side) * T + k].
+
+__device__ __forceinline__ void gmem_halo_or_nosync(int T, const Launch& a) {
     __shared__ unsigned buf[SBUF];
-    __shared__ unsigned box[4 * 64];   // 4 sides x at most 64 cells
     cg::cluster_group cluster = cg::this_cluster();
     const int rank = (int)cluster.block_rank();
     unsigned* mb[4];
-    for (int d = 0; d < 4; d++) mb[d] = cluster.map_shared_rank(box, torus.neighbour(rank, d)) + d * T;
+    for (int d = 0; d < 4; d++) mb[d] = a.global + (a.torus.neighbour(rank, d) * 4 + d) * T;
+    unsigned* mine = a.global + rank * 4 * T;
+    zero_tile(T, buf);
+    for (int s = 0; s < a.warmup * a.steps; s++) {
+        interior_or(T, buf, T);
+        mailboxes_or(T, mb);
+    }
+    fold_or(T, buf, mine);
+    cluster.sync();   // everybody starts together
+    const long long c0 = clock64();
+    const unsigned long long t0 = globaltimer();
+    for (int s = 0; s < a.steps; s++) {
+        interior_or(T, buf, T);
+        mailboxes_or(T, mb);
+    }
+    fold_or(T, buf, mine);
+    finish(T, buf, c0, t0, a);
+}
+
+__device__ __forceinline__ void gmem_halo_or_sync(int T, const Launch& a) {
+    __shared__ unsigned buf[SBUF];
+    cg::cluster_group cluster = cg::this_cluster();
+    const int rank = (int)cluster.block_rank();
+    unsigned* mb[4];
+    for (int d = 0; d < 4; d++) mb[d] = a.global + (a.torus.neighbour(rank, d) * 4 + d) * T;
+    unsigned* mine = a.global + rank * 4 * T;
+    zero_tile(T, buf);
+    for (int s = 0; s < a.warmup * a.steps; s++) {
+        interior_or(T, buf, T);
+        mailboxes_or(T, mb);
+        fold_or(T, buf, mine);
+    }
+    cluster.sync();   // everybody starts together
+    const long long c0 = clock64();
+    const unsigned long long t0 = globaltimer();
+    for (int s = 0; s < a.steps; s++) {
+        interior_or(T, buf, T);
+        mailboxes_or(T, mb);
+        fold_or(T, buf, mine);
+    }
+    finish(T, buf, c0, t0, a);
+}
+
+__device__ __forceinline__ void gmem_halo_add_nosync(int T, const Launch& a) {
+    __shared__ unsigned buf[SBUF];
+    cg::cluster_group cluster = cg::this_cluster();
+    const int rank = (int)cluster.block_rank();
+    unsigned* mb[4];
+    for (int d = 0; d < 4; d++) mb[d] = a.global + (a.torus.neighbour(rank, d) * 4 + d) * T;
+    unsigned* mine = a.global + rank * 4 * T;
+    zero_tile(T, buf);
+    for (int s = 0; s < a.warmup * a.steps; s++) {
+        interior_add(T, buf, T);
+        mailboxes_add(T, mb);
+    }
+    fold_add(T, buf, mine);
+    cluster.sync();   // everybody starts together
+    const long long c0 = clock64();
+    const unsigned long long t0 = globaltimer();
+    for (int s = 0; s < a.steps; s++) {
+        interior_add(T, buf, T);
+        mailboxes_add(T, mb);
+    }
+    fold_add(T, buf, mine);
+    finish(T, buf, c0, t0, a);
+}
+
+__device__ __forceinline__ void gmem_halo_add_sync(int T, const Launch& a) {
+    __shared__ unsigned buf[SBUF];
+    cg::cluster_group cluster = cg::this_cluster();
+    const int rank = (int)cluster.block_rank();
+    unsigned* mb[4];
+    for (int d = 0; d < 4; d++) mb[d] = a.global + (a.torus.neighbour(rank, d) * 4 + d) * T;
+    unsigned* mine = a.global + rank * 4 * T;
+    zero_tile(T, buf);
+    for (int s = 0; s < a.warmup * a.steps; s++) {
+        interior_add(T, buf, T);
+        mailboxes_add(T, mb);
+        fold_add(T, buf, mine);
+    }
+    cluster.sync();   // everybody starts together
+    const long long c0 = clock64();
+    const unsigned long long t0 = globaltimer();
+    for (int s = 0; s < a.steps; s++) {
+        interior_add(T, buf, T);
+        mailboxes_add(T, mb);
+        fold_add(T, buf, mine);
+    }
+    finish(T, buf, c0, t0, a);
+}
+
+__device__ __forceinline__ void gmem_halo_cas_nosync(int T, const Launch& a) {
+    __shared__ unsigned buf[SBUF];
+    cg::cluster_group cluster = cg::this_cluster();
+    const int rank = (int)cluster.block_rank();
+    unsigned* mb[4];
+    for (int d = 0; d < 4; d++) mb[d] = a.global + (a.torus.neighbour(rank, d) * 4 + d) * T;
+    unsigned* mine = a.global + rank * 4 * T;
+    zero_tile(T, buf);
+    for (int s = 0; s < a.warmup * a.steps; s++) {
+        interior_cas(T, buf, T);
+        mailboxes_cas(T, mb);
+    }
+    fold_cas(T, buf, mine);
+    cluster.sync();   // everybody starts together
+    const long long c0 = clock64();
+    const unsigned long long t0 = globaltimer();
+    for (int s = 0; s < a.steps; s++) {
+        interior_cas(T, buf, T);
+        mailboxes_cas(T, mb);
+    }
+    fold_cas(T, buf, mine);
+    finish(T, buf, c0, t0, a);
+}
+
+__device__ __forceinline__ void gmem_halo_cas_sync(int T, const Launch& a) {
+    __shared__ unsigned buf[SBUF];
+    cg::cluster_group cluster = cg::this_cluster();
+    const int rank = (int)cluster.block_rank();
+    unsigned* mb[4];
+    for (int d = 0; d < 4; d++) mb[d] = a.global + (a.torus.neighbour(rank, d) * 4 + d) * T;
+    unsigned* mine = a.global + rank * 4 * T;
+    zero_tile(T, buf);
+    for (int s = 0; s < a.warmup * a.steps; s++) {
+        interior_cas(T, buf, T);
+        mailboxes_cas(T, mb);
+        fold_cas(T, buf, mine);
+    }
+    cluster.sync();   // everybody starts together
+    const long long c0 = clock64();
+    const unsigned long long t0 = globaltimer();
+    for (int s = 0; s < a.steps; s++) {
+        interior_cas(T, buf, T);
+        mailboxes_cas(T, mb);
+        fold_cas(T, buf, mine);
+    }
+    finish(T, buf, c0, t0, a);
+}
+
+// ======== smem-dsmem-halo: the interior on my shared tile (ATOMS), the edges into
+// the receivers' mailboxes in THEIR shared memory (DSMEM): [side * T + k].
+
+__device__ __forceinline__ void dsmem_halo_or_nosync(int T, const Launch& a) {
+    __shared__ unsigned buf[SBUF];
+    __shared__ unsigned box[4 * 64];   // my mailboxes: 4 sides x at most 64 cells
+    cg::cluster_group cluster = cg::this_cluster();
+    const int rank = (int)cluster.block_rank();
+    unsigned* mb[4];
+    for (int d = 0; d < 4; d++) mb[d] = cluster.map_shared_rank(box, a.torus.neighbour(rank, d)) + d * T;
     for (int i = threadIdx.x; i < 4 * T; i += blockDim.x) box[i] = 0;
-    zero_tile<T>(buf);   // its cluster.sync() also covers the mailboxes
-    for (int s = 0; s < warmup * steps; s++) {
-        interior<OP, T>(buf, T);
-        edges_to_mailboxes<OP, T>(mb);
-        if (SYNC) fold<OP, T>(buf, box);
+    zero_tile(T, buf);   // its cluster.sync() also covers the mailboxes
+    for (int s = 0; s < a.warmup * a.steps; s++) {
+        interior_or(T, buf, T);
+        mailboxes_or(T, mb);
     }
-    if (!SYNC) fold<OP, T>(buf, box);
+    fold_or(T, buf, box);
     cluster.sync();   // everybody starts together
     const long long c0 = clock64();
     const unsigned long long t0 = globaltimer();
-    for (int s = 0; s < steps; s++) {
-        interior<OP, T>(buf, T);
-        edges_to_mailboxes<OP, T>(mb);
-        if (SYNC) fold<OP, T>(buf, box);
+    for (int s = 0; s < a.steps; s++) {
+        interior_or(T, buf, T);
+        mailboxes_or(T, mb);
     }
-    if (!SYNC) fold<OP, T>(buf, box);
-    finish<T>(buf, c0, t0, out, dump);
+    fold_or(T, buf, box);
+    finish(T, buf, c0, t0, a);
 }
+
+__device__ __forceinline__ void dsmem_halo_or_sync(int T, const Launch& a) {
+    __shared__ unsigned buf[SBUF];
+    __shared__ unsigned box[4 * 64];   // my mailboxes: 4 sides x at most 64 cells
+    cg::cluster_group cluster = cg::this_cluster();
+    const int rank = (int)cluster.block_rank();
+    unsigned* mb[4];
+    for (int d = 0; d < 4; d++) mb[d] = cluster.map_shared_rank(box, a.torus.neighbour(rank, d)) + d * T;
+    for (int i = threadIdx.x; i < 4 * T; i += blockDim.x) box[i] = 0;
+    zero_tile(T, buf);   // its cluster.sync() also covers the mailboxes
+    for (int s = 0; s < a.warmup * a.steps; s++) {
+        interior_or(T, buf, T);
+        mailboxes_or(T, mb);
+        fold_or(T, buf, box);
+    }
+    cluster.sync();   // everybody starts together
+    const long long c0 = clock64();
+    const unsigned long long t0 = globaltimer();
+    for (int s = 0; s < a.steps; s++) {
+        interior_or(T, buf, T);
+        mailboxes_or(T, mb);
+        fold_or(T, buf, box);
+    }
+    finish(T, buf, c0, t0, a);
+}
+
+__device__ __forceinline__ void dsmem_halo_add_nosync(int T, const Launch& a) {
+    __shared__ unsigned buf[SBUF];
+    __shared__ unsigned box[4 * 64];   // my mailboxes: 4 sides x at most 64 cells
+    cg::cluster_group cluster = cg::this_cluster();
+    const int rank = (int)cluster.block_rank();
+    unsigned* mb[4];
+    for (int d = 0; d < 4; d++) mb[d] = cluster.map_shared_rank(box, a.torus.neighbour(rank, d)) + d * T;
+    for (int i = threadIdx.x; i < 4 * T; i += blockDim.x) box[i] = 0;
+    zero_tile(T, buf);   // its cluster.sync() also covers the mailboxes
+    for (int s = 0; s < a.warmup * a.steps; s++) {
+        interior_add(T, buf, T);
+        mailboxes_add(T, mb);
+    }
+    fold_add(T, buf, box);
+    cluster.sync();   // everybody starts together
+    const long long c0 = clock64();
+    const unsigned long long t0 = globaltimer();
+    for (int s = 0; s < a.steps; s++) {
+        interior_add(T, buf, T);
+        mailboxes_add(T, mb);
+    }
+    fold_add(T, buf, box);
+    finish(T, buf, c0, t0, a);
+}
+
+__device__ __forceinline__ void dsmem_halo_add_sync(int T, const Launch& a) {
+    __shared__ unsigned buf[SBUF];
+    __shared__ unsigned box[4 * 64];   // my mailboxes: 4 sides x at most 64 cells
+    cg::cluster_group cluster = cg::this_cluster();
+    const int rank = (int)cluster.block_rank();
+    unsigned* mb[4];
+    for (int d = 0; d < 4; d++) mb[d] = cluster.map_shared_rank(box, a.torus.neighbour(rank, d)) + d * T;
+    for (int i = threadIdx.x; i < 4 * T; i += blockDim.x) box[i] = 0;
+    zero_tile(T, buf);   // its cluster.sync() also covers the mailboxes
+    for (int s = 0; s < a.warmup * a.steps; s++) {
+        interior_add(T, buf, T);
+        mailboxes_add(T, mb);
+        fold_add(T, buf, box);
+    }
+    cluster.sync();   // everybody starts together
+    const long long c0 = clock64();
+    const unsigned long long t0 = globaltimer();
+    for (int s = 0; s < a.steps; s++) {
+        interior_add(T, buf, T);
+        mailboxes_add(T, mb);
+        fold_add(T, buf, box);
+    }
+    finish(T, buf, c0, t0, a);
+}
+
+__device__ __forceinline__ void dsmem_halo_cas_nosync(int T, const Launch& a) {
+    __shared__ unsigned buf[SBUF];
+    __shared__ unsigned box[4 * 64];   // my mailboxes: 4 sides x at most 64 cells
+    cg::cluster_group cluster = cg::this_cluster();
+    const int rank = (int)cluster.block_rank();
+    unsigned* mb[4];
+    for (int d = 0; d < 4; d++) mb[d] = cluster.map_shared_rank(box, a.torus.neighbour(rank, d)) + d * T;
+    for (int i = threadIdx.x; i < 4 * T; i += blockDim.x) box[i] = 0;
+    zero_tile(T, buf);   // its cluster.sync() also covers the mailboxes
+    for (int s = 0; s < a.warmup * a.steps; s++) {
+        interior_cas(T, buf, T);
+        mailboxes_cas(T, mb);
+    }
+    fold_cas(T, buf, box);
+    cluster.sync();   // everybody starts together
+    const long long c0 = clock64();
+    const unsigned long long t0 = globaltimer();
+    for (int s = 0; s < a.steps; s++) {
+        interior_cas(T, buf, T);
+        mailboxes_cas(T, mb);
+    }
+    fold_cas(T, buf, box);
+    finish(T, buf, c0, t0, a);
+}
+
+__device__ __forceinline__ void dsmem_halo_cas_sync(int T, const Launch& a) {
+    __shared__ unsigned buf[SBUF];
+    __shared__ unsigned box[4 * 64];   // my mailboxes: 4 sides x at most 64 cells
+    cg::cluster_group cluster = cg::this_cluster();
+    const int rank = (int)cluster.block_rank();
+    unsigned* mb[4];
+    for (int d = 0; d < 4; d++) mb[d] = cluster.map_shared_rank(box, a.torus.neighbour(rank, d)) + d * T;
+    for (int i = threadIdx.x; i < 4 * T; i += blockDim.x) box[i] = 0;
+    zero_tile(T, buf);   // its cluster.sync() also covers the mailboxes
+    for (int s = 0; s < a.warmup * a.steps; s++) {
+        interior_cas(T, buf, T);
+        mailboxes_cas(T, mb);
+        fold_cas(T, buf, box);
+    }
+    cluster.sync();   // everybody starts together
+    const long long c0 = clock64();
+    const unsigned long long t0 = globaltimer();
+    for (int s = 0; s < a.steps; s++) {
+        interior_cas(T, buf, T);
+        mailboxes_cas(T, mb);
+        fold_cas(T, buf, box);
+    }
+    finish(T, buf, c0, t0, a);
+}
+
+// ======== the kernels: one per case, T written as a constant.
+
+__global__ void stencil_dsmem_or_nosync_8(Launch a) { dsmem_or_nosync(8, a); }
+__global__ void stencil_dsmem_or_nosync_16(Launch a) { dsmem_or_nosync(16, a); }
+__global__ void stencil_dsmem_or_nosync_32(Launch a) { dsmem_or_nosync(32, a); }
+__global__ void stencil_dsmem_or_nosync_64(Launch a) { dsmem_or_nosync(64, a); }
+__global__ void stencil_dsmem_or_sync_8(Launch a) { dsmem_or_sync(8, a); }
+__global__ void stencil_dsmem_or_sync_16(Launch a) { dsmem_or_sync(16, a); }
+__global__ void stencil_dsmem_or_sync_32(Launch a) { dsmem_or_sync(32, a); }
+__global__ void stencil_dsmem_or_sync_64(Launch a) { dsmem_or_sync(64, a); }
+
+__global__ void stencil_dsmem_add_nosync_8(Launch a) { dsmem_add_nosync(8, a); }
+__global__ void stencil_dsmem_add_nosync_16(Launch a) { dsmem_add_nosync(16, a); }
+__global__ void stencil_dsmem_add_nosync_32(Launch a) { dsmem_add_nosync(32, a); }
+__global__ void stencil_dsmem_add_nosync_64(Launch a) { dsmem_add_nosync(64, a); }
+__global__ void stencil_dsmem_add_sync_8(Launch a) { dsmem_add_sync(8, a); }
+__global__ void stencil_dsmem_add_sync_16(Launch a) { dsmem_add_sync(16, a); }
+__global__ void stencil_dsmem_add_sync_32(Launch a) { dsmem_add_sync(32, a); }
+__global__ void stencil_dsmem_add_sync_64(Launch a) { dsmem_add_sync(64, a); }
+
+__global__ void stencil_dsmem_cas_nosync_8(Launch a) { dsmem_cas_nosync(8, a); }
+__global__ void stencil_dsmem_cas_nosync_16(Launch a) { dsmem_cas_nosync(16, a); }
+__global__ void stencil_dsmem_cas_nosync_32(Launch a) { dsmem_cas_nosync(32, a); }
+__global__ void stencil_dsmem_cas_nosync_64(Launch a) { dsmem_cas_nosync(64, a); }
+__global__ void stencil_dsmem_cas_sync_8(Launch a) { dsmem_cas_sync(8, a); }
+__global__ void stencil_dsmem_cas_sync_16(Launch a) { dsmem_cas_sync(16, a); }
+__global__ void stencil_dsmem_cas_sync_32(Launch a) { dsmem_cas_sync(32, a); }
+__global__ void stencil_dsmem_cas_sync_64(Launch a) { dsmem_cas_sync(64, a); }
+
+__global__ void stencil_global_or_nosync_8(Launch a) { global_or_nosync(8, a); }
+__global__ void stencil_global_or_nosync_16(Launch a) { global_or_nosync(16, a); }
+__global__ void stencil_global_or_nosync_32(Launch a) { global_or_nosync(32, a); }
+__global__ void stencil_global_or_nosync_64(Launch a) { global_or_nosync(64, a); }
+__global__ void stencil_global_or_sync_8(Launch a) { global_or_sync(8, a); }
+__global__ void stencil_global_or_sync_16(Launch a) { global_or_sync(16, a); }
+__global__ void stencil_global_or_sync_32(Launch a) { global_or_sync(32, a); }
+__global__ void stencil_global_or_sync_64(Launch a) { global_or_sync(64, a); }
+
+__global__ void stencil_global_add_nosync_8(Launch a) { global_add_nosync(8, a); }
+__global__ void stencil_global_add_nosync_16(Launch a) { global_add_nosync(16, a); }
+__global__ void stencil_global_add_nosync_32(Launch a) { global_add_nosync(32, a); }
+__global__ void stencil_global_add_nosync_64(Launch a) { global_add_nosync(64, a); }
+__global__ void stencil_global_add_sync_8(Launch a) { global_add_sync(8, a); }
+__global__ void stencil_global_add_sync_16(Launch a) { global_add_sync(16, a); }
+__global__ void stencil_global_add_sync_32(Launch a) { global_add_sync(32, a); }
+__global__ void stencil_global_add_sync_64(Launch a) { global_add_sync(64, a); }
+
+__global__ void stencil_global_cas_nosync_8(Launch a) { global_cas_nosync(8, a); }
+__global__ void stencil_global_cas_nosync_16(Launch a) { global_cas_nosync(16, a); }
+__global__ void stencil_global_cas_nosync_32(Launch a) { global_cas_nosync(32, a); }
+__global__ void stencil_global_cas_nosync_64(Launch a) { global_cas_nosync(64, a); }
+__global__ void stencil_global_cas_sync_8(Launch a) { global_cas_sync(8, a); }
+__global__ void stencil_global_cas_sync_16(Launch a) { global_cas_sync(16, a); }
+__global__ void stencil_global_cas_sync_32(Launch a) { global_cas_sync(32, a); }
+__global__ void stencil_global_cas_sync_64(Launch a) { global_cas_sync(64, a); }
+
+__global__ void stencil_gmem_halo_or_nosync_8(Launch a) { gmem_halo_or_nosync(8, a); }
+__global__ void stencil_gmem_halo_or_nosync_16(Launch a) { gmem_halo_or_nosync(16, a); }
+__global__ void stencil_gmem_halo_or_nosync_32(Launch a) { gmem_halo_or_nosync(32, a); }
+__global__ void stencil_gmem_halo_or_nosync_64(Launch a) { gmem_halo_or_nosync(64, a); }
+__global__ void stencil_gmem_halo_or_sync_8(Launch a) { gmem_halo_or_sync(8, a); }
+__global__ void stencil_gmem_halo_or_sync_16(Launch a) { gmem_halo_or_sync(16, a); }
+__global__ void stencil_gmem_halo_or_sync_32(Launch a) { gmem_halo_or_sync(32, a); }
+__global__ void stencil_gmem_halo_or_sync_64(Launch a) { gmem_halo_or_sync(64, a); }
+
+__global__ void stencil_gmem_halo_add_nosync_8(Launch a) { gmem_halo_add_nosync(8, a); }
+__global__ void stencil_gmem_halo_add_nosync_16(Launch a) { gmem_halo_add_nosync(16, a); }
+__global__ void stencil_gmem_halo_add_nosync_32(Launch a) { gmem_halo_add_nosync(32, a); }
+__global__ void stencil_gmem_halo_add_nosync_64(Launch a) { gmem_halo_add_nosync(64, a); }
+__global__ void stencil_gmem_halo_add_sync_8(Launch a) { gmem_halo_add_sync(8, a); }
+__global__ void stencil_gmem_halo_add_sync_16(Launch a) { gmem_halo_add_sync(16, a); }
+__global__ void stencil_gmem_halo_add_sync_32(Launch a) { gmem_halo_add_sync(32, a); }
+__global__ void stencil_gmem_halo_add_sync_64(Launch a) { gmem_halo_add_sync(64, a); }
+
+__global__ void stencil_gmem_halo_cas_nosync_8(Launch a) { gmem_halo_cas_nosync(8, a); }
+__global__ void stencil_gmem_halo_cas_nosync_16(Launch a) { gmem_halo_cas_nosync(16, a); }
+__global__ void stencil_gmem_halo_cas_nosync_32(Launch a) { gmem_halo_cas_nosync(32, a); }
+__global__ void stencil_gmem_halo_cas_nosync_64(Launch a) { gmem_halo_cas_nosync(64, a); }
+__global__ void stencil_gmem_halo_cas_sync_8(Launch a) { gmem_halo_cas_sync(8, a); }
+__global__ void stencil_gmem_halo_cas_sync_16(Launch a) { gmem_halo_cas_sync(16, a); }
+__global__ void stencil_gmem_halo_cas_sync_32(Launch a) { gmem_halo_cas_sync(32, a); }
+__global__ void stencil_gmem_halo_cas_sync_64(Launch a) { gmem_halo_cas_sync(64, a); }
+
+__global__ void stencil_dsmem_halo_or_nosync_8(Launch a) { dsmem_halo_or_nosync(8, a); }
+__global__ void stencil_dsmem_halo_or_nosync_16(Launch a) { dsmem_halo_or_nosync(16, a); }
+__global__ void stencil_dsmem_halo_or_nosync_32(Launch a) { dsmem_halo_or_nosync(32, a); }
+__global__ void stencil_dsmem_halo_or_nosync_64(Launch a) { dsmem_halo_or_nosync(64, a); }
+__global__ void stencil_dsmem_halo_or_sync_8(Launch a) { dsmem_halo_or_sync(8, a); }
+__global__ void stencil_dsmem_halo_or_sync_16(Launch a) { dsmem_halo_or_sync(16, a); }
+__global__ void stencil_dsmem_halo_or_sync_32(Launch a) { dsmem_halo_or_sync(32, a); }
+__global__ void stencil_dsmem_halo_or_sync_64(Launch a) { dsmem_halo_or_sync(64, a); }
+
+__global__ void stencil_dsmem_halo_add_nosync_8(Launch a) { dsmem_halo_add_nosync(8, a); }
+__global__ void stencil_dsmem_halo_add_nosync_16(Launch a) { dsmem_halo_add_nosync(16, a); }
+__global__ void stencil_dsmem_halo_add_nosync_32(Launch a) { dsmem_halo_add_nosync(32, a); }
+__global__ void stencil_dsmem_halo_add_nosync_64(Launch a) { dsmem_halo_add_nosync(64, a); }
+__global__ void stencil_dsmem_halo_add_sync_8(Launch a) { dsmem_halo_add_sync(8, a); }
+__global__ void stencil_dsmem_halo_add_sync_16(Launch a) { dsmem_halo_add_sync(16, a); }
+__global__ void stencil_dsmem_halo_add_sync_32(Launch a) { dsmem_halo_add_sync(32, a); }
+__global__ void stencil_dsmem_halo_add_sync_64(Launch a) { dsmem_halo_add_sync(64, a); }
+
+__global__ void stencil_dsmem_halo_cas_nosync_8(Launch a) { dsmem_halo_cas_nosync(8, a); }
+__global__ void stencil_dsmem_halo_cas_nosync_16(Launch a) { dsmem_halo_cas_nosync(16, a); }
+__global__ void stencil_dsmem_halo_cas_nosync_32(Launch a) { dsmem_halo_cas_nosync(32, a); }
+__global__ void stencil_dsmem_halo_cas_nosync_64(Launch a) { dsmem_halo_cas_nosync(64, a); }
+__global__ void stencil_dsmem_halo_cas_sync_8(Launch a) { dsmem_halo_cas_sync(8, a); }
+__global__ void stencil_dsmem_halo_cas_sync_16(Launch a) { dsmem_halo_cas_sync(16, a); }
+__global__ void stencil_dsmem_halo_cas_sync_32(Launch a) { dsmem_halo_cas_sync(32, a); }
+__global__ void stencil_dsmem_halo_cas_sync_64(Launch a) { dsmem_halo_cas_sync(64, a); }
+
+// The kernel of every case: [memory][op][sync][tile], in the order of the enums
+// and of TILE.
+static const int TILE[] = {8, 16, 32, 64};
+static const void* STENCIL_KERNEL[4][3][2][4] = {
+    {   // dsmem
+        {{(const void*)stencil_dsmem_or_nosync_8, (const void*)stencil_dsmem_or_nosync_16,
+          (const void*)stencil_dsmem_or_nosync_32, (const void*)stencil_dsmem_or_nosync_64},
+         {(const void*)stencil_dsmem_or_sync_8, (const void*)stencil_dsmem_or_sync_16,
+          (const void*)stencil_dsmem_or_sync_32, (const void*)stencil_dsmem_or_sync_64}},
+        {{(const void*)stencil_dsmem_add_nosync_8, (const void*)stencil_dsmem_add_nosync_16,
+          (const void*)stencil_dsmem_add_nosync_32, (const void*)stencil_dsmem_add_nosync_64},
+         {(const void*)stencil_dsmem_add_sync_8, (const void*)stencil_dsmem_add_sync_16,
+          (const void*)stencil_dsmem_add_sync_32, (const void*)stencil_dsmem_add_sync_64}},
+        {{(const void*)stencil_dsmem_cas_nosync_8, (const void*)stencil_dsmem_cas_nosync_16,
+          (const void*)stencil_dsmem_cas_nosync_32, (const void*)stencil_dsmem_cas_nosync_64},
+         {(const void*)stencil_dsmem_cas_sync_8, (const void*)stencil_dsmem_cas_sync_16,
+          (const void*)stencil_dsmem_cas_sync_32, (const void*)stencil_dsmem_cas_sync_64}},
+    },
+    {   // global
+        {{(const void*)stencil_global_or_nosync_8, (const void*)stencil_global_or_nosync_16,
+          (const void*)stencil_global_or_nosync_32, (const void*)stencil_global_or_nosync_64},
+         {(const void*)stencil_global_or_sync_8, (const void*)stencil_global_or_sync_16,
+          (const void*)stencil_global_or_sync_32, (const void*)stencil_global_or_sync_64}},
+        {{(const void*)stencil_global_add_nosync_8, (const void*)stencil_global_add_nosync_16,
+          (const void*)stencil_global_add_nosync_32, (const void*)stencil_global_add_nosync_64},
+         {(const void*)stencil_global_add_sync_8, (const void*)stencil_global_add_sync_16,
+          (const void*)stencil_global_add_sync_32, (const void*)stencil_global_add_sync_64}},
+        {{(const void*)stencil_global_cas_nosync_8, (const void*)stencil_global_cas_nosync_16,
+          (const void*)stencil_global_cas_nosync_32, (const void*)stencil_global_cas_nosync_64},
+         {(const void*)stencil_global_cas_sync_8, (const void*)stencil_global_cas_sync_16,
+          (const void*)stencil_global_cas_sync_32, (const void*)stencil_global_cas_sync_64}},
+    },
+    {   // smem-gmem-halo
+        {{(const void*)stencil_gmem_halo_or_nosync_8, (const void*)stencil_gmem_halo_or_nosync_16,
+          (const void*)stencil_gmem_halo_or_nosync_32, (const void*)stencil_gmem_halo_or_nosync_64},
+         {(const void*)stencil_gmem_halo_or_sync_8, (const void*)stencil_gmem_halo_or_sync_16,
+          (const void*)stencil_gmem_halo_or_sync_32, (const void*)stencil_gmem_halo_or_sync_64}},
+        {{(const void*)stencil_gmem_halo_add_nosync_8, (const void*)stencil_gmem_halo_add_nosync_16,
+          (const void*)stencil_gmem_halo_add_nosync_32, (const void*)stencil_gmem_halo_add_nosync_64},
+         {(const void*)stencil_gmem_halo_add_sync_8, (const void*)stencil_gmem_halo_add_sync_16,
+          (const void*)stencil_gmem_halo_add_sync_32, (const void*)stencil_gmem_halo_add_sync_64}},
+        {{(const void*)stencil_gmem_halo_cas_nosync_8, (const void*)stencil_gmem_halo_cas_nosync_16,
+          (const void*)stencil_gmem_halo_cas_nosync_32, (const void*)stencil_gmem_halo_cas_nosync_64},
+         {(const void*)stencil_gmem_halo_cas_sync_8, (const void*)stencil_gmem_halo_cas_sync_16,
+          (const void*)stencil_gmem_halo_cas_sync_32, (const void*)stencil_gmem_halo_cas_sync_64}},
+    },
+    {   // smem-dsmem-halo
+        {{(const void*)stencil_dsmem_halo_or_nosync_8, (const void*)stencil_dsmem_halo_or_nosync_16,
+          (const void*)stencil_dsmem_halo_or_nosync_32, (const void*)stencil_dsmem_halo_or_nosync_64},
+         {(const void*)stencil_dsmem_halo_or_sync_8, (const void*)stencil_dsmem_halo_or_sync_16,
+          (const void*)stencil_dsmem_halo_or_sync_32, (const void*)stencil_dsmem_halo_or_sync_64}},
+        {{(const void*)stencil_dsmem_halo_add_nosync_8, (const void*)stencil_dsmem_halo_add_nosync_16,
+          (const void*)stencil_dsmem_halo_add_nosync_32, (const void*)stencil_dsmem_halo_add_nosync_64},
+         {(const void*)stencil_dsmem_halo_add_sync_8, (const void*)stencil_dsmem_halo_add_sync_16,
+          (const void*)stencil_dsmem_halo_add_sync_32, (const void*)stencil_dsmem_halo_add_sync_64}},
+        {{(const void*)stencil_dsmem_halo_cas_nosync_8, (const void*)stencil_dsmem_halo_cas_nosync_16,
+          (const void*)stencil_dsmem_halo_cas_nosync_32, (const void*)stencil_dsmem_halo_cas_nosync_64},
+         {(const void*)stencil_dsmem_halo_cas_sync_8, (const void*)stencil_dsmem_halo_cas_sync_16,
+          (const void*)stencil_dsmem_halo_cas_sync_32, (const void*)stencil_dsmem_halo_cas_sync_64}},
+    },
+};
 
 // ============================================================ host
-
-// The kernel of one case. One function per template level: no `auto`, and the
-// table is complete at compile time.
-template <int OP, int T, int SYNC>
-const void* kernel_of_memory(int memory) {
-    if (memory == DSMEM) return (const void*)stencil_dsmem<OP, T, SYNC>;
-    if (memory == GLOBAL) return (const void*)stencil_global<OP, T, SYNC>;
-    if (memory == DSMEM_HALO) return (const void*)stencil_dsmem_halo<OP, T, SYNC>;
-    return (const void*)stencil_halo<OP, T, SYNC>;
-}
-template <int OP, int T>
-const void* kernel_of_sync(int memory, int sync) {
-    return sync ? kernel_of_memory<OP, T, 1>(memory) : kernel_of_memory<OP, T, 0>(memory);
-}
-template <int OP>
-const void* kernel_of_tile(int memory, int sync, int tile) {
-    if (tile == 8) return kernel_of_sync<OP, 8>(memory, sync);
-    if (tile == 16) return kernel_of_sync<OP, 16>(memory, sync);
-    if (tile == 32) return kernel_of_sync<OP, 32>(memory, sync);
-    return kernel_of_sync<OP, 64>(memory, sync);
-}
-static const void* kernel_of(int memory, int sync, int tile, int op) {
-    if (op == OR) return kernel_of_tile<OR>(memory, sync, tile);
-    if (op == ADD) return kernel_of_tile<ADD>(memory, sync, tile);
-    return kernel_of_tile<CAS>(memory, sync, tile);
-}
 
 // Every cell of every tile, in grid order: (rank, i, j) -> its value.
 static bool check(int op, int tile, unsigned passes, int memory, const Torus& torus,
@@ -433,7 +1134,7 @@ int main(int argc, char** argv) {
                "  --op OP           or | add | cas                        (default add)\n"
                "  --tile T          cells per side of a block's tile: 8 | 16 | 32 | 64 (default 64)\n"
                "  --sync-every-pass 0 | 1: cluster.sync() after every pass (default 0)\n"
-               "  --cluster-size N  8 | 9 | 10 | 12 | 14 | 15 | 16 | max  (required)\n"
+               "  --cluster-size N  8 | 9 | 10 | 12 | 14 | 15 | 16        (required)\n"
                "  --steps N         timed passes                          (default 1024)\n"
                "  --block-size N    threads per block, a multiple of 32   (default 128)\n");
 
@@ -450,7 +1151,10 @@ int main(int argc, char** argv) {
         return 1;
     }
     const int tile = a.tile;
-    if (tile != 8 && tile != 16 && tile != 32 && tile != 64) {
+    int tile_index = -1;
+    for (int t = 0; t < 4; t++)
+        if (tile == TILE[t]) tile_index = t;
+    if (tile_index < 0) {
         fprintf(stderr, "stencil: --tile must be 8, 16, 32 or 64\n");
         return 1;
     }
@@ -469,7 +1173,7 @@ int main(int argc, char** argv) {
     }
 
     // ---- the kernel of this case, and its torus: one cluster of R x C blocks
-    const void* kernel = kernel_of(memory, a.sync_every_pass, tile, op);
+    const void* kernel = STENCIL_KERNEL[memory][op][a.sync_every_pass][tile_index];
     const int cs = a.cluster_size;
     Torus torus;
     if (!torus_of(cs, &torus)) {
@@ -488,7 +1192,8 @@ int main(int argc, char** argv) {
     CUDA_CHECK(cudaMallocManaged(&out, cs * sizeof(BlockTime)));
 
     allow_big_clusters(kernel);
-    void* kernel_args[] = {&global_buf, &a.steps, &a.warmup, &out, &dump, &torus};
+    Launch launch = {global_buf, dump, out, a.steps, a.warmup, torus};
+    void* kernel_args[] = {&launch};
     cudaLaunchAttribute attr;
     cudaLaunchConfig_t cfg = cluster_config(cs, a.block_size, cs, &attr);
 
