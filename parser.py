@@ -16,7 +16,7 @@ not write (e.g. buffer_kib for dsmem) is left empty.
 
 One machine per database: only the jobs of SbatchMan cluster $MACHINE are
 parsed (default gb10), so GB10 and H200 rows are never mixed. For the
-H200 jobs (SbatchMan cluster "h200"):
+H200 NVL jobs (SbatchMan cluster "h200"; the H200 SXM ones are "h200-sxm"):
 
     MACHINE=h200 sbatchman visualize
 
@@ -143,6 +143,7 @@ R x C torus of cluster_size ranks, every cell pushes one atomic to each of its
   op (or | add | cas), tile (cells per side of a rank's tile), cluster_size
   (NULL in the jobs from before it was a column: 12, a 3 x 4 torus),
   cluster_rows, cluster_cols, sync_every_pass (1 = cluster.sync() after every pass),
+  push_first (1 = the edges pushed before the interior; NULL in the older jobs: 0),
   block_size, steps (timed passes), seed, rep
   atomics_local, atomics_remote   atomics inside the tiles / across their
                  edges, all ranks, timed passes
@@ -230,6 +231,7 @@ TABLES = {
   ]),
   "stencil": ("atomic_stencil", [
     "memory", "op", "tile", "cluster_size", "cluster_rows", "cluster_cols", "sync_every_pass",
+    "push_first",
     "block_size", "steps", "seed", "rep", "atomics_local", "atomics_remote",
     "ns", "cycles", "gatomics_per_s", "remote_gatomics_per_s",
   ]),

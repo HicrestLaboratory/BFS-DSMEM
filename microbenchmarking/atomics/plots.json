@@ -106,7 +106,7 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE op = 'add' AND cluster_size = (SELECT MAX(cluster_size) FROM atomic_stencil)\nORDER BY sync_every_pass, memory\n",
+        "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE CAST(COALESCE(push_first, 0) AS INTEGER) = 0 AND op = 'add' AND cluster_size = (SELECT MAX(cluster_size) FROM atomic_stencil)\nORDER BY sync_every_pass, memory\n",
         "plotType": "line",
         "chartTitle": "atomicAdd, 3 x 4 torus of 12 blocks",
         "x": "tile",
@@ -128,7 +128,7 @@
         "legendPosition": "top",
         "yMin": "0",
         "legendFieldFormat": "{value}",
-        "yMax": 120
+        "yMax": 550
       },
       "grid": {
         "rows": 1,
@@ -162,7 +162,7 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE op = 'add' AND cluster_size = (SELECT MAX(cluster_size) FROM atomic_stencil)\nORDER BY sync_every_pass, memory\n",
+            "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE CAST(COALESCE(push_first, 0) AS INTEGER) = 0 AND op = 'add' AND cluster_size = (SELECT MAX(cluster_size) FROM atomic_stencil)\nORDER BY sync_every_pass, memory\n",
             "plotType": "line",
             "chartTitle": "atomicAdd, 3 x 4 torus of 12 blocks",
             "x": "tile",
@@ -184,7 +184,97 @@
             "legendPosition": "top",
             "yMin": "0",
             "legendFieldFormat": "{value}",
-            "yMax": 120
+            "yMax": 550
+          }
+        ]
+      }
+    },
+    {
+      "version": 3,
+      "label": "atomicAdd: stencil, order of a pass",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT CASE CAST(COALESCE(push_first, 0) AS INTEGER) WHEN 0 THEN 'interior first, then the edges'\n                                     ELSE 'edges first, then the interior' END AS pass_order,\n       CASE memory WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   ELSE 'global halo: mailbox in global memory' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE op = 'add' AND sync_every_pass = 1 AND memory IN ('smem-dsmem-halo', 'smem-gmem-halo')\n      AND cluster_size = (SELECT MAX(cluster_size) FROM atomic_stencil)\nORDER BY push_first, memory\n",
+        "plotType": "line",
+        "chartTitle": "atomicAdd + sync",
+        "x": "tile",
+        "y": [
+          "gatomics_per_s"
+        ],
+        "showLegend": true,
+        "transformScript": "# One point per job: the median over the repetitions.\ndf = agg.summarize(df, ['pass_order', 'memory', 'tile'], 'gatomics_per_s', center='median', err='none')\ndf = df.sort_values('pass_order', ascending=False)   # interior first on the left\n",
+        "layoutScript": "",
+        "errorStyle": "bars",
+        "group": [
+          "memory"
+        ],
+        "xLabel": "tile side T (T x T cells per block; remote fraction 1/T)",
+        "yLabel": "G atomics / s, all blocks (median)",
+        "xScale": "log2",
+        "yScale": "linear",
+        "xTickFmt": ".f",
+        "legendPosition": "top",
+        "yMin": "0",
+        "legendFieldFormat": "{value}",
+        "yMax": 300
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "shareX": false,
+        "shareY": false,
+        "shareXMode": "both",
+        "shareYMode": "both",
+        "xgap": 0.08,
+        "ygap": 0.3,
+        "panelLabels": false,
+        "facetByGroup": false,
+        "legendPosition": "top",
+        "legendTitle": "",
+        "showLegend": true,
+        "shareLegend": true,
+        "facetGroupCols": [
+          "pass_order"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "groupBy": [
+          "pass_order"
+        ],
+        "figureWidth": 16,
+        "figureHeight": 5.6,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3,
+        "facetLabelFormat": "{value}",
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT CASE CAST(COALESCE(push_first, 0) AS INTEGER) WHEN 0 THEN 'interior first, then the edges'\n                                     ELSE 'edges first, then the interior' END AS pass_order,\n       CASE memory WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   ELSE 'global halo: mailbox in global memory' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE op = 'add' AND sync_every_pass = 1 AND memory IN ('smem-dsmem-halo', 'smem-gmem-halo')\n      AND cluster_size = (SELECT MAX(cluster_size) FROM atomic_stencil)\nORDER BY push_first, memory\n",
+            "plotType": "line",
+            "chartTitle": "atomicAdd + sync",
+            "x": "tile",
+            "y": [
+              "gatomics_per_s"
+            ],
+            "showLegend": true,
+            "transformScript": "# One point per job: the median over the repetitions.\ndf = agg.summarize(df, ['pass_order', 'memory', 'tile'], 'gatomics_per_s', center='median', err='none')\ndf = df.sort_values('pass_order', ascending=False)   # interior first on the left\n",
+            "layoutScript": "",
+            "errorStyle": "bars",
+            "group": [
+              "memory"
+            ],
+            "xLabel": "tile side T (T x T cells per block; remote fraction 1/T)",
+            "yLabel": "G atomics / s, all blocks (median)",
+            "xScale": "log2",
+            "yScale": "linear",
+            "xTickFmt": ".f",
+            "legendPosition": "top",
+            "yMin": "0",
+            "legendFieldFormat": "{value}",
+            "yMax": 300
           }
         ]
       }
@@ -293,7 +383,7 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE op = 'or' AND cluster_size = (SELECT MAX(cluster_size) FROM atomic_stencil)\nORDER BY sync_every_pass, memory\n",
+        "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE CAST(COALESCE(push_first, 0) AS INTEGER) = 0 AND op = 'or' AND cluster_size = (SELECT MAX(cluster_size) FROM atomic_stencil)\nORDER BY sync_every_pass, memory\n",
         "plotType": "line",
         "chartTitle": "atomicOr, 3 x 4 torus of 12 blocks",
         "x": "tile",
@@ -315,7 +405,7 @@
         "legendPosition": "top",
         "yMin": "0",
         "legendFieldFormat": "{value}",
-        "yMax": 120
+        "yMax": 550
       },
       "grid": {
         "rows": 1,
@@ -349,7 +439,7 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE op = 'or' AND cluster_size = (SELECT MAX(cluster_size) FROM atomic_stencil)\nORDER BY sync_every_pass, memory\n",
+            "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE CAST(COALESCE(push_first, 0) AS INTEGER) = 0 AND op = 'or' AND cluster_size = (SELECT MAX(cluster_size) FROM atomic_stencil)\nORDER BY sync_every_pass, memory\n",
             "plotType": "line",
             "chartTitle": "atomicOr, 3 x 4 torus of 12 blocks",
             "x": "tile",
@@ -371,7 +461,7 @@
             "legendPosition": "top",
             "yMin": "0",
             "legendFieldFormat": "{value}",
-            "yMax": 120
+            "yMax": 550
           }
         ]
       }
@@ -480,7 +570,7 @@
       "rendererBackend": "matplotlib",
       "single": {
         "database": "data",
-        "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE op = 'cas' AND cluster_size = (SELECT MAX(cluster_size) FROM atomic_stencil)\nORDER BY sync_every_pass, memory\n",
+        "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE CAST(COALESCE(push_first, 0) AS INTEGER) = 0 AND op = 'cas' AND cluster_size = (SELECT MAX(cluster_size) FROM atomic_stencil)\nORDER BY sync_every_pass, memory\n",
         "plotType": "line",
         "chartTitle": "atomicCAS, 3 x 4 torus of 12 blocks",
         "x": "tile",
@@ -502,7 +592,7 @@
         "legendPosition": "top",
         "yMin": "0",
         "legendFieldFormat": "{value}",
-        "yMax": 105
+        "yMax": 420
       },
       "grid": {
         "rows": 1,
@@ -536,7 +626,7 @@
         "panels": [
           {
             "database": "data",
-            "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE op = 'cas' AND cluster_size = (SELECT MAX(cluster_size) FROM atomic_stencil)\nORDER BY sync_every_pass, memory\n",
+            "sql": "SELECT CASE sync_every_pass WHEN 0 THEN 'passes back to back'\n                            ELSE 'cluster.sync() after every pass' END AS sync,\n       CASE memory WHEN 'dsmem' THEN 'dsmem: into the neighbour''s cells'\n                   WHEN 'smem-dsmem-halo' THEN 'dsmem halo: mailbox in the neighbour''s smem'\n                   WHEN 'smem-gmem-halo' THEN 'global halo: mailbox in global memory'\n                   ELSE 'global: the whole grid in L2' END AS memory,\n       tile, gatomics_per_s\nFROM atomic_stencil\nWHERE CAST(COALESCE(push_first, 0) AS INTEGER) = 0 AND op = 'cas' AND cluster_size = (SELECT MAX(cluster_size) FROM atomic_stencil)\nORDER BY sync_every_pass, memory\n",
             "plotType": "line",
             "chartTitle": "atomicCAS, 3 x 4 torus of 12 blocks",
             "x": "tile",
@@ -558,7 +648,7 @@
             "legendPosition": "top",
             "yMin": "0",
             "legendFieldFormat": "{value}",
-            "yMax": 105
+            "yMax": 420
           }
         ]
       }

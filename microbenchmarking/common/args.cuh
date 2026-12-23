@@ -49,6 +49,7 @@ struct Args {
     // atomics/stencil.cu:
     int tile = -1;                 // cells per side of a block's tile: 8 | 16 | 32 | 64
     int sync_every_pass = -1;      // 1 = cluster.sync() after every pass
+    int push_first = 0;            // 1 = the edges before the interior
 };
 
 // --method of throughput.cu and p2p.cu: the ways to move bytes from one
@@ -104,6 +105,7 @@ inline void parse_args(int argc, char** argv, Args* a, const char* prog,
         else if (strcmp(f, "--barrier") == 0)       a->barrier = v;
         else if (strcmp(f, "--tile") == 0)          a->tile = atoi(v);
         else if (strcmp(f, "--sync-every-pass") == 0) a->sync_every_pass = atoi(v);
+        else if (strcmp(f, "--push-first") == 0)    a->push_first = atoi(v);
         else if (strcmp(f, "--method") == 0) {
             a->method = -1;
             for (int m = 0; m < N_TRANSFER_METHODS; m++)

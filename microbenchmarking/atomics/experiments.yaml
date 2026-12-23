@@ -62,3 +62,14 @@ jobs:
       tile: [8, 16, 32, 64]
       sync: [0, 1]
     command: "build/stencil --memory {memory} --op {op} --cluster-size {cluster_size} --tile {tile} --sync-every-pass {sync} --reps {reps}"
+
+  # The same two mailbox versions with the edges pushed BEFORE the interior: the
+  # transfer overlaps with the block's own work instead of being waited for at
+  # the barrier. Only with a sync every pass.
+  - config: local
+    tag: stencil_{memory}_{op}_cluster_size_{cluster_size}_tile_{tile}_sync_1_push_first
+    variables:
+      memory: [smem-gmem-halo, smem-dsmem-halo]
+      cluster_size: {per_cluster: {gb10: [8, 12], h200: [8, 16]}}
+      tile: [8, 16, 32, 64]
+    command: "build/stencil --memory {memory} --op {op} --cluster-size {cluster_size} --tile {tile} --sync-every-pass 1 --push-first 1 --reps {reps}"

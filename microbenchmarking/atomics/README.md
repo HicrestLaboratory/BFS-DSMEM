@@ -25,10 +25,13 @@ Plots: `plots.json`. How to build, run and plot is in the
   times fewer remote atomics than L2**.
 - In the stencil, DSMEM pays off when the remote updates go to a **contiguous
   mailbox**, not straight into the neighbour's cells.
-- With a `cluster.sync()` after every pass, DSMEM wins at every tile size on
-  the H200 SXM, but clearly only at 16 x 16 on GB10.
-- On GB10 the results with 32 x 32 and 64 x 64 tiles depend on the generated code
-  by up to 27%. Do not draw conclusions from small gaps there.
+- With a `cluster.sync()` after every pass, the DSMEM mailbox beats the global one
+  at every tile size on the H200 SXM. On GB10 it wins with small tiles, ties at
+  32 x 32 and **loses at 64 x 64** (153 against 207).
+- **Push the edges first**, then work on the interior: at 64 x 64 on GB10 the DSMEM
+  mailbox goes from 153 to 232 and catches up with the global one.
+- On GB10 equivalent versions of the kernels still differ by up to 16%. Do not draw
+  conclusions from smaller gaps there.
 
 ### Latency
 
@@ -80,16 +83,22 @@ The edges go:
 | `smem-gmem-halo` | into the same mailbox, in global memory |
 | `global` | no shared memory at all: the whole grid is in L2 |
 
+`--push-first 1` (the two mailbox versions, with a sync every pass) pushes the
+edges before the interior, so they travel while the block works on its own tile.
+
 `atomicAdd`, billions per second over all blocks:
 
 | T, sync | GB10 dsmem halo | dsmem | global halo | global | H200 SXM dsmem halo | dsmem | global halo | global |
 |---|---|---|---|---|---|---|---|---|
-| 16, no sync | **34.4** | 17.0 | **34.4** | 23.1 | 39.6 | 39.0 | **40.9** | 36.0 |
-| 32, no sync | **70.7** | 55.2 | 55.5 | 39.8 | 68.1 | 66.4 | **69.0** | 55.9 |
-| 64, no sync | **107.3** | 72.0 | 76.7 | 43.3 | 81.0 | 78.8 | **81.4** | 63.6 |
-| 16, every pass | **18.3** | 10.7 | 14.3 | 16.2 | 23.3 | **23.7** | 15.3 | 18.3 |
-| 32, every pass | **42.6** | 30.0 | 42.2 | 32.8 | 51.4 | **52.5** | 40.4 | 41.8 |
-| 64, every pass | 75.0 | 43.2 | **84.1** | 40.8 | **73.4** | 72.7 | 67.1 | 57.3 |
+| 16, no sync | 75.9 | 17.0 | **90.3** | 26.4 | 101.6 | 81.6 | **109.5** | 57.3 |
+| 32, no sync | 204.4 | 54.5 | **276.1** | 42.8 | 304.9 | 255.3 | **319.2** | 88.1 |
+| 64, no sync | 393.3 | 107.8 | **431.5** | 44.4 | 499.6 | 433.6 | **504.9** | 112.0 |
+| 16, every pass | **22.5** | 11.9 | 19.6 | 17.0 | 28.3 | **28.4** | 16.9 | 24.0 |
+| 32, every pass | 75.2 | 39.2 | **75.8** | 31.2 | **99.3** | 95.1 | 67.3 | 57.4 |
+| 64, every pass | 153.1 | 78.0 | **207.3** | 38.4 | **253.9** | 235.6 | 207.7 | 88.7 |
+| 16, every pass, push first | **24.2** | | 19.6 | | **29.3** | | 17.0 | |
+| 32, every pass, push first | **82.5** | | 75.5 | | **106.4** | | 79.0 | |
+| 64, every pass, push first | **231.6** | | 230.9 | | **275.0** | | 236.7 | |
 
 GB10:
 
@@ -99,22 +108,30 @@ H200 SXM:
 
 ![atomicAdd stencil, H200 SXM](../../slides/h200/images/atomics-sxm/plots_atomicadd-stencil-throughput.png)
 
+The order of a pass, GB10 and H200 SXM:
+
+![Order of a pass, GB10](../../slides/dgx-spark/images/atomics/plots_atomicadd-stencil-order-of-a-pass.png)
+
+![Order of a pass, H200 SXM](../../slides/h200/images/atomics-sxm/plots_atomicadd-stencil-order-of-a-pass.png)
+
 - **The layout matters on GB10.** The west and east edges are columns of the
-  neighbour's tile, so a warp hits 32 different rows. At T = 16 without sync
-  that halves the throughput (17 against 34). On the H200 SXM it costs nothing
-  with `add`.
-- **The sync exposes latency.** Without it, `add` and `or` are sent and nobody
-  waits. With it, every pass waits for the atomics in flight and then empties
-  the mailbox. On the H200 SXM that adds about 0.29-0.34 us per pass with the
-  DSMEM mailbox and 0.67-0.69 with the global one, whatever the tile, so it
-  weighs most on small tiles. *Inference:* one more round trip to L2.
-- **`atomicCAS` in global memory is slow**: it stops at 22 on GB10 and at 9 on
-  the H200 SXM, where the DSMEM mailbox reaches 92.
-- **On GB10 large tiles depend on the generated code.** Three versions of the
-  kernels do the same atomics, with a few different instructions around them.
-  T = 8 and 16 agree within a few percent, but at T = 64 with a sync the global
-  halo gave 63 or 84, against 75 for the DSMEM halo: there is no winner there. On
-  the H200 SXM two versions agree within 2% at T = 32 and 64.
+  neighbour's tile, so a warp hits 32 different rows. At T = 16 without sync the
+  contiguous mailbox is 4.5 times faster (76 against 17). On the H200 SXM it is
+  1.2 times faster.
+- **The sync exposes the transfer.** Without it nobody waits for the edges. With
+  it, every pass waits for the atomics in flight and then empties the mailbox. On
+  the H200 SXM that adds 0.40-0.51 us per pass with the DSMEM mailbox and
+  0.74-0.82 with the global one. *Inference:* one more round trip to L2.
+- **On GB10 a large halo is limited by DSMEM bandwidth.** There the sync adds
+  0.34-0.41 us with the DSMEM mailbox up to T = 32, but 0.78 at T = 64, where
+  every block pushes 1 KiB per pass; the global mailbox stays at 0.47-0.49.
+- **Pushing first hides the transfer** behind the work on the interior. It helps
+  from T = 32, when there is enough of it, and helps the slower transfer most.
+- **`atomicCAS` on the global grid is slow**: it stops at 23 on GB10 and at 55 on
+  the H200 SXM, about half of `atomicAdd`.
+- **Use at least 512 threads per block.** With 128 there are only 4 warps per SM:
+  two equivalent versions of the kernels differ by up to 44% on GB10. With 512
+  they differ by 11% at T = 32, 5% at T = 64 and 16% at T = 8 and 16.
 
 The H200 SXM is a rented GPU (Modal), not the H200 NVL of the other tables.
 
@@ -124,9 +141,10 @@ The H200 SXM is a rented GPU (Modal), not the H200 NVL of the other tables.
 - Do not send single remote atomics to a busy owner on GB10. Collect them in a
   contiguous mailbox and let the owner apply them.
 - DSMEM is most useful for small frontiers, where every level ends in a sync.
+- Send the remote part of the frontier first and process the local part while it
+  travels.
 
 ## Open questions
 
 - Why `atomicOr` runs about 4 times faster than `atomicAdd` in global memory
   and DSMEM, with the same kind of instruction.
-- Which detail of the generated code moves the large tiles on GB10 by up to 27%.
