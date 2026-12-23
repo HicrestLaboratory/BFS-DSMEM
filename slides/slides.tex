@@ -1579,7 +1579,7 @@ cluster.sync();
   \footnotesize
   A partitioned BFS updates mostly its own part and pushes a little to its neighbours.
   \texttt{stencil.cu} does the same with atomics, on \textbf{one cluster of 12 blocks}
-  arranged as a $3 \times 4$ torus (128 threads per block).
+  arranged as a $3 \times 4$ torus (512 threads per block).
 
   \begin{columns}[c,onlytextwidth]
     \begin{column}{0.42\textwidth}
@@ -1603,7 +1603,7 @@ cluster.sync();
       \begin{itemize}\itemsep1pt
         \item every block owns a $T \times T$ tile in its smem, $T = 8 \ldots 64$
         \item \textbf{one pass}: every cell pushes one atomic to each of its 4 neighbour cells
-              (4 sweeps N, S, W, E: lanes never collide); \textbf{remote fraction $1/T$}
+              (lanes of a warp never collide); \textbf{remote fraction $1/T$}
         \item \texttt{add} $+1$, \texttt{or} $1 \ll d$, \texttt{cas} claims the cell
         \item passes back to back, or a \texttt{cluster.sync()} after every pass
         \item result: atomics/s of all blocks; every cell is checked after every run
@@ -1626,8 +1626,18 @@ cluster.sync();
   \includegraphics[width=0.98\linewidth,height=0.66\textheight,keepaspectratio]{dgx-spark/images/atomics/plots_atomicadd-stencil-throughput.png}
 
   \vspace{0.2em}
-  {\footnotesize Back to back, $T = 64$: dsmem halo 107, global halo 77, dsmem 72, global 43\,G/s.
-  With a sync every pass: 75, 84, 43 and 41. (Large tiles depend on the generated code: see the summary.)}
+  {\footnotesize Back to back, $T = 64$: global halo 432, dsmem halo 393, dsmem 108, global 44\,G/s.
+  With a sync every pass: 207, 153, 78 and 38.}
+\end{frame}
+
+\begin{frame}{Stencil: push the edges first}
+  \centering
+  \includegraphics[width=0.98\linewidth,height=0.6\textheight,keepaspectratio]{dgx-spark/images/atomics/plots_atomicadd-stencil-order-of-a-pass.png}
+
+  \vspace{0.2em}
+  {\footnotesize Same atomics, a \texttt{cluster.sync()} after every pass. \textbf{Interior first}: the barrier waits for the
+  whole transfer. \textbf{Edges first}: they travel while the block works on its interior.
+  At $T = 64$ the dsmem halo goes from 153 to \textbf{232}\,G/s and catches up with the global halo (207 $\to$ 231).}
 \end{frame}
 
 \begin{frame}{Stencil: \texttt{atomicOr}}
@@ -1635,7 +1645,7 @@ cluster.sync();
   \includegraphics[width=0.98\linewidth,height=0.66\textheight,keepaspectratio]{dgx-spark/images/atomics/plots_atomicor-stencil-throughput.png}
 
   \vspace{0.2em}
-  {\footnotesize Like \texttt{atomicAdd}, except dsmem at $T = 64$ back to back: 110\,G/s, as fast as the dsmem halo (107).}
+  {\footnotesize Like \texttt{atomicAdd}: at $T = 64$ back to back global halo 421, dsmem halo 383, dsmem 107, global 45\,G/s.}
 \end{frame}
 
 \begin{frame}{Stencil: \texttt{atomicCAS}}
@@ -1643,27 +1653,24 @@ cluster.sync();
   \includegraphics[width=0.98\linewidth,height=0.66\textheight,keepaspectratio]{dgx-spark/images/atomics/plots_atomiccas-stencil-throughput.png}
 
   \vspace{0.2em}
-  {\footnotesize Global stops at $\sim$22\,G/s; the DSMEM modes reach 90--95 ($T = 64$, back to back).}
+  {\footnotesize Global stops at $\sim$23\,G/s; at $T = 64$ back to back the global halo reaches 349, dsmem halo 194, dsmem 93.}
 \end{frame}
 
 \begin{frame}{Stencil: what we learn}
   \vspace{0.3em}
   \footnotesize
   \begin{itemize}\itemsep4pt
-    \item \textbf{The edges set the pace}, although only $1/T$ of the atomics cross them: without them,
-          $T = 64$ runs twice as fast.
-    \item \textbf{Global memory saturates} from $T = 32$: $\sim$40--43\,G/s (\texttt{add}, \texttt{or}), $\sim$22 (\texttt{cas}).
-          Keeping the tile in smem (halo modes) pays off from $T = 16$.
-    \item \textbf{DSMEM needs a contiguous layout}: writing into the neighbour's \emph{columns} costs up to
-          $2\times$ ($T = 16$: 17 vs 34\,G/s). The same DSMEM into a contiguous mailbox is the fastest
-          back to back (\texttt{add}, $T = 32$: 71 vs 56 for the global mailbox).
-    \item \textbf{With a \texttt{cluster.sync()} per pass} the DSMEM halo leads at $T = 16$ (18 vs 14) and ties
-          at $T = 32$.
-    \item \textbf{$T = 32$ and $64$ depend on the generated code}: the same atomics, with a few different
-          instructions around them, move by up to 27\,\%. At $T = 64$ with a sync the global halo gave
-          63 or 84, the DSMEM halo 75: \textbf{no winner there}. $T = 8$ and $16$ stay within 5\,\%.
-    \item \textbf{Small tiles} ($T = 8$): every mode $\sim$9\,G/s back to back. The memory is not the
-          limit there.
+    \item \textbf{Global memory saturates} from $T = 32$: $\sim$43--45\,G/s (\texttt{add}, \texttt{or}), $\sim$23 (\texttt{cas}).
+          Keeping the tile in smem (halo modes) is up to $10\times$ faster.
+    \item \textbf{DSMEM needs a contiguous layout}: at $T = 16$ back to back the mailbox gives 76\,G/s,
+          writing into the neighbour's \emph{columns} 17.
+    \item \textbf{With a \texttt{cluster.sync()} per pass} the DSMEM halo leads at $T = 16$ (22 vs 20), ties
+          at $T = 32$ and \textbf{loses at $T = 64$} (153 vs 207): 1\,KiB per block and pass is too much for the
+          DSMEM bandwidth of the GB10.
+    \item \textbf{Push the edges first}: the transfer hides behind the interior, and at $T = 64$ the two
+          mailboxes tie (232 vs 231). For a BFS: send the remote frontier first.
+    \item \textbf{Small gaps prove nothing}: equivalent versions of the kernels differ by up to 16\,\%
+          ($T = 8$, $16$), 11\,\% ($T = 32$) and 5\,\% ($T = 64$).
   \end{itemize}
 \end{frame}
 
