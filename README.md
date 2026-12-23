@@ -77,6 +77,7 @@ From the root of the repository:
 ```sh
 sbatchman visualize                    # GB10 (the SbatchMan cluster "gb10")
 MACHINE=h200 sbatchman visualize       # the H200 jobs (cluster "h200")
+MACHINE=h200-sxm sbatchman visualize   # the H200 SXM jobs (Modal): p2p, reduce, stencil
 ```
 
 This runs `parser.py` over the jobs of that machine, writes
