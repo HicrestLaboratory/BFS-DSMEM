@@ -60,12 +60,15 @@ jobs:
 
   # DSMEM: every rank reading every rank's shared memory, one pair at a time,
   # for every cluster size. The largest gives the full matrix of a GPC.
+  # `gpc` is the GPC measured: it needs as many SMs as the largest cluster, and
+  # GPC 0 of the H200 NVL has only 8 (see build/gpc).
   - config: local
     tag: dsmem_cluster_size_{cluster_size}
     variables:
         reps: [21]
         cluster_size: {per_cluster: {gb10: [2, 4, 8, 12], h200: [2, 4, 8, 16]}}
-    command: "build/dsmem --cluster-size {cluster_size} --reps {reps} --steps {steps}"
+        gpc: {per_cluster: {gb10: [0], h200: [1]}}
+    command: "build/dsmem --cluster-size {cluster_size} --gpc {gpc} --reps {reps} --steps {steps}"
 
   # Access pattern: the sweeps above visit the buffer in a random order, here
   # each load is --stride bytes after the previous one. If a regular order were
